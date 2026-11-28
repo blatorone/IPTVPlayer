@@ -1,5 +1,8 @@
 package com.iptvplayer.app
 
+import com.iptvplayer.shared.matchesSearch
+import com.iptvplayer.shared.portalSearchTerm
+
 import androidx.core.content.edit
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -449,32 +452,6 @@ private fun localResults(
     }
     return PortalResults(hits.map { SourceItem(source, it) }, null, incomplete = true)
 }
-
-private val searchSeparators = Regex("""[^\p{L}\p{N}]+""")
-
-private fun searchWords(text: String): List<String> =
-    java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFKC).lowercase(java.util.Locale.ROOT)
-        .split(searchSeparators).filter(String::isNotEmpty)
-
-/**
- * Whether [name] matches every word of [term], ignoring case and punctuation, so
- * "spider-man brand new" and "spiderman" both find "Spider-Man: Brand New Day".
- */
-internal fun matchesSearch(name: String, term: String): Boolean {
-    val query = searchWords(term)
-    if (query.isEmpty()) return false
-    val words = searchWords(name)
-    val joined = words.joinToString("")
-    return query.all { part -> words.any { it.startsWith(part) } || joined.contains(part) }
-}
-
-/**
- * Portals usually search for the literal text. The longest word of the search is sent
- * and the results are narrowed down to all words locally.
- */
-internal fun portalSearchTerm(term: String): String =
-    term.trim().split(Regex("""\s+""")).maxByOrNull { word -> searchWords(word).sumOf { it.length } }
-        ?.trim { !it.isLetterOrDigit() }?.takeIf { it.isNotEmpty() } ?: term.trim()
 
 /** Deletes the search history of the admin and the kids account. */
 internal fun clearSearchHistories(preferences: android.content.SharedPreferences) {

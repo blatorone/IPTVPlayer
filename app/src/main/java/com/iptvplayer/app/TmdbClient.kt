@@ -1,5 +1,7 @@
 package com.iptvplayer.app
 
+import com.iptvplayer.shared.normalizedLabel
+
 import android.util.LruCache
 import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection

@@ -1,5 +1,7 @@
 package com.iptvplayer.app
 
+import com.iptvplayer.shared.normalizedLabel
+
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope

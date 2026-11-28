@@ -1,5 +1,7 @@
 package com.iptvplayer.app
 
+import com.iptvplayer.shared.normalizedLabel
+
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL

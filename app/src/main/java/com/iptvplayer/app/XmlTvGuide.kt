@@ -1,5 +1,7 @@
 package com.iptvplayer.app
 
+import com.iptvplayer.shared.normalizedLabel
+
 import android.util.Xml
 import java.io.File
 import java.io.InputStream

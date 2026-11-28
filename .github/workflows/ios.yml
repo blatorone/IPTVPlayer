@@ -1,0 +1,57 @@
+name: iOS
+
+# Builds the iOS app (StreamWatch) on a GitHub macOS runner. Only on demand or for ios-v* tags;
+# a push to master never starts it (Android uses v* tags in android.yml).
+on:
+  push:
+    tags: ['ios-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      # Gradle configures the whole project, including the Android parts (same SDK as android.yml).
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: ''
+          log-accepted-android-sdk-licenses: 'false'
+      - name: Android SDK
+        run: sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # The logic shared with Android, as an XCFramework for the iOS device and simulator.
+      - name: Shared framework
+        run: ./gradlew :shared:assembleSharedReleaseXCFramework --no-configuration-cache
+
+      - name: Xcode project
+        run: |
+          brew install xcodegen
+          cd iosApp
+          xcodegen generate
+
+      # Stage 3: an unsigned build only checks that everything compiles. Ad-hoc signing and the
+      # installation over Cloudflare follow in the next stage (secrets are already in place).
+      - name: Build (unsigned)
+        run: |
+          cd iosApp
+          xcodebuild -project StreamWatch.xcodeproj -scheme StreamWatch -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build | tail -n 60
+          test "${PIPESTATUS[0]}" -eq 0

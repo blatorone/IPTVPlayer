@@ -1,5 +1,8 @@
 package com.iptvplayer.app
 
+import com.iptvplayer.shared.matchesSearch
+import com.iptvplayer.shared.portalSearchTerm
+
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

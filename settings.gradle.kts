@@ -24,3 +24,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "IPTVPlayer"
 include(":app")
+// Logic shared with the iOS app (Kotlin Multiplatform).
+include(":shared")

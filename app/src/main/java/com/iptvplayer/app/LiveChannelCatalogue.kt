@@ -1,5 +1,7 @@
 package com.iptvplayer.app
 
+import com.iptvplayer.shared.normalizedLabel
+
 import java.text.Normalizer
 
 internal enum class LiveCategory(val label: Int, val terms: String) {

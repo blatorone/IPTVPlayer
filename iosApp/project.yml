@@ -1,0 +1,41 @@
+# XcodeGen description of the iOS app (StreamWatch). The .xcodeproj is generated on the
+# GitHub macOS runner ("xcodegen generate"), it is not kept in the repository.
+name: StreamWatch
+options:
+  bundleIdPrefix: com.iptvplayer
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+targets:
+  StreamWatch:
+    type: application
+    platform: iOS
+    sources:
+      - StreamWatch
+    dependencies:
+      # Logic shared with Android (Kotlin Multiplatform), built by ./gradlew :shared:assembleSharedReleaseXCFramework
+      - framework: ../shared/build/XCFrameworks/release/Shared.xcframework
+        embed: false
+    info:
+      path: StreamWatch/Info.plist
+      properties:
+        CFBundleDisplayName: StreamWatch
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.iptvplayer.streamwatch
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: NO

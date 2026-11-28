@@ -54,6 +54,7 @@ android.sourceSets.getByName("main").assets.directories.add(changelogAssets.get(
 tasks.named("preBuild") { dependsOn(copyChangelog) }
 
 dependencies {
+    implementation(project(":shared"))
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.hls)
     implementation(libs.media3.ui)

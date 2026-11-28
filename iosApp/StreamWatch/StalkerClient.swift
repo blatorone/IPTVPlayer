@@ -79,7 +79,7 @@ actor StalkerClient {
 
     // MARK: Requests
 
-    private func request(_ type: String, _ action: String, token: String? = nil,
+    func call(_ type: String, _ action: String, token: String? = nil,
                          parameters: [String: String] = [:], target: URL? = nil) async throws -> Any {
         var components = URLComponents(url: target ?? endpoint, resolvingAgainstBaseURL: false)!
         components.queryItems = [URLQueryItem(name: "type", value: type), URLQueryItem(name: "action", value: action),
@@ -104,14 +104,14 @@ actor StalkerClient {
     }
 
     /// Handshake and profile; the first endpoint that answers is kept.
-    private func openSession() async throws -> String {
+    func sessionToken() async throws -> String {
         if let token { return token }
         var lastError: Error = PortalError.handshake
         for candidate in [endpoint] + endpoints {
             do {
-                guard let response = try await request("stb", "handshake", parameters: ["token": "", "prehash": "false"], target: candidate) as? [String: Any],
+                guard let response = try await call("stb", "handshake", parameters: ["token": "", "prehash": "false"], target: candidate) as? [String: Any],
                       let token = response["token"] as? String, !token.isEmpty else { throw PortalError.handshake }
-                let profile = try? await request("stb", "get_profile", token: token, target: candidate) as? [String: Any]
+                let profile = try? await call("stb", "get_profile", token: token, target: candidate) as? [String: Any]
                 if let blocked = profile?["blocked"], "\(blocked)" == "1" || "\(blocked)" == "true" { throw PortalError.blocked }
                 endpoint = candidate
                 self.token = token
@@ -129,26 +129,26 @@ actor StalkerClient {
     // MARK: Live TV
 
     func genres() async throws -> [Genre] {
-        let token = try await openSession()
-        let response = try await request("itv", "get_genres", token: token)
-        return entries(response).compactMap { entry in
-            guard let id = text(entry, "id"), let name = text(entry, "title", "name"), id != "*" else { return nil }
+        let token = try await sessionToken()
+        let response = try await call("itv", "get_genres", token: token)
+        return list(response).compactMap { entry in
+            guard let id = field(entry, "id"), let name = field(entry, "title", "name"), id != "*" else { return nil }
             return Genre(id: id, name: name)
         }
     }
 
     func channels() async throws -> [Channel] {
-        let token = try await openSession()
-        if let response = try? await request("itv", "get_all_channels", token: token) {
-            let all = entries(response).compactMap(parseChannel)
+        let token = try await sessionToken()
+        if let response = try? await call("itv", "get_all_channels", token: token) {
+            let all = list(response).compactMap(parseChannel)
             if !all.isEmpty { return all }
         }
         // Fallback: page by page.
         var channels: [Channel] = []
         var seen = Set<String>()
         for page in 1...2000 {
-            let response = try await request("itv", "get_ordered_list", token: token, parameters: ["p": "\(page)", "fav": "0", "genre": "*"])
-            let parsed = entries(response).compactMap(parseChannel)
+            let response = try await call("itv", "get_ordered_list", token: token, parameters: ["p": "\(page)", "fav": "0", "genre": "*"])
+            let parsed = list(response).compactMap(parseChannel)
             let total = (response as? [String: Any])?["total_items"].flatMap { Int("\($0)") } ?? -1
             if parsed.isEmpty || !seen.insert(parsed.map(\.id).joined()).inserted { break }
             channels += parsed
@@ -162,15 +162,27 @@ actor StalkerClient {
     func streamURL(for channel: Channel) async throws -> URL {
         let command = Self.clean(channel.command)
         if channel.direct, let url = URL(string: command), ["http", "https"].contains(url.scheme ?? "") { return url }
-        let token = try await openSession()
-        let response = try await request("itv", "create_link", token: token,
+        let token = try await sessionToken()
+        let response = try await call("itv", "create_link", token: token,
                                          parameters: ["cmd": channel.command, "series": "", "forced_storage": "", "disable_ad": "0", "download": "0"])
+        return try link(from: response)
+    }
+
+    /// The stream URL in a create_link answer (an object with cmd, or the redirect target as text).
+    func link(from response: Any) throws -> URL {
         let link: String?
-        if let object = response as? [String: Any] { link = text(object, "cmd", "command", "url") }
+        if let object = response as? [String: Any] { link = field(object, "cmd", "command", "url") }
         else { link = response as? String }
         guard let link, let url = URL(string: Self.clean(link), relativeTo: endpoint)?.absoluteURL,
               ["http", "https"].contains(url.scheme ?? "") else { throw PortalError.noLink }
         return url
+    }
+
+    /// Logos and posters may be given relative to the portal.
+    func absolute(_ value: String?) -> String? {
+        guard let value, !value.isEmpty else { return nil }
+        if value.hasPrefix("http") { return value }
+        return URL(string: value, relativeTo: endpoint)?.absoluteString
     }
 
     // MARK: Parsing
@@ -183,7 +195,7 @@ actor StalkerClient {
         return value.trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
     }
 
-    private func entries(_ response: Any) -> [[String: Any]] {
+    func list(_ response: Any) -> [[String: Any]] {
         func unwrap(_ value: Any) -> [[String: Any]] {
             if let array = value as? [[String: Any]] { return array }
             if let object = value as? [String: Any] {
@@ -196,7 +208,7 @@ actor StalkerClient {
         return unwrap(response)
     }
 
-    private func text(_ entry: [String: Any], _ names: String...) -> String? {
+    func field(_ entry: [String: Any], _ names: String...) -> String? {
         for name in names {
             if let value = entry[name], !(value is NSNull) {
                 let string = "\(value)".trimmingCharacters(in: .whitespaces)
@@ -207,21 +219,21 @@ actor StalkerClient {
     }
 
     private func parseChannel(_ entry: [String: Any]) -> Channel? {
-        guard let name = text(entry, "name", "title") else { return nil }
+        guard let name = field(entry, "name", "title") else { return nil }
         let cmds = entry["cmds"]
-        let command = text(entry, "cmd", "command")
-            ?? (cmds as? [String: Any]).flatMap { text($0, "cmd") }
-            ?? (cmds as? [[String: Any]])?.first.flatMap { text($0, "cmd") }
+        let command = field(entry, "cmd", "command")
+            ?? (cmds as? [String: Any]).flatMap { field($0, "cmd") }
+            ?? (cmds as? [[String: Any]])?.first.flatMap { field($0, "cmd") }
         guard let command else { return nil }
-        let direct = text(entry, "use_http_tmp_link") == "0" &&
-            ["wowza_tmp_link", "use_load_balancing", "nginx_secure_link"].allSatisfy { [nil, "0"].contains(text(entry, $0)) }
-        var logo = text(entry, "logo", "logo_url", "stream_icon")
+        let direct = field(entry, "use_http_tmp_link") == "0" &&
+            ["wowza_tmp_link", "use_load_balancing", "nginx_secure_link"].allSatisfy { [nil, "0"].contains(field(entry, $0)) }
+        var logo = field(entry, "logo", "logo_url", "stream_icon")
         if let value = logo, !value.hasPrefix("http") {
             logo = URL(string: value, relativeTo: endpoint)?.absoluteString
         }
-        return Channel(name: name, command: command, genreId: text(entry, "tv_genre_id", "genre_id", "category_id"),
-                       logo: logo, direct: direct, streamId: text(entry, "id", "ch_id", "stream_id"),
-                       number: text(entry, "number", "num", "channel_number").flatMap { Int($0) })
+        return Channel(name: name, command: command, genreId: field(entry, "tv_genre_id", "genre_id", "category_id"),
+                       logo: logo, direct: direct, streamId: field(entry, "id", "ch_id", "stream_id"),
+                       number: field(entry, "number", "num", "channel_number").flatMap { Int($0) })
     }
 }
 

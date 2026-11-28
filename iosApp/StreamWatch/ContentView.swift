@@ -2,21 +2,79 @@ import SwiftUI
 import UniformTypeIdentifiers
 import Shared
 
-/// StreamWatch for iOS, stage 1: portals from the Android backup, Live-TV categories, channels,
-/// search (shared Kotlin logic) and playback.
+/// StreamWatch for iOS, in the look of the Android app: menu on the left (Live-TV, Filme, Serien,
+/// Suche, Einstellungen), dark surfaces, the accent gradient.
 struct ContentView: View {
     @StateObject private var store = Store()
 
     var body: some View {
         Group {
-            if store.portals.isEmpty {
-                WelcomeView(store: store)
-            } else {
-                LiveView(store: store)
-            }
+            if store.portals.isEmpty { WelcomeView(store: store) } else { RootView(store: store) }
         }
         .preferredColorScheme(.dark)
-        .tint(Color(red: 0.66, green: 0.33, blue: 0.97))
+        .tint(Theme.accent)
+        .background(Theme.surface.ignoresSafeArea())
+    }
+}
+
+enum Destination: String, CaseIterable, Identifiable {
+    case live, movies, series, search, settings
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .live: return "Live-TV"
+        case .movies: return "Filme"
+        case .series: return "Serien"
+        case .search: return "Suche"
+        case .settings: return "Einstellungen"
+        }
+    }
+    var icon: String {
+        switch self {
+        case .live: return "tv"
+        case .movies: return "film"
+        case .series: return "play.rectangle.on.rectangle"
+        case .search: return "magnifyingglass"
+        case .settings: return "gearshape"
+        }
+    }
+}
+
+struct RootView: View {
+    @ObservedObject var store: Store
+    @State private var destination: Destination = .live
+
+    var body: some View {
+        HStack(spacing: 0) {
+            // Main menu like the Android app.
+            VStack(alignment: .leading, spacing: 6) {
+                Text("StreamWatch").font(.headline).foregroundStyle(Theme.gradient).padding(.bottom, 8)
+                ForEach(Destination.allCases) { entry in
+                    MenuRow(selected: destination == entry, action: { destination = entry }) {
+                        Label(entry.label, systemImage: entry.icon).lineLimit(1)
+                    }
+                }
+                Spacer()
+                if let portal = store.selectedPortal {
+                    Text(portal.label).font(.caption2).foregroundStyle(Theme.onSurfaceVariant).lineLimit(1)
+                }
+            }
+            .padding(12)
+            .frame(width: 190)
+            .background(Theme.containerLow)
+
+            Group {
+                switch destination {
+                case .live: LiveView(store: store)
+                case .movies: VodView(store: store, section: .movies).id("movies-\(store.selectedPortalId ?? "")")
+                case .series: VodView(store: store, section: .series).id("series-\(store.selectedPortalId ?? "")")
+                case .search: SearchView(store: store)
+                case .settings: SettingsView(store: store)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .background(Theme.surface.ignoresSafeArea())
     }
 }
 
@@ -68,15 +126,19 @@ struct WelcomeView: View {
     @State private var sources = false
 
     var body: some View {
-        VStack(spacing: 20) {
-            Image(systemName: "play.tv").font(.system(size: 56)).foregroundStyle(.tint)
+        VStack(spacing: 18) {
+            Image(systemName: "play.tv").font(.system(size: 56)).foregroundStyle(Theme.gradient)
             Text("StreamWatch").font(.largeTitle.bold())
-            Text("Übernimm deine Portale aus der Sicherung der Android-App (Einstellungen → Sicherung → Sicherung erstellen). Lege die Datei z. B. in „Dateien“ oder iCloud Drive ab.")
-                .multilineTextAlignment(.center).foregroundStyle(.secondary)
-            Button("Sicherung importieren") { importing = true }.buttonStyle(.borderedProminent).controlSize(.large)
-            Button("Portal von Hand hinzufügen") { sources = true }.controlSize(.large)
+            Text("Übernimm deine Portale aus der Sicherung der Android-App (Einstellungen → Sicherung) oder trage ein Portal von Hand ein.")
+                .multilineTextAlignment(.center).foregroundStyle(Theme.onSurfaceVariant).frame(maxWidth: 520)
+            HStack(spacing: 12) {
+                MenuRow(selected: true, action: { importing = true }) { Label("Sicherung importieren", systemImage: "square.and.arrow.down") }.fixedSize()
+                MenuRow(action: { sources = true }) { Label("Portal von Hand hinzufügen", systemImage: "plus") }.fixedSize()
+            }
         }
         .padding(32)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.surface.ignoresSafeArea())
         .modifier(BackupImporter(store: store, isPresented: $importing))
         .sheet(isPresented: $sources) { SourcesView(store: store) }
     }
@@ -86,85 +148,65 @@ struct WelcomeView: View {
 
 struct LiveView: View {
     @ObservedObject var store: Store
-    @State private var query = ""
+    @State private var category: CategoryEntry?
     @State private var playing: Channel?
-    @State private var importing = false
-    @State private var sources = false
 
     var body: some View {
-        NavigationStack {
-            List {
-                if let error = store.error {
-                    Section { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.orange) }
+        HStack(alignment: .top, spacing: 14) {
+            Panel {
+                SectionHeader(title: category?.genre.name ?? "Live-TV", subtitle: "Kategorien")
+                if let error = store.error { Text(error).font(.caption).foregroundStyle(.orange) }
+                if store.channels.isEmpty {
+                    if store.loading { ProgressView("Sender werden geladen …") } else { Text("Noch keine Sender geladen.").foregroundStyle(Theme.onSurfaceVariant) }
                 }
-                if !query.trimmingCharacters(in: .whitespaces).isEmpty {
-                    let results = searchResults
-                    Section(results.isEmpty ? "Keine Treffer" : "\(results.count) Treffer") {
-                        ForEach(results) { channel in ChannelRow(channel: channel) { playing = channel } }
-                    }
-                } else if store.channels.isEmpty {
-                    Section { if store.loading { ProgressView("Sender werden geladen …") } else { Text("Noch keine Sender geladen.") } }
-                } else {
-                    Section("Kategorien") {
-                        NavigationLink { ChannelListView(title: "Alle Sender", channels: store.channels) { playing = $0 } } label: {
-                            CategoryRow(name: "Alle Sender", count: store.channels.count)
-                        }
+                ScrollView {
+                    LazyVStack(spacing: 6) {
                         ForEach(categories) { entry in
-                            NavigationLink { ChannelListView(title: entry.genre.name, channels: entry.channels) { playing = $0 } } label: {
-                                CategoryRow(name: entry.genre.name, count: entry.channels.count)
+                            MenuRow(selected: entry.id == category?.id, action: { category = entry }) {
+                                HStack { Text(entry.genre.name).lineLimit(1); Spacer(); Text("\(entry.channels.count)").foregroundStyle(Theme.onSurfaceVariant) }
                             }
                         }
                     }
                 }
             }
-            .navigationTitle("Live-TV")
-            .searchable(text: $query, prompt: "Sender suchen")
-            .refreshable { await store.refresh() }
-            .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    Menu {
-                        Picker("Portal", selection: Binding(get: { store.selectedPortalId }, set: { id in
-                            if let portal = store.portals.first(where: { $0.id == id }) { store.select(portal) }
-                        })) {
-                            ForEach(store.portals) { portal in Text(portal.label).tag(Optional(portal.id)) }
-                        }
-                        Button { sources = true } label: { Label("Quellen verwalten", systemImage: "list.bullet") }
-                        Button { importing = true } label: { Label("Weitere Sicherung importieren", systemImage: "square.and.arrow.down") }
-                    } label: {
-                        Label(store.selectedPortal?.label ?? "Portal", systemImage: "antenna.radiowaves.left.and.right")
+            .frame(width: 280)
+
+            Panel {
+                HStack {
+                    SectionHeader(title: category?.genre.name ?? "Sender", subtitle: "Sender")
+                    Spacer()
+                    if store.loading { ProgressView() } else {
+                        Button { Task { await store.refresh() } } label: { Image(systemName: "arrow.clockwise") }
                     }
                 }
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    if store.loading { ProgressView() } else {
-                        Button { Task { await store.refresh() } } label: { Label("Aktualisieren", systemImage: "arrow.clockwise") }
+                ScrollView {
+                    LazyVStack(spacing: 6) {
+                        ForEach(category?.channels ?? []) { channel in ChannelRow(channel: channel) { playing = channel } }
                     }
                 }
             }
-            .task { if store.channels.isEmpty { await store.refresh() } }
         }
-        .sheet(isPresented: $sources) { SourcesView(store: store) }
-        .modifier(BackupImporter(store: store, isPresented: $importing))
+        .padding(14)
+        .task { if store.channels.isEmpty { await store.refresh() } }
+        .onChange(of: store.channels.count) { _ in if category == nil || !categories.contains(where: { $0.id == category?.id }) { category = categories.first } }
+        .onAppear { if category == nil { category = categories.first } }
         .fullScreenCover(item: $playing) { channel in
             if let portal = store.selectedPortal, let client = try? store.client(for: portal) {
-                PlayerView(channel: channel, client: client)
+                PlayerView(title: channel.name) { try await client.streamURL(for: channel) }
             }
         }
     }
 
-    /// Categories in the portal's order with their channels; channels without a known category go last.
+    /// "Alle Sender", then the categories in the portal's order; channels without a category last.
     private var categories: [CategoryEntry] {
+        guard !store.channels.isEmpty else { return [] }
         let byGenre = Dictionary(grouping: store.channels) { $0.genreId ?? "" }
-        var list = store.genres.compactMap { genre in byGenre[genre.id].map { CategoryEntry(genre: genre, channels: $0) } }
+        var list = [CategoryEntry(genre: Genre(id: "*", name: "Alle Sender"), channels: store.channels)]
+        list += store.genres.compactMap { genre in byGenre[genre.id].map { CategoryEntry(genre: genre, channels: $0) } }
         let known = Set(store.genres.map(\.id))
         let rest = store.channels.filter { !known.contains($0.genreId ?? "") }
-        if !rest.isEmpty { list.append(CategoryEntry(genre: Genre(id: "-", name: "Ohne Kategorie"), channels: rest)) }
+        if !rest.isEmpty && rest.count != store.channels.count { list.append(CategoryEntry(genre: Genre(id: "-", name: "Ohne Kategorie"), channels: rest)) }
         return list
-    }
-
-    /// The shared search of the Android app (Kotlin): every word must match.
-    private var searchResults: [Channel] {
-        let term = query.trimmingCharacters(in: .whitespaces)
-        return Array(store.channels.lazy.filter { SearchKt.matchesSearch(name: $0.name, term: term) }.prefix(300))
     }
 }
 
@@ -174,48 +216,87 @@ struct CategoryEntry: Identifiable {
     var id: String { genre.id }
 }
 
-struct CategoryRow: View {
-    let name: String
-    let count: Int
-
-    var body: some View {
-        HStack {
-            Text(name)
-            Spacer()
-            Text("\(count)").foregroundStyle(.secondary).monospacedDigit()
-        }
-    }
-}
-
-struct ChannelListView: View {
-    let title: String
-    let channels: [Channel]
-    let onPlay: (Channel) -> Void
-
-    var body: some View {
-        List(channels) { channel in ChannelRow(channel: channel) { onPlay(channel) } }
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-    }
-}
-
 struct ChannelRow: View {
     let channel: Channel
     let onPlay: () -> Void
 
     var body: some View {
-        Button(action: onPlay) {
+        MenuRow(action: onPlay) {
             HStack(spacing: 12) {
-                AsyncImage(url: channel.logo.flatMap(URL.init(string:))) { image in
-                    image.resizable().scaledToFit()
-                } placeholder: {
-                    Image(systemName: "tv").foregroundStyle(.secondary)
+                if let number = channel.number { Text("\(number)").font(.caption.monospacedDigit()).foregroundStyle(Theme.onSurfaceVariant).frame(width: 34, alignment: .trailing) }
+                AsyncImage(url: channel.logo.flatMap(URL.init(string:))) { image in image.resizable().scaledToFit() } placeholder: {
+                    Image(systemName: "tv").foregroundStyle(Theme.onSurfaceVariant)
                 }
-                .frame(width: 44, height: 30)
-                Text(channel.name).foregroundStyle(.primary).lineLimit(2)
+                .frame(width: 44, height: 28)
+                Text(channel.name).lineLimit(1)
                 Spacer()
-                Image(systemName: "play.fill").foregroundStyle(.tint)
+                Image(systemName: "play.fill").foregroundStyle(Theme.accent)
             }
         }
+    }
+}
+
+// MARK: Search
+
+/// Search over the Live-TV channels with the shared logic of the Android app (Kotlin).
+struct SearchView: View {
+    @ObservedObject var store: Store
+    @State private var query = ""
+    @State private var playing: Channel?
+
+    var body: some View {
+        Panel {
+            SectionHeader(title: "Suche", subtitle: "Live-TV")
+            TextField("Sender suchen", text: $query)
+                .padding(12).background(Theme.containerHigh, in: RoundedRectangle(cornerRadius: Theme.corner))
+                .autocorrectionDisabled()
+            let results = results
+            if !query.trimmingCharacters(in: .whitespaces).isEmpty {
+                Text(results.isEmpty ? "Keine Treffer" : "\(results.count) Treffer").font(.caption).foregroundStyle(Theme.onSurfaceVariant)
+            }
+            ScrollView {
+                LazyVStack(spacing: 6) { ForEach(results) { channel in ChannelRow(channel: channel) { playing = channel } } }
+            }
+        }
+        .padding(14)
+        .fullScreenCover(item: $playing) { channel in
+            if let portal = store.selectedPortal, let client = try? store.client(for: portal) {
+                PlayerView(title: channel.name) { try await client.streamURL(for: channel) }
+            }
+        }
+    }
+
+    private var results: [Channel] {
+        let term = query.trimmingCharacters(in: .whitespaces)
+        guard !term.isEmpty else { return [] }
+        return Array(store.channels.lazy.filter { SearchKt.matchesSearch(name: $0.name, term: term) }.prefix(300))
+    }
+}
+
+// MARK: Settings
+
+struct SettingsView: View {
+    @ObservedObject var store: Store
+    @State private var sources = false
+    @State private var importing = false
+
+    var body: some View {
+        Panel {
+            SectionHeader(title: "Einstellungen")
+            MenuRow(action: { sources = true }) { Label("Quellen (Portale)", systemImage: "antenna.radiowaves.left.and.right") }
+            MenuRow(action: { importing = true }) { Label("Sicherung der Android-App importieren", systemImage: "square.and.arrow.down") }
+            Text("Portal für Live-TV, Filme und Serien").font(.caption).foregroundStyle(Theme.onSurfaceVariant).padding(.top, 8)
+            ForEach(store.portals) { portal in
+                MenuRow(selected: portal.id == store.selectedPortalId, action: { store.select(portal) }) {
+                    HStack { Text(portal.label); Spacer(); if !portal.enabled { Text("aus").foregroundStyle(Theme.onSurfaceVariant) } }
+                }
+            }
+            Spacer()
+            Text("StreamWatch für iOS · Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""))")
+                .font(.caption2).foregroundStyle(Theme.onSurfaceVariant)
+        }
+        .padding(14)
+        .sheet(isPresented: $sources) { SourcesView(store: store) }
+        .modifier(BackupImporter(store: store, isPresented: $importing))
     }
 }

@@ -5,8 +5,12 @@ import SwiftUI
 /// (AirPlay and picture in picture included). AVPlayer cannot play raw MPEG-TS over HTTP, so a
 /// portal link with "extension=ts" is tried as HLS ("extension=m3u8") first, then as it is.
 struct PlayerView: View {
-    let channel: Channel
-    let client: StalkerClient
+    let title: String
+    /// Films and episodes: where the position is saved (nil for Live-TV).
+    var resumeKey: String?
+    /// Start position in seconds (0 = from the beginning).
+    var startAt: Double = 0
+    let resolve: () async throws -> URL
     @Environment(\.dismiss) private var dismiss
     @StateObject private var model = PlayerModel()
 
@@ -18,13 +22,13 @@ struct PlayerView: View {
             }
             if let message = model.message {
                 VStack(spacing: 16) {
-                    Text(channel.name).font(.headline)
+                    Text(title).font(.headline)
                     Text(message).multilineTextAlignment(.center)
                     Button("Schließen") { dismiss() }.buttonStyle(.borderedProminent)
                 }
                 .foregroundStyle(.white).padding()
             } else if model.player == nil {
-                ProgressView(channel.name).tint(.white).foregroundStyle(.white)
+                ProgressView(title).tint(.white).foregroundStyle(.white)
             }
         }
         .overlay(alignment: .topLeading) {
@@ -33,7 +37,7 @@ struct PlayerView: View {
             }
             .padding()
         }
-        .task { await model.start(channel: channel, client: client) }
+        .task { await model.start(resolve: resolve, resumeKey: resumeKey, startAt: startAt) }
         .onDisappear { model.stop() }
     }
 }
@@ -44,12 +48,17 @@ final class PlayerModel: ObservableObject {
     @Published var message: String?
     private var observation: NSKeyValueObservation?
     private var candidates: [URL] = []
+    private var resumeKey: String?
+    private var startAt: Double = 0
+    private var timeObserver: Any?
 
-    func start(channel: Channel, client: StalkerClient) async {
+    func start(resolve: () async throws -> URL, resumeKey: String?, startAt: Double) async {
+        self.resumeKey = resumeKey
+        self.startAt = startAt
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
         try? AVAudioSession.sharedInstance().setActive(true)
         do {
-            let url = try await client.streamURL(for: channel)
+            let url = try await resolve()
             candidates = Self.variants(of: url)
             playNext()
         } catch {
@@ -69,7 +78,7 @@ final class PlayerModel: ObservableObject {
 
     private func playNext() {
         guard !candidates.isEmpty else {
-            message = "Dieser Sender lässt sich auf dem iPhone nicht abspielen (Stream-Format)."
+            message = "Dieser Stream lässt sich auf dem iPhone nicht abspielen (Stream-Format)."
             player = nil
             return
         }
@@ -77,13 +86,33 @@ final class PlayerModel: ObservableObject {
         observation = item.observe(\.status, options: [.new]) { [weak self] item, _ in
             Task { @MainActor in
                 if item.status == .failed { self?.playNext() }
+                else if item.status == .readyToPlay, let self, self.startAt > 1 {
+                    item.seek(to: CMTime(seconds: self.startAt, preferredTimescale: 600), completionHandler: nil)
+                    self.startAt = 0
+                }
             }
         }
         if let player { player.replaceCurrentItem(with: item) } else { player = AVPlayer(playerItem: item) }
         player?.play()
+        // Films and episodes: save the position every 10 seconds.
+        if resumeKey != nil, timeObserver == nil, let player {
+            timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 10, preferredTimescale: 1), queue: .main) { [weak self] _ in
+                Task { @MainActor in self?.savePosition() }
+            }
+        }
+    }
+
+    private func savePosition() {
+        guard let key = resumeKey, let item = player?.currentItem else { return }
+        let duration = item.duration.seconds
+        let position = item.currentTime().seconds
+        if duration.isFinite, duration > 0 { WatchProgress.save(key, position: position, duration: duration) }
     }
 
     func stop() {
+        savePosition()
+        if let timeObserver { player?.removeTimeObserver(timeObserver) }
+        timeObserver = nil
         observation = nil
         player?.pause()
         player = nil

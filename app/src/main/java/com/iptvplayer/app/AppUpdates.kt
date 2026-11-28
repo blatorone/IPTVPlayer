@@ -120,38 +120,19 @@ private fun android.content.pm.PackageInfo.code(): Long =
 @Suppress("DEPRECATION")
 private suspend fun checkRelease(context: Context, beta: Boolean): AppRelease? = withContext(Dispatchers.IO) {
     val installed = context.packageManager.getPackageInfo(context.packageName, 0).code()
-    if (beta) {
-        // "latest" never returns pre-releases; with betas switched on the newest releases are compared.
-        // GitHub does not always list the newest first, so 50 are read (the highest version code wins).
-        val list = URL("https://api.github.com/repos/$repository/releases?per_page=50").connection()
-        try {
-            list.setRequestProperty("Accept", "application/vnd.github+json")
-            list.checkRateLimit()
-            if (list.responseCode == 404) return@withContext null
-            check(list.responseCode == 200) { "http ${list.responseCode}" }
-            val bytes = list.inputStream.use { it.readNBytesCompat(4_000_000) }
-            return@withContext newestAppRelease(org.json.JSONArray(bytes.decodeToString()), installed, allowBeta = true)
-        } finally {
-            list.disconnect()
-        }
-    }
-    val connection = URL("https://api.github.com/repos/$repository/releases/latest").connection()
+    // The newest releases are compared (also for the release channel: "latest" could be another
+    // platform's release, e.g. an iOS tag, and would hide the Android one). GitHub does not always
+    // list the newest first, so 50 are read (the highest version code wins). One request either way.
+    // A missing (or private) repository is an error, so the app reports the channel as unavailable.
+    val list = URL("https://api.github.com/repos/$repository/releases?per_page=50").connection()
     try {
-        connection.setRequestProperty("Accept", "application/vnd.github+json")
-        connection.checkRateLimit()
-        if (connection.responseCode == 404) {
-            val repositoryConnection = URL("https://api.github.com/repos/$repository").connection()
-            try {
-                check(repositoryConnection.responseCode == 200)
-                return@withContext null
-            } finally {
-                repositoryConnection.disconnect()
-            }
-        }
-        val bytes = connection.inputStream.use { it.readNBytesCompat(1_000_000) }
-        parseAppRelease(JSONObject(bytes.decodeToString()), installed)
+        list.setRequestProperty("Accept", "application/vnd.github+json")
+        list.checkRateLimit()
+        check(list.responseCode == 200) { "http ${list.responseCode}" }
+        val bytes = list.inputStream.use { it.readNBytesCompat(4_000_000) }
+        newestAppRelease(org.json.JSONArray(bytes.decodeToString()), installed, allowBeta = beta)
     } finally {
-        connection.disconnect()
+        list.disconnect()
     }
 }
 

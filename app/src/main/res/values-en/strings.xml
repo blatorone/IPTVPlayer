@@ -984,4 +984,5 @@
     <string name="control_default_right">Programme details</string>
     <string name="control_default_long_back">Open full screen or close the side panel</string>
     <string name="control_default_with">Default (%1$s)</string>
+    <string name="playback_audio_unsupported">Sound: %1$s is not supported by this device. The picture keeps playing without sound.</string>
 </resources>

@@ -249,6 +249,7 @@ class MainActivity : ComponentActivity() {
         // choose to decode it so that the theme music can be analysed as well.
         val decodeAudioForIntro = getSharedPreferences("catalog_visibility", Context.MODE_PRIVATE)
             .getBoolean("decode_audio_for_intro", false)
+        // Decoder fallback: when the first audio/video decoder fails, the others of the device are tried.
         val renderers = object : androidx.media3.exoplayer.DefaultRenderersFactory(this) {
             override fun buildAudioSink(
                 context: Context, enableFloatOutput: Boolean, enableAudioOutputPlaybackParams: Boolean
@@ -258,6 +259,7 @@ class MainActivity : ComponentActivity() {
                 super.buildAudioSink(context, enableFloatOutput, enableAudioOutputPlaybackParams)
                     ?.let { EpisodeAudioTapSink(it, decodeEncoded = decodeAudioForIntro) }
         }
+        renderers.setEnableDecoderFallback(true)
         SmoothSwitch.enabled = smoothSwitchEnabled(this)
         SmoothSwitch.init(this)
         // Timeshift recordings are only temporary: whatever an earlier run left behind is deleted.
@@ -4899,7 +4901,9 @@ private fun PlayerHome(
                 if (active.currentMediaItem?.mediaId != attempt.mediaId || active.playbackState != Player.STATE_READY) return
                 if (tracks.groups.isEmpty() || audioCheckedFor == attempt.mediaId) return
                 audioCheckedFor = attempt.mediaId
-                val audio = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO && it.isSupported }
+                // Tracks that only exceed the device's limits (e.g. 7.1 on stereo) still play, downmixed.
+                val allAudio = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+                val audio = allAudio.filter { it.isSupported(true) }
                 if (audio.isNotEmpty()) {
                     val languages = audio.flatMap { group ->
                         (0 until group.length).mapNotNull { group.getTrackFormat(it).language?.substringBefore('-')?.lowercase() }
@@ -4918,7 +4922,18 @@ private fun PlayerHome(
                     scope.launch { failPlayback(attempt, R.string.playback_foreign_audio) }
                     return
                 }
-                AppDiagnostics.record(context, "playback_without_audio")
+                // Which formats there are and why none plays (e.g. "audio/vnd.dts:3" = unsupported subtype).
+                val formats = allAudio.flatMap { group ->
+                    (0 until group.length).map { "${group.getTrackFormat(it).sampleMimeType}:${group.getTrackSupport(it)}" }
+                }
+                AppDiagnostics.record(context, "playback_without_audio" + if (formats.isEmpty()) " none" else " " + formats.joinToString(","))
+                // The stream has sound the device cannot decode (DTS, TrueHD, …): the next portal may
+                // have another format; on the last one the picture keeps playing and the format is named.
+                if (allAudio.isNotEmpty() && attempt.index + 1 >= attempt.variants.size) {
+                    val name = allAudio.firstNotNullOfOrNull { group -> group.getTrackFormat(0).sampleMimeType }?.let(::audioFormatName) ?: "?"
+                    android.widget.Toast.makeText(context, context.getString(R.string.playback_audio_unsupported, name), android.widget.Toast.LENGTH_LONG).show()
+                    return
+                }
                 // The next portal is tried; without one, playback ends and fullscreen closes.
                 scope.launch { failPlayback(attempt, R.string.playback_no_audio) }
             }

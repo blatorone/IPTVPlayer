@@ -2,6 +2,7 @@
 
 ## 2.0.3
 
+- Ton: Filme, deren Tonformat das Gerät nicht abspielen kann (z. B. DTS oder TrueHD), brechen nicht mehr mit „über keine Quelle abspielbar“ ab. Gibt es kein weiteres Portal, läuft das Bild weiter und ein Hinweis nennt das Format. Tonspuren, die nur die Grenzen des Geräts überschreiten (z. B. 7.1 auf Stereo), gelten als abspielbar, und versagt ein Decoder, werden die anderen des Geräts versucht. Die Diagnose vermerkt das genaue Tonformat.
 - Bedienung: „Tasten belegen“ und „Touch“ (Wischen und Tippen) sind jetzt zwei eigene Punkte. Statt „Standard“ steht dort, was die Taste oder Geste wirklich tut (z. B. „Nach oben wischen: Nächster Sender“). Der Schalter für die Zurück-Schaltfläche auf dem Bildschirm steht jetzt unter „Touch“.
 - Akzentfarbe: Zu den 40 zweifarbigen Verläufen kommen 40 dreifarbige (eigener Block „Dreifarbig“). Der Verlauf der iOS-App (blau → lila → pink, mit kleinem Apfel-Symbol) ist dabei.
 

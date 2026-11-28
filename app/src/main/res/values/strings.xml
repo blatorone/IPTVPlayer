@@ -1024,4 +1024,5 @@
     <string name="control_default_right">Programmbeschreibung</string>
     <string name="control_default_long_back">Vollbild öffnen bzw. Seitenleiste schließen</string>
     <string name="control_default_with">Standard (%1$s)</string>
+    <string name="playback_audio_unsupported">Ton: %1$s wird von diesem Gerät nicht unterstützt. Das Bild läuft ohne Ton weiter.</string>
 </resources>

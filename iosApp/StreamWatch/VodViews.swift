@@ -15,21 +15,19 @@ struct VodView: View {
     @State private var detail: Title?
 
     var body: some View {
-        HStack(alignment: .top, spacing: 14) {
-            Panel {
-                SectionHeader(title: section.title, subtitle: "Kategorien")
-                ScrollView {
-                    LazyVStack(spacing: 6) {
-                        ForEach(categories) { entry in
-                            MenuRow(selected: entry.id == category?.id, action: { open(entry) }) {
-                                Text(entry.name).lineLimit(1)
-                            }
-                        }
+        VStack(alignment: .leading, spacing: 8) {
+            // Categories in one row under the top bar, like Android.
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(categories) { entry in
+                        Button { detail = nil; open(entry) } label: { Text(entry.name).font(.callout.weight(.medium)).lineLimit(1) }
+                            .buttonStyle(MenuButtonStyle(selected: entry.id == category?.id))
                     }
                 }
             }
-            .frame(width: 250)
-
+            if let detail {
+                TitleDetailView(store: store, section: section, title: detail) { self.detail = nil }
+            } else {
             ScrollView {
                 if let error { Text(error).foregroundStyle(.orange).padding() }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 12)], spacing: 12) {
@@ -41,12 +39,9 @@ struct VodView: View {
                 }
                 if loading { ProgressView().padding() }
             }
+            }
         }
-        .padding(14)
         .task(id: store.selectedPortalId) { await loadCategories() }
-        .sheet(item: $detail) { title in
-            TitleDetailView(store: store, section: section, title: title)
-        }
     }
 
     private func percent(_ title: Title) -> Int? {
@@ -130,7 +125,7 @@ struct TitleDetailView: View {
     @ObservedObject var store: Store
     let section: VodSection
     let title: Title
-    @Environment(\.dismiss) private var dismiss
+    let onBack: () -> Void
     @State private var seasons: [Season] = []
     @State private var season: Season?
     @State private var loadingSeasons = false
@@ -181,8 +176,12 @@ struct TitleDetailView: View {
         }
         .background(Theme.surface)
         .overlay(alignment: .topTrailing) {
-            Button { dismiss() } label: { Image(systemName: "xmark.circle.fill").font(.title2).foregroundStyle(Theme.onSurfaceVariant) }.padding()
+            Button(action: onBack) { Label("Zurück", systemImage: "chevron.left") }.buttonStyle(MenuButtonStyle()).padding(8)
         }
+        .gesture(DragGesture(minimumDistance: 40).onEnded { value in
+            // Two fingers are taken by scrolling; a swipe right goes back like the remote's left.
+            if value.translation.width > 120 && abs(value.translation.height) < 60 { onBack() }
+        })
         .id(refresh)
         .task { if section == .series { await loadSeasons() } }
         .fullScreenCover(item: $playing, onDismiss: { refresh += 1 }) { request in
@@ -214,22 +213,43 @@ struct TitleDetailView: View {
         }
     }
 
+    /// An episode like Android: 16:9 picture with the number, the title as button, the description,
+    /// and the state ("Angefangen · 42 %" / "Gesehen") with a progress bar.
     private func episodeRow(_ episode: Title) -> some View {
         let key = key(episode)
         let percent = key.flatMap(WatchProgress.percent)
         let watched = key.map(WatchProgress.completed) ?? false
-        return MenuRow(action: {
-            playing = PlayRequest(title: episode, startAt: percent != nil ? (key.map(WatchProgress.position) ?? 0) : 0)
-        }) {
-            HStack {
-                Text(episode.episode.map { "Folge \($0)" } ?? "Folge").bold()
-                if episode.name != title.name && episode.name != season?.name { Text(episode.name).lineLimit(1).foregroundStyle(Theme.onSurfaceVariant) }
-                Spacer()
-                if watched { Text("Gesehen").font(.caption).foregroundStyle(Theme.onSurfaceVariant) }
-                else if let percent { Text("Angefangen · \(percent) %").font(.caption).foregroundStyle(Theme.accent) }
-                Image(systemName: "play.fill").foregroundStyle(Theme.accent)
+        let label = episode.episode.map { number in
+            episode.name == title.name || episode.name == season?.name ? "Folge \(number)" : "\(episode.name) (Folge \(number))"
+        } ?? episode.name
+        let play = { playing = PlayRequest(title: episode, startAt: percent != nil ? (key.map(WatchProgress.position) ?? 0) : 0) }
+        return HStack(alignment: .top, spacing: 12) {
+            ZStack {
+                Theme.containerHighest
+                Text(label).font(.caption2).padding(4).foregroundStyle(Theme.onSurfaceVariant)
+                AsyncImage(url: (episode.poster ?? title.poster).flatMap(URL.init(string:))) { image in image.resizable().scaledToFill() } placeholder: { Color.clear }
+            }
+            .frame(width: 112, height: 63)
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+            .onTapGesture(perform: play)
+            VStack(alignment: .leading, spacing: 4) {
+                Button(action: play) { Text(label).font(.callout.weight(.medium)).lineLimit(1) }
+                    .buttonStyle(MenuButtonStyle())
+                Text(episode.description ?? "Keine deutsche Beschreibung vorhanden.")
+                    .font(.caption).foregroundStyle(Theme.onSurfaceVariant).lineLimit(3)
+                Text(watched ? "Gesehen" : percent.map { "Angefangen · \($0) %" } ?? "Nicht gesehen").font(.caption2)
+                if watched || percent != nil {
+                    GeometryReader { geo in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(Theme.containerHighest)
+                            Capsule().fill(Theme.gradient).frame(width: geo.size.width * CGFloat(watched ? 100 : percent ?? 0) / 100)
+                        }
+                    }
+                    .frame(height: 4)
+                }
             }
         }
+        .padding(.vertical, 4)
     }
 
     private func loadSeasons() async {

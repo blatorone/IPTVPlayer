@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// The look of the Android app: near-black surfaces, rounded cards, the accent gradient of the
-/// app icon (blue → purple → pink) for borders and selection.
+/// The look of the current Android app (MainActivity.kt / BrandLogo.kt): near-black surfaces,
+/// buttons without background that light up with the gradient border, the selected entry in the
+/// accent colour, the StreamWatch logo in the top bar.
 enum Theme {
     static let surface = Color(hex: 0x080808)
     static let containerLow = Color(hex: 0x0D0D0D)
@@ -11,9 +12,11 @@ enum Theme {
     static let onSurface = Color(hex: 0xF5F5F5)
     static let onSurfaceVariant = Color(hex: 0xB3B3B3)
     static let outline = Color(hex: 0x383838)
+    /// The accent: the gradient of the app icon (blue → purple → pink), its middle as plain colour.
     static let accent = Color(hex: 0xA855F7)
-    static let gradient = LinearGradient(colors: [Color(hex: 0x3B82F6), Color(hex: 0xA855F7), Color(hex: 0xFF4D8D)],
-                                         startPoint: .topLeading, endPoint: .bottomTrailing)
+    static let gradientColors = [Color(hex: 0x3B82F6), Color(hex: 0xA855F7), Color(hex: 0xFF4D8D)]
+    static let gradient = LinearGradient(colors: gradientColors, startPoint: .topLeading, endPoint: .bottomTrailing)
+    static let logoGradient = LinearGradient(colors: [Color(hex: 0xA855F7), Color(hex: 0xFF4D8D)], startPoint: .leading, endPoint: .trailing)
     static let corner: CGFloat = 12
 }
 
@@ -23,53 +26,141 @@ extension Color {
     }
 }
 
-/// A row like the Android menu and settings rows: dark card, the selected one with the accent
-/// tint and a gradient border.
+/// Android's MenuButton: no background; pressed (on TV: focused) brighter with the gradient border;
+/// selected with a light accent tint, or ([tint]) with the symbol and text in the accent colour.
+struct MenuButtonStyle: ButtonStyle {
+    var selected = false
+    var tint = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(selected && tint ? Theme.accent : Theme.onSurface)
+            .padding(.horizontal, 12).padding(.vertical, 6)
+            .frame(minHeight: 44)
+            .background(
+                RoundedRectangle(cornerRadius: Theme.corner).fill(
+                    configuration.isPressed ? Theme.containerHighest : (selected && !tint ? Theme.accent.opacity(0.18) : .clear))
+            )
+            .overlay {
+                if configuration.isPressed { RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(Theme.gradient, lineWidth: 2) }
+            }
+            .contentShape(RoundedRectangle(cornerRadius: Theme.corner))
+    }
+}
+
+/// A full-width row of a list (categories, channels, settings) in the MenuButton look.
 struct MenuRow<Label: View>: View {
     var selected = false
+    var tint = false
     let action: () -> Void
     @ViewBuilder let label: () -> Label
 
     var body: some View {
+        Button(action: action) { label().frame(maxWidth: .infinity, alignment: .leading) }
+            .buttonStyle(MenuButtonStyle(selected: selected, tint: tint))
+    }
+}
+
+/// Android's SettingRow: always a card (surfaceContainerHigh), 52 high, with value or "›".
+struct SettingRow: View {
+    let title: String
+    var value: String?
+    var on: Bool?
+    let action: () -> Void
+
+    var body: some View {
         Button(action: action) {
-            label()
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 14).padding(.vertical, 11)
-                .background(selected ? Theme.accent.opacity(0.18) : Theme.containerHigh,
-                            in: RoundedRectangle(cornerRadius: Theme.corner))
-                .overlay {
-                    if selected { RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(Theme.gradient, lineWidth: 2) }
+            HStack(spacing: 12) {
+                Text(title).frame(maxWidth: .infinity, alignment: .leading).lineLimit(2)
+                if let on {
+                    Capsule().fill(on ? Theme.accent : Theme.containerHighest).frame(width: 44, height: 26)
+                        .overlay(alignment: on ? .trailing : .leading) { Circle().fill(.white).padding(3) }
+                } else if let value {
+                    Text(value).font(.callout.weight(.medium)).foregroundStyle(Theme.accent).lineLimit(1)
+                } else {
+                    Text("›").font(.title2).foregroundStyle(Theme.onSurfaceVariant)
                 }
+            }
+            .padding(.horizontal, 16).padding(.vertical, 8)
+            .frame(minHeight: 52)
+            .background(Theme.containerHigh, in: RoundedRectangle(cornerRadius: Theme.corner))
         }
         .buttonStyle(.plain)
         .foregroundStyle(Theme.onSurface)
     }
 }
 
-/// Section header like Android's ("KATEGORIEN" with the accent bar).
+/// The play mark of the logo: rounded triangle with two cut-out stripes, in the gradient.
+struct StreamWatchMark: View {
+    var body: some View {
+        Canvas { context, size in
+            // Source geometry (BrandLogo.kt): triangle (196,146) (196,366) (376,256), stroke 44,
+            // stripes y 226–242 and 272–288 from x 150 to 410, visible area 160..424 × 124..388.
+            let scale = min(size.width, size.height) / 264
+            func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: (x - 160) * scale, y: (y - 124) * scale) }
+            var triangle = Path()
+            triangle.move(to: p(196, 146)); triangle.addLine(to: p(196, 366)); triangle.addLine(to: p(376, 256)); triangle.closeSubpath()
+            let shading = GraphicsContext.Shading.linearGradient(
+                Gradient(colors: Theme.gradientColors), startPoint: .zero, endPoint: CGPoint(x: size.width, y: size.height))
+            context.drawLayer { layer in
+                layer.fill(triangle, with: shading)
+                layer.stroke(triangle, with: shading, style: StrokeStyle(lineWidth: 44 * scale, lineJoin: .round))
+                layer.blendMode = .destinationOut
+                layer.fill(Path(CGRect(x: p(150, 226).x, y: p(150, 226).y, width: 260 * scale, height: 16 * scale)), with: .color(.black))
+                layer.fill(Path(CGRect(x: p(150, 272).x, y: p(150, 272).y, width: 260 * scale, height: 16 * scale)), with: .color(.black))
+            }
+        }
+    }
+}
+
+/// "StreamWatch": the mark, "Stream" in white, "Watch" in the logo gradient.
+struct StreamWatchLogo: View {
+    var height: CGFloat = 28
+
+    var body: some View {
+        HStack(spacing: height * 0.28) {
+            StreamWatchMark().frame(width: height, height: height)
+            (Text("Stream").foregroundColor(.white) + Text("Watch").foregroundColor(Theme.accent))
+                .font(.system(size: height * 0.78, weight: .heavy))
+                .overlay {
+                    // "Watch" in the gradient: the gradient masked by the text, white part left alone.
+                    HStack(spacing: 0) {
+                        Text("Stream").foregroundColor(.clear)
+                        Text("Watch").foregroundStyle(Theme.logoGradient)
+                    }
+                    .font(.system(size: height * 0.78, weight: .heavy))
+                }
+                .lineLimit(1)
+                .fixedSize()
+        }
+    }
+}
+
+/// Section header of the Android lists ("KATEGORIEN" under the title, accent bar on the left).
 struct SectionHeader: View {
     let title: String
     var subtitle: String?
 
     var body: some View {
         HStack(spacing: 9) {
-            RoundedRectangle(cornerRadius: 2).fill(Theme.gradient).frame(width: 3, height: 22)
+            RoundedRectangle(cornerRadius: 4).fill(Theme.accent).frame(width: 3, height: 22)
             VStack(alignment: .leading, spacing: 0) {
-                Text(title).font(.headline).foregroundStyle(Theme.onSurface)
+                Text(title).font(.headline).foregroundStyle(Theme.onSurface).lineLimit(1)
                 if let subtitle { Text(subtitle.uppercased()).font(.caption2).foregroundStyle(Theme.onSurfaceVariant) }
             }
         }
     }
 }
 
-/// A dark panel with rounded corners (the columns of the Live-TV page).
+/// A dark panel with rounded corners (surfaceContainer, like the Android columns).
 struct Panel<Content: View>: View {
+    var corner: CGFloat = 16
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8, content: content)
-            .padding(10)
+        VStack(alignment: .leading, spacing: 6, content: content)
+            .padding(8)
             .frame(maxHeight: .infinity, alignment: .top)
-            .background(Theme.container, in: RoundedRectangle(cornerRadius: Theme.corner))
+            .background(Theme.container, in: RoundedRectangle(cornerRadius: corner))
     }
 }

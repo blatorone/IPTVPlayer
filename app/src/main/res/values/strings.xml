@@ -978,4 +978,45 @@
     <string name="visibility_all">Alle</string>
     <string name="percent_value">%1$d %%</string>
     <string name="watched_percent">%1$d %% gesehen</string>
+    <string name="gradient_beta_ios" translatable="false">Beta iOS</string>
+    <string name="gradient_sunset_boulevard" translatable="false">Sunset Boulevard</string>
+    <string name="gradient_tropical" translatable="false">Tropical</string>
+    <string name="gradient_cotton_candy" translatable="false">Cotton Candy</string>
+    <string name="gradient_electric_violet" translatable="false">Electric Violet</string>
+    <string name="gradient_flamingo" translatable="false">Flamingo</string>
+    <string name="gradient_ocean_breeze" translatable="false">Ocean Breeze</string>
+    <string name="gradient_firestorm" translatable="false">Firestorm</string>
+    <string name="gradient_neon_night" translatable="false">Neon Night</string>
+    <string name="gradient_peacock" translatable="false">Peacock</string>
+    <string name="gradient_rainbow_sherbet" translatable="false">Rainbow Sherbet</string>
+    <string name="gradient_berry_smoothie" translatable="false">Berry Smoothie</string>
+    <string name="gradient_northern_lights" translatable="false">Northern Lights</string>
+    <string name="gradient_candy_shop" translatable="false">Candy Shop</string>
+    <string name="gradient_lava" translatable="false">Lava</string>
+    <string name="gradient_lagoon_glow" translatable="false">Lagoon Glow</string>
+    <string name="gradient_twilight" translatable="false">Twilight</string>
+    <string name="gradient_mango_tango" translatable="false">Mango Tango</string>
+    <string name="gradient_mermaid" translatable="false">Mermaid</string>
+    <string name="gradient_plum_wine" translatable="false">Plum Wine</string>
+    <string name="gradient_citrus_burst" translatable="false">Citrus Burst</string>
+    <string name="gradient_deep_space" translatable="false">Deep Space</string>
+    <string name="gradient_rose_gold" translatable="false">Rose Gold</string>
+    <string name="gradient_cyberpunk" translatable="false">Cyberpunk</string>
+    <string name="gradient_spring_meadow" translatable="false">Spring Meadow</string>
+    <string name="gradient_coral_reef" translatable="false">Coral Reef</string>
+    <string name="gradient_royal_velvet" translatable="false">Royal Velvet</string>
+    <string name="gradient_glacier_lake" translatable="false">Glacier Lake</string>
+    <string name="gradient_dragon_fruit" translatable="false">Dragon Fruit</string>
+    <string name="gradient_emerald_city" translatable="false">Emerald City</string>
+    <string name="gradient_hibiscus" translatable="false">Hibiscus</string>
+    <string name="gradient_blueberry" translatable="false">Blueberry</string>
+    <string name="gradient_sakura" translatable="false">Sakura</string>
+    <string name="gradient_volcano" translatable="false">Volcano</string>
+    <string name="gradient_sea_glass" translatable="false">Sea Glass</string>
+    <string name="gradient_golden_hour" translatable="false">Golden Hour</string>
+    <string name="gradient_ultraviolet" translatable="false">Ultraviolet</string>
+    <string name="gradient_fiesta" translatable="false">Fiesta</string>
+    <string name="gradient_disco" translatable="false">Disco</string>
+    <string name="gradient_neon_lime" translatable="false">Neon Lime</string>
+    <string name="accent_three_colours">Dreifarbig</string>
 </resources>

@@ -1,5 +1,9 @@
 # Änderungen
 
+## 2.0.3
+
+- Akzentfarbe: Zu den 40 zweifarbigen Verläufen kommen 40 dreifarbige (eigener Block „Dreifarbig“). Der Verlauf der iOS-App (blau → lila → pink, mit kleinem Apfel-Symbol) ist dabei.
+
 ## 2.0.2
 
 - Technik: Suche und Namensvergleich der Sender liegen jetzt in einem gemeinsamen Modul, das auch die kommende iOS-App nutzt. Für die Bedienung ändert sich nichts.

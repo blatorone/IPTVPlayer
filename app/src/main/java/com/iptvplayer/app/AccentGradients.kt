@@ -14,7 +14,7 @@ import androidx.compose.ui.graphics.toArgb
  * Accent colours with a colour gradient (second palette). Surfaces in the accent colour (focus
  * frames, selection bars, switches) show the gradient; text and thin lines use its middle colour.
  */
-internal enum class AccentGradient(val label: Int, val start: Color, val end: Color) {
+internal enum class AccentGradient(val label: Int, val start: Color, val end: Color, private val middle: Color? = null) {
     SUNSET(R.string.gradient_sunset, Color(0xFFFF512F), Color(0xFFDD2476)),
     FIRE(R.string.gradient_fire, Color(0xFFF12711), Color(0xFFF5AF19)),
     EMBER(R.string.gradient_ember, Color(0xFFE52D27), Color(0xFFB31217)),
@@ -54,11 +54,56 @@ internal enum class AccentGradient(val label: Int, val start: Color, val end: Co
     SILVER_MOON(R.string.gradient_silver_moon, Color(0xFFBDC3C7), Color(0xFF4A6278)),
     AURORA(R.string.gradient_aurora, Color(0xFF43C6AC), Color(0xFFF8FFAE)),
     DAWN(R.string.gradient_dawn, Color(0xFFFF9A9E), Color(0xFFFAD0C4)),
-    CARIBBEAN(R.string.gradient_caribbean, Color(0xFF1CB5E0), Color(0xFF0B8793));
+    CARIBBEAN(R.string.gradient_caribbean, Color(0xFF1CB5E0), Color(0xFF0B8793)),
+
+    // Three-colour gradients. The first is the one of the iOS app and the app icon (marked with an apple).
+    BETA_IOS(R.string.gradient_beta_ios, Color(0xFF3B82F6), Color(0xFFFF4D8D), Color(0xFFA855F7)),
+    SUNSET_BOULEVARD(R.string.gradient_sunset_boulevard, Color(0xFFFF512F), Color(0xFFFFD200), Color(0xFFF09819)),
+    TROPICAL(R.string.gradient_tropical, Color(0xFF00C9FF), Color(0xFF92FE9D), Color(0xFF00E0B0)),
+    COTTON_CANDY(R.string.gradient_cotton_candy, Color(0xFFFF9A9E), Color(0xFFA18CD1), Color(0xFFFAD0C4)),
+    ELECTRIC_VIOLET(R.string.gradient_electric_violet, Color(0xFF4776E6), Color(0xFFE100FF), Color(0xFF8E54E9)),
+    FLAMINGO(R.string.gradient_flamingo, Color(0xFFF857A6), Color(0xFFFFB199), Color(0xFFFF5858)),
+    OCEAN_BREEZE(R.string.gradient_ocean_breeze, Color(0xFF2193B0), Color(0xFFB2FEFA), Color(0xFF6DD5ED)),
+    FIRESTORM(R.string.gradient_firestorm, Color(0xFFF12711), Color(0xFFFFE259), Color(0xFFF5AF19)),
+    NEON_NIGHT(R.string.gradient_neon_night, Color(0xFFFF0080), Color(0xFF2AFADF), Color(0xFF7928CA)),
+    PEACOCK(R.string.gradient_peacock, Color(0xFF12C2E9), Color(0xFFF64F59), Color(0xFFC471ED)),
+    RAINBOW_SHERBET(R.string.gradient_rainbow_sherbet, Color(0xFFFF6B6B), Color(0xFF6BCB77), Color(0xFFFFD93D)),
+    BERRY_SMOOTHIE(R.string.gradient_berry_smoothie, Color(0xFF8E2DE2), Color(0xFFFF6F91), Color(0xFFC33764)),
+    NORTHERN_LIGHTS(R.string.gradient_northern_lights, Color(0xFF00F260), Color(0xFF9D50BB), Color(0xFF0575E6)),
+    CANDY_SHOP(R.string.gradient_candy_shop, Color(0xFFFC67FA), Color(0xFF72EDF2), Color(0xFFF4C4F3)),
+    LAVA(R.string.gradient_lava, Color(0xFFE52D27), Color(0xFFFFB347), Color(0xFFFF6A00)),
+    LAGOON_GLOW(R.string.gradient_lagoon_glow, Color(0xFF1CB5E0), Color(0xFF1E9600), Color(0xFF00C6A7)),
+    TWILIGHT(R.string.gradient_twilight, Color(0xFF3A1C71), Color(0xFFFFAF7B), Color(0xFFD76D77)),
+    MANGO_TANGO(R.string.gradient_mango_tango, Color(0xFFFFE259), Color(0xFFF857A6), Color(0xFFFFA751)),
+    MERMAID(R.string.gradient_mermaid, Color(0xFF4FACFE), Color(0xFF43E97B), Color(0xFF00F2FE)),
+    PLUM_WINE(R.string.gradient_plum_wine, Color(0xFF642B73), Color(0xFFF7797D), Color(0xFFC6426E)),
+    CITRUS_BURST(R.string.gradient_citrus_burst, Color(0xFFF7971E), Color(0xFFA8E063), Color(0xFFFFD200)),
+    DEEP_SPACE(R.string.gradient_deep_space, Color(0xFF4568DC), Color(0xFFF8B500), Color(0xFFB06AB3)),
+    ROSE_GOLD(R.string.gradient_rose_gold, Color(0xFFED4264), Color(0xFFB79891), Color(0xFFFFEDBC)),
+    CYBERPUNK(R.string.gradient_cyberpunk, Color(0xFFF72585), Color(0xFF4CC9F0), Color(0xFF7209B7)),
+    SPRING_MEADOW(R.string.gradient_spring_meadow, Color(0xFF76B852), Color(0xFFFFE259), Color(0xFF8DC26F)),
+    CORAL_REEF(R.string.gradient_coral_reef, Color(0xFFFF7E5F), Color(0xFF86E3CE), Color(0xFFFEB47B)),
+    ROYAL_VELVET(R.string.gradient_royal_velvet, Color(0xFF5F2C82), Color(0xFFA8E6CF), Color(0xFF49A09D)),
+    GLACIER_LAKE(R.string.gradient_glacier_lake, Color(0xFF74EBD5), Color(0xFFACB6E5), Color(0xFF9FACE6)),
+    DRAGON_FRUIT(R.string.gradient_dragon_fruit, Color(0xFFFF0844), Color(0xFFC471F5), Color(0xFFFFB199)),
+    EMERALD_CITY(R.string.gradient_emerald_city, Color(0xFF11998E), Color(0xFFB4EC51), Color(0xFF38EF7D)),
+    HIBISCUS(R.string.gradient_hibiscus, Color(0xFFEB3349), Color(0xFFFF8C94), Color(0xFFF45C43)),
+    BLUEBERRY(R.string.gradient_blueberry, Color(0xFF2B5876), Color(0xFF8E54E9), Color(0xFF4E4376)),
+    SAKURA(R.string.gradient_sakura, Color(0xFFFBC2EB), Color(0xFFFFD1FF), Color(0xFFA6C1EE)),
+    VOLCANO(R.string.gradient_volcano, Color(0xFF870000), Color(0xFFFF8008), Color(0xFFE52D27)),
+    SEA_GLASS(R.string.gradient_sea_glass, Color(0xFF43CEA2), Color(0xFF7F7FD5), Color(0xFF185A9D)),
+    GOLDEN_HOUR(R.string.gradient_golden_hour, Color(0xFFF2994A), Color(0xFFFF6B6B), Color(0xFFF2C94C)),
+    ULTRAVIOLET(R.string.gradient_ultraviolet, Color(0xFF654EA3), Color(0xFF9733EE), Color(0xFFDA22FF)),
+    FIESTA(R.string.gradient_fiesta, Color(0xFFFF416C), Color(0xFFFFC837), Color(0xFFFF4B2B)),
+    DISCO(R.string.gradient_disco, Color(0xFF6A82FB), Color(0xFFFDBB2D), Color(0xFFFC5C7D)),
+    NEON_LIME(R.string.gradient_neon_lime, Color(0xFF00F5A0), Color(0xFFA8FF78), Color(0xFF00D9F5));
+
 
     /** Middle colour: text, thin lines and everything that cannot show a gradient. */
-    val color: Color get() = lerp(start, end, 0.5f)
-    val brush: Brush get() = Brush.linearGradient(listOf(start, end))
+    /** Three colours (start, middle, end) instead of two. */
+    val threeColours: Boolean get() = middle != null
+    val color: Color get() = middle ?: lerp(start, end, 0.5f)
+    val brush: Brush get() = Brush.linearGradient(listOfNotNull(start, middle, end))
     val onColor: Color get() = if (color.luminance() > 0.45f) Color(0xFF111111) else Color.White
     val container: Color get() = lerp(color, Color.Black, 0.35f)
     val hex: String get() = "#%06X".format(color.toArgb() and 0xFFFFFF)

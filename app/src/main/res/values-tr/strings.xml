@@ -978,4 +978,5 @@
     <string name="visibility_all">Tümü</string>
     <string name="percent_value">%%%1$d</string>
     <string name="watched_percent">%%%1$d izlendi</string>
+    <string name="accent_three_colours">Üç renk</string>
 </resources>

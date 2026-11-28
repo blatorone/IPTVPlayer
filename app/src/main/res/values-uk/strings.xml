@@ -986,4 +986,5 @@
     <string name="visibility_all">Усі</string>
     <string name="percent_value">%1$d %%</string>
     <string name="watched_percent">переглянуто %1$d %%</string>
+    <string name="accent_three_colours">Три кольори</string>
 </resources>

@@ -205,7 +205,9 @@ private fun GradientPalette(
         onPreview(choice)
         onChoose(choice)
     }
-    val besidePreview = AccentGradient.entries.take(20)
+    // Two-colour gradients first (20 beside the preview, the rest below), then the three-colour ones.
+    val twoColours = AccentGradient.entries.filter { !it.threeColours }
+    val besidePreview = twoColours.take(20)
     Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             besidePreview.chunked(5).forEach { row ->
@@ -219,7 +221,11 @@ private fun GradientPalette(
         }
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        AccentGradient.entries.drop(besidePreview.size).forEach { swatch(it) }
+        twoColours.drop(besidePreview.size).forEach { swatch(it) }
+    }
+    Text(stringResource(R.string.accent_three_colours), style = MaterialTheme.typography.titleSmall)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        AccentGradient.entries.filter { it.threeColours }.forEach { swatch(it) }
     }
     Text(
         stringResource(preview.label) + if (preview == current) " · " + stringResource(R.string.accent_palette_active) else "",
@@ -246,5 +252,10 @@ private fun GradientSwatch(
         contentAlignment = Alignment.Center
     ) {
         if (selected) Text("✓", color = choice.onColor, style = MaterialTheme.typography.titleMedium)
+        // The gradient of the iOS app carries a small apple.
+        else if (choice == AccentGradient.BETA_IOS) androidx.compose.material3.Icon(
+            androidx.compose.ui.res.painterResource(R.drawable.ic_apple_mark), contentDescription = null,
+            tint = choice.onColor, modifier = Modifier.size(18.dp)
+        )
     }
 }

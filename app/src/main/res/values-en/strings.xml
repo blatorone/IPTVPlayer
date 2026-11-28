@@ -978,4 +978,5 @@
     <string name="visibility_all">All</string>
     <string name="percent_value">%1$d%%</string>
     <string name="watched_percent">%1$d%% watched</string>
+    <string name="accent_three_colours">Three colours</string>
 </resources>

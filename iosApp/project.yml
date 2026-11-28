@@ -5,9 +5,14 @@ options:
   bundleIdPrefix: com.blatorone
   deploymentTarget:
     iOS: "16.0"
+packages:
+  # VLC for the formats Apple's player cannot play (MKV, AVI, raw MPEG-TS, …).
+  VLCKitSPM:
+    url: https://github.com/tylerjonesio/vlckit-spm
+    exactVersion: 3.6.0
 settings:
   base:
-    MARKETING_VERSION: "0.3.0"
+    MARKETING_VERSION: "0.3.1"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "5.0"
 targets:
@@ -20,6 +25,7 @@ targets:
       # Logic shared with Android (Kotlin Multiplatform), built by ./gradlew :shared:assembleSharedReleaseXCFramework
       - framework: ../shared/build/XCFrameworks/release/Shared.xcframework
         embed: false
+      - package: VLCKitSPM
     info:
       path: StreamWatch/Info.plist
       properties:

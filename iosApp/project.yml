@@ -2,7 +2,7 @@
 # GitHub macOS runner ("xcodegen generate"), it is not kept in the repository.
 name: StreamWatch
 options:
-  bundleIdPrefix: com.iptvplayer
+  bundleIdPrefix: com.blatorone
   deploymentTarget:
     iOS: "16.0"
 settings:
@@ -36,6 +36,6 @@ targets:
           - UIInterfaceOrientationLandscapeRight
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.iptvplayer.streamwatch
+        PRODUCT_BUNDLE_IDENTIFIER: com.blatorone.streamwatch
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: NO

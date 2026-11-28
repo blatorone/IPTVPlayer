@@ -7,10 +7,12 @@ import Shared
 /// areas, near-black surfaces, MenuButton/SettingRow look, accent gradient.
 struct ContentView: View {
     @StateObject private var store = Store()
+    // Changing the accent redraws everything in the new colours.
+    @AppStorage("accent") private var accent = "BETA_IOS"
 
     var body: some View {
         Group {
-            if store.portals.isEmpty { WelcomeView(store: store) } else { RootView(store: store) }
+            if store.portals.isEmpty { WelcomeView(store: store) } else { RootView(store: store).id(accent) }
         }
         .preferredColorScheme(.dark)
         .tint(Theme.accent)
@@ -43,7 +45,7 @@ enum Destination: String, CaseIterable, Identifiable {
 
 struct RootView: View {
     @ObservedObject var store: Store
-    @State private var destination: Destination = .live
+    @SceneStorage("destination") private var destination: Destination = .live
 
     var body: some View {
         VStack(spacing: 8) {
@@ -418,10 +420,10 @@ struct SearchView: View {
 /// Settings like Android: sections on the left, the rows of the chosen section on the right.
 struct SettingsView: View {
     @ObservedObject var store: Store
-    @State private var section = "Quellen"
+    @SceneStorage("settingsSection") private var section = "Quellen"
     @State private var sources = false
     @State private var importing = false
-    private let sections = ["Quellen", "Sicherung", "Über"]
+    private let sections = ["Quellen", "Darstellung", "Sicherung", "Über"]
 
     var body: some View {
         HStack(alignment: .top, spacing: 20) {
@@ -443,6 +445,9 @@ struct SettingsView: View {
                                 store.select(portal)
                             }
                         }
+                    case "Darstellung":
+                        Text("Akzentfarbe").font(.subheadline).foregroundStyle(Theme.onSurfaceVariant)
+                        AccentPicker()
                     case "Sicherung":
                         SettingRow(title: "Sicherung der Android-App importieren") { importing = true }
                     default:

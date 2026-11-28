@@ -12,10 +12,15 @@ enum Theme {
     static let onSurface = Color(hex: 0xF5F5F5)
     static let onSurfaceVariant = Color(hex: 0xB3B3B3)
     static let outline = Color(hex: 0x383838)
-    /// The accent: the gradient of the app icon (blue → purple → pink), its middle as plain colour.
-    static let accent = Color(hex: 0xA855F7)
-    static let gradientColors = [Color(hex: 0x3B82F6), Color(hex: 0xA855F7), Color(hex: 0xFF4D8D)]
-    static let gradient = LinearGradient(colors: gradientColors, startPoint: .topLeading, endPoint: .bottomTrailing)
+    /// The chosen accent gradient (Einstellungen → Darstellung; default: the one of the app icon).
+    static var current: AccentGradient {
+        let id = UserDefaults.standard.string(forKey: "accent") ?? "BETA_IOS"
+        return AccentGradient.all.first { $0.id == id } ?? AccentGradient.all.first { $0.id == "BETA_IOS" }!
+    }
+    /// Text and thin lines: the middle colour of the gradient (like Android).
+    static var accent: Color { current.middle }
+    static var gradientColors: [Color] { current.colors.map { Color(hex: $0) } }
+    static var gradient: LinearGradient { LinearGradient(colors: gradientColors, startPoint: .topLeading, endPoint: .bottomTrailing) }
     static let logoGradient = LinearGradient(colors: [Color(hex: 0xA855F7), Color(hex: 0xFF4D8D)], startPoint: .leading, endPoint: .trailing)
     static let corner: CGFloat = 12
 }
@@ -100,8 +105,9 @@ struct StreamWatchMark: View {
             func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: (x - 160) * scale, y: (y - 124) * scale) }
             var triangle = Path()
             triangle.move(to: p(196, 146)); triangle.addLine(to: p(196, 366)); triangle.addLine(to: p(376, 256)); triangle.closeSubpath()
+            // The logo keeps its own colours whatever the accent is (like Android).
             let shading = GraphicsContext.Shading.linearGradient(
-                Gradient(colors: Theme.gradientColors), startPoint: .zero, endPoint: CGPoint(x: size.width, y: size.height))
+                Gradient(colors: [Color(hex: 0x3B82F6), Color(hex: 0xA855F7), Color(hex: 0xFF4D8D)]), startPoint: .zero, endPoint: CGPoint(x: size.width, y: size.height))
             context.drawLayer { layer in
                 layer.fill(triangle, with: shading)
                 layer.stroke(triangle, with: shading, style: StrokeStyle(lineWidth: 44 * scale, lineJoin: .round))
@@ -162,5 +168,51 @@ struct Panel<Content: View>: View {
             .padding(8)
             .frame(maxHeight: .infinity, alignment: .top)
             .background(Theme.container, in: RoundedRectangle(cornerRadius: corner))
+    }
+}
+
+extension AccentGradient {
+    /// The middle colour (three colours: the middle one, two: halfway), like `color` on Android.
+    var middle: Color {
+        if colors.count == 3 { return Color(hex: colors[1]) }
+        let a = colors[0], b = colors[colors.count - 1]
+        func mix(_ shift: UInt32) -> UInt32 { (((a >> shift) & 0xFF) + ((b >> shift) & 0xFF)) / 2 }
+        return Color(hex: (mix(16) << 16) | (mix(8) << 8) | mix(0))
+    }
+
+    var threeColours: Bool { colors.count == 3 }
+    var swatch: LinearGradient { LinearGradient(colors: colors.map { Color(hex: $0) }, startPoint: .topLeading, endPoint: .bottomTrailing) }
+}
+
+/// Einstellungen → Darstellung: the 80 gradients of the Android app (two-colour, then three-colour).
+struct AccentPicker: View {
+    @AppStorage("accent") private var accent = "BETA_IOS"
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Zweifarbig").font(.subheadline.weight(.semibold))
+            grid(AccentGradient.all.filter { !$0.threeColours })
+            Text("Dreifarbig").font(.subheadline.weight(.semibold))
+            grid(AccentGradient.all.filter(\.threeColours))
+            Text(AccentGradient.all.first { $0.id == accent }?.name ?? "").font(.caption).foregroundStyle(Theme.onSurfaceVariant)
+        }
+    }
+
+    private func grid(_ list: [AccentGradient]) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 10)], spacing: 10) {
+            ForEach(list) { gradient in
+                Button { accent = gradient.id } label: {
+                    Circle().fill(gradient.swatch).frame(width: 40, height: 40)
+                        .overlay {
+                            if gradient.id == accent { Image(systemName: "checkmark").font(.headline).foregroundStyle(.white) }
+                            else if gradient.apple { Image(systemName: "apple.logo").font(.caption).foregroundStyle(.white) }
+                        }
+                        .padding(3)
+                        .overlay(Circle().strokeBorder(gradient.id == accent ? Color(hex: 0x9E9E9E) : .clear, lineWidth: 3))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(gradient.name)
+            }
+        }
     }
 }

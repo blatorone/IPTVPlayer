@@ -2,6 +2,7 @@
 
 ## 2.0.2
 
+- Technik: Suche und Namensvergleich der Sender liegen jetzt in einem gemeinsamen Modul, das auch die kommende iOS-App nutzt. Für die Bedienung ändert sich nichts.
 - Folgen und Filme: Bei angefangenen steht jetzt auch der Anteil, z. B. „Angefangen · 42 %“.
 - Updates: Auch der Release-Kanal liest jetzt die Liste der Versionen und nimmt nur Android-Versionen (Tags v…). Vorbereitung für iOS-Versionen im selben Repository; ein nicht erreichbares Repository meldet „Update-Kanal nicht verfügbar“ statt „kein Update“.
 - Fortschritt in Prozent: Der Knopf „Fortsetzen“ zeigt, wie viel vom Film bzw. der Folge gesehen ist (z. B. „Fortsetzen · 42 %“), ebenso die Zeile darüber und „Weiter schauen“. Bei Serien steht neben „Staffeln“, wie viel der ganzen Serie gesehen ist, und neben „Staffelstatus“, wie viel der Staffel.

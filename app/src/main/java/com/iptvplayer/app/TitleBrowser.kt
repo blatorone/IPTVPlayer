@@ -483,11 +483,14 @@ internal fun watchedPercent(progress: List<EpisodeCardProgress>): Int =
 
 @Composable
 private fun WatchProgress(progress: EpisodeCardProgress) {
+    // A started episode or film also shows how much of it is watched ("Angefangen · 42 %").
+    val started = !progress.completed && progress.position > 0
+    val percent = (progress.share * 100).toInt().takeIf { started && progress.duration > 0 && it > 0 }
     Text(stringResource(when {
         progress.completed -> R.string.episode_watched
-        progress.position > 0 -> R.string.episode_in_progress
+        started -> R.string.episode_in_progress
         else -> R.string.episode_unwatched
-    }), style = MaterialTheme.typography.labelSmall)
+    }) + (percent?.let { " · " + stringResource(R.string.percent_value, it) } ?: ""), style = MaterialTheme.typography.labelSmall)
     if (progress.completed || progress.duration > 0) {
         LinearProgressIndicator(
             progress = { if (progress.completed) 1f else (progress.position.toFloat() / progress.duration).coerceIn(0f, 1f) },

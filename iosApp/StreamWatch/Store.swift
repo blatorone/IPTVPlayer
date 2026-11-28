@@ -41,6 +41,26 @@ final class Store: ObservableObject {
         if selectedPortalId == portal.id { selectedPortalId = portals.first?.id; loadCache() }
     }
 
+    /// A portal entered by hand (address and MAC, checked like in the Android app).
+    func addPortal(address: String, mac: String) throws {
+        let address = address.trimmingCharacters(in: .whitespaces)
+        _ = try StalkerClient.endpoints(for: address)
+        let hex = mac.uppercased().filter(\.isHexDigit)
+        guard hex.count == 12, mac.uppercased().allSatisfy({ $0.isHexDigit || $0 == ":" || $0 == "-" }) else {
+            throw PortalInputError.mac
+        }
+        let portal = Portal(address: address, mac: StalkerClient.normalizeMac(hex))
+        guard !portals.contains(where: { $0.id == portal.id }) else { throw PortalInputError.duplicate }
+        importPortals([portal])
+        if portals.count == 1 { select(portal) }
+    }
+
+    func setEnabled(_ portal: Portal, _ enabled: Bool) {
+        guard let index = portals.firstIndex(where: { $0.id == portal.id }) else { return }
+        portals[index].enabled = enabled
+        Keychain.savePortals(portals)
+    }
+
     func select(_ portal: Portal) {
         selectedPortalId = portal.id
         genres = []
@@ -121,5 +141,16 @@ enum Keychain {
         add[kSecValueData as String] = data
         add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         SecItemAdd(add as CFDictionary, nil)
+    }
+}
+
+enum PortalInputError: LocalizedError {
+    case mac, duplicate
+
+    var errorDescription: String? {
+        switch self {
+        case .mac: return "Die MAC-Adresse ist ungültig (12 Zeichen 0–9 und A–F, z. B. 00:1A:79:12:34:56)."
+        case .duplicate: return "Dieses Portal ist schon eingetragen."
+        }
     }
 }

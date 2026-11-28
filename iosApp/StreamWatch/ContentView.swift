@@ -65,6 +65,7 @@ struct BackupImporter: ViewModifier {
 struct WelcomeView: View {
     @ObservedObject var store: Store
     @State private var importing = false
+    @State private var sources = false
 
     var body: some View {
         VStack(spacing: 20) {
@@ -73,9 +74,11 @@ struct WelcomeView: View {
             Text("Übernimm deine Portale aus der Sicherung der Android-App (Einstellungen → Sicherung → Sicherung erstellen). Lege die Datei z. B. in „Dateien“ oder iCloud Drive ab.")
                 .multilineTextAlignment(.center).foregroundStyle(.secondary)
             Button("Sicherung importieren") { importing = true }.buttonStyle(.borderedProminent).controlSize(.large)
+            Button("Portal von Hand hinzufügen") { sources = true }.controlSize(.large)
         }
         .padding(32)
         .modifier(BackupImporter(store: store, isPresented: $importing))
+        .sheet(isPresented: $sources) { SourcesView(store: store) }
     }
 }
 
@@ -86,6 +89,7 @@ struct LiveView: View {
     @State private var query = ""
     @State private var playing: Channel?
     @State private var importing = false
+    @State private var sources = false
 
     var body: some View {
         NavigationStack {
@@ -124,6 +128,7 @@ struct LiveView: View {
                         })) {
                             ForEach(store.portals) { portal in Text(portal.label).tag(Optional(portal.id)) }
                         }
+                        Button { sources = true } label: { Label("Quellen verwalten", systemImage: "list.bullet") }
                         Button { importing = true } label: { Label("Weitere Sicherung importieren", systemImage: "square.and.arrow.down") }
                     } label: {
                         Label(store.selectedPortal?.label ?? "Portal", systemImage: "antenna.radiowaves.left.and.right")
@@ -137,6 +142,7 @@ struct LiveView: View {
             }
             .task { if store.channels.isEmpty { await store.refresh() } }
         }
+        .sheet(isPresented: $sources) { SourcesView(store: store) }
         .modifier(BackupImporter(store: store, isPresented: $importing))
         .fullScreenCover(item: $playing) { channel in
             if let portal = store.selectedPortal, let client = try? store.client(for: portal) {

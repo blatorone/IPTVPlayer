@@ -120,7 +120,6 @@
     <string name="series_overlay_episodes">Epizode</string>
     <string name="series_overlay_seasons">Sezone</string>
     <string name="series_overlay_season_episodes">%1$s · Epizode</string>
-    <string name="control_settings">Dodijeli tipke i geste</string>
     <string name="control_reset">Vrati zadano</string>
     <string name="settings_library">Izvori i knjižnica</string>
     <string name="settings_playback">Reprodukcija</string>

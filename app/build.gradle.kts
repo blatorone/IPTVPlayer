@@ -5,6 +5,10 @@ plugins {
 
 android {
     namespace = "com.iptvplayer.app"
+    lint {
+        // New texts come in German and English first; the other languages are filled in later together.
+        warning += "MissingTranslation"
+    }
     compileSdk {
         // Compose 1.13 needs the 37.1 platform to compile against (runtime devices are unaffected).
         version = release(37) {
@@ -16,8 +20,8 @@ android {
         applicationId = "com.iptvplayer.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 150
-        versionName = "2.0.3-beta.1"
+        versionCode = 151
+        versionName = "2.0.3-beta.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

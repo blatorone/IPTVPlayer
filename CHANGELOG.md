@@ -2,6 +2,7 @@
 
 ## 2.0.3
 
+- Bedienung: „Tasten belegen“ und „Touch“ (Wischen und Tippen) sind jetzt zwei eigene Punkte. Statt „Standard“ steht dort, was die Taste oder Geste wirklich tut (z. B. „Nach oben wischen: Nächster Sender“). Der Schalter für die Zurück-Schaltfläche auf dem Bildschirm steht jetzt unter „Touch“.
 - Akzentfarbe: Zu den 40 zweifarbigen Verläufen kommen 40 dreifarbige (eigener Block „Dreifarbig“). Der Verlauf der iOS-App (blau → lila → pink, mit kleinem Apfel-Symbol) ist dabei.
 
 ## 2.0.2

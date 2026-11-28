@@ -32,8 +32,24 @@ internal enum class GuideInput(val label: Int) {
 
     val vertical get() = this in verticalInputs
 
+    /** Wiping and tapping (Einstellungen → Bedienung → Touch); the rest are keys of the remote. */
+    val touch get() = this in touchInputs
+
+    /** What the input does without an own assignment (shown instead of "Standard"). */
+    val defaultLabel: Int get() = when (this) {
+        REMOTE_LEFT, SWIPE_LEFT -> R.string.control_default_left
+        REMOTE_RIGHT, SWIPE_RIGHT -> R.string.control_default_right
+        REMOTE_UP, SWIPE_UP -> R.string.control_next_channel
+        REMOTE_DOWN, SWIPE_DOWN -> R.string.control_previous_channel
+        LONG_BACK -> R.string.control_default_long_back
+        TAP -> R.string.control_show_controls
+        PLAY_PAUSE -> R.string.control_play_pause
+        BACK -> R.string.navigation_back
+    }
+
     private companion object {
         val verticalInputs = setOf(REMOTE_UP, REMOTE_DOWN, SWIPE_UP, SWIPE_DOWN)
+        val touchInputs = setOf(SWIPE_LEFT, SWIPE_RIGHT, SWIPE_UP, SWIPE_DOWN, TAP)
     }
 }
 

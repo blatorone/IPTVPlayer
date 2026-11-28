@@ -116,7 +116,6 @@
     <string name="series_overlay_episodes">Avsnitt</string>
     <string name="series_overlay_seasons">Säsonger</string>
     <string name="series_overlay_season_episodes">%1$s · avsnitt</string>
-    <string name="control_settings">Tilldela knappar och gester</string>
     <string name="control_reset">Återställ standard</string>
     <string name="settings_library">Källor och bibliotek</string>
     <string name="settings_playback">Uppspelning</string>

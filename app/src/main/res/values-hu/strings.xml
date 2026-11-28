@@ -116,7 +116,6 @@
     <string name="series_overlay_episodes">Epizódok</string>
     <string name="series_overlay_seasons">Évadok</string>
     <string name="series_overlay_season_episodes">%1$s · Epizódok</string>
-    <string name="control_settings">Gombok és kézmozdulatok kiosztása</string>
     <string name="control_reset">Alapértelmezés visszaállítása</string>
     <string name="settings_library">Források és könyvtár</string>
     <string name="settings_playback">Lejátszás</string>

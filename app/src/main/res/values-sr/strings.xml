@@ -120,7 +120,6 @@
     <string name="series_overlay_episodes">Епизоде</string>
     <string name="series_overlay_seasons">Сезоне</string>
     <string name="series_overlay_season_episodes">%1$s · Епизоде</string>
-    <string name="control_settings">Додели тастере и покрете</string>
     <string name="control_reset">Врати подразумевано</string>
     <string name="settings_library">Извори и библиотека</string>
     <string name="settings_playback">Репродукција</string>

@@ -124,7 +124,6 @@
     <string name="series_overlay_episodes">Serijos</string>
     <string name="series_overlay_seasons">Sezonai</string>
     <string name="series_overlay_season_episodes">%1$s · Serijos</string>
-    <string name="control_settings">Priskirti mygtukus ir gestus</string>
     <string name="control_reset">Atkurti numatytuosius</string>
     <string name="settings_library">Šaltiniai ir biblioteka</string>
     <string name="settings_playback">Atkūrimas</string>

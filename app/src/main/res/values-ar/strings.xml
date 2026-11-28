@@ -132,7 +132,6 @@
     <string name="series_overlay_episodes">الحلقات</string>
     <string name="series_overlay_seasons">المواسم</string>
     <string name="series_overlay_season_episodes">%1$s · الحلقات</string>
-    <string name="control_settings">تعيين الأزرار والإيماءات</string>
     <string name="control_reset">استعادة الافتراضي</string>
     <string name="settings_library">المصادر والمكتبة</string>
     <string name="settings_playback">التشغيل</string>

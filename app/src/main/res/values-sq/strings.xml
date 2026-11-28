@@ -116,7 +116,6 @@
     <string name="series_overlay_episodes">Episodet</string>
     <string name="series_overlay_seasons">Sezonet</string>
     <string name="series_overlay_season_episodes">%1$s · Episodet</string>
-    <string name="control_settings">Cakto tastet dhe gjestet</string>
     <string name="control_reset">Rikthe parazgjedhjet</string>
     <string name="settings_library">Burimet dhe biblioteka</string>
     <string name="settings_playback">Luajtja</string>

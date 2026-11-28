@@ -116,7 +116,6 @@
     <string name="series_overlay_episodes">Bölümler</string>
     <string name="series_overlay_seasons">Sezonlar</string>
     <string name="series_overlay_season_episodes">%1$s · Bölümler</string>
-    <string name="control_settings">Tuşları ve hareketleri ata</string>
     <string name="control_reset">Varsayılanları geri yükle</string>
     <string name="settings_library">Kaynaklar ve kitaplık</string>
     <string name="settings_playback">Oynatma</string>

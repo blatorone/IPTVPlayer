@@ -120,7 +120,6 @@
     <string name="series_overlay_episodes">Episoade</string>
     <string name="series_overlay_seasons">Sezoane</string>
     <string name="series_overlay_season_episodes">%1$s · Episoade</string>
-    <string name="control_settings">Atribuie taste și gesturi</string>
     <string name="control_reset">Restabilește valorile implicite</string>
     <string name="settings_library">Surse și bibliotecă</string>
     <string name="settings_playback">Redare</string>

@@ -804,6 +804,7 @@ private class PlayerHomeFlags {
     var showHiddenCategories by mutableStateOf<Boolean>(false)
     var sourceRefreshDialogOpen by mutableStateOf<Boolean>(false)
     var controlSettingsOpen by mutableStateOf<Boolean>(false)
+    var touchSettingsOpen by mutableStateOf<Boolean>(false)
     var settingsPageOpenedAt by mutableLongStateOf(0L)
     var remoteAccessOpen by mutableStateOf<Boolean>(false)
     /** "Per Handy einstellen" opened from the PIN prompt: a window over the current screen. */
@@ -5322,7 +5323,7 @@ private fun PlayerHome(
     fun isMainMenuOpen() = selected == Destination.LIVE && guidePanel == GuidePanel.MENU && !fullscreen
     val mainMenuOpen = isMainMenuOpen()
     LaunchedEffect(mainMenuOpen) { if (!mainMenuOpen) lastBack = 0L }
-    fun settingsPageOpen() = SmartHomePages.open || ui.epgSettingsOpen || ui.episodeSettingsOpen || ui.controlSettingsOpen ||
+    fun settingsPageOpen() = SmartHomePages.open || ui.epgSettingsOpen || ui.episodeSettingsOpen || ui.controlSettingsOpen || ui.touchSettingsOpen ||
         ui.metadataSettingsOpen || ui.traktSettingsOpen || ui.kidsProtectionOpen || ui.termsOpen || ui.whatsNewOpen || ui.languageOpen || ui.guideAppearancePage != null || ui.remoteAccessOpen || ui.accentPaletteOpen
     fun openSettingsPage(open: () -> Unit) {
         ui.settingsPageOpenedAt = SystemClock.elapsedRealtime()
@@ -5344,6 +5345,7 @@ private fun PlayerHome(
         ui.epgSettingsOpen = false
         ui.episodeSettingsOpen = false
         ui.controlSettingsOpen = false
+        ui.touchSettingsOpen = false
         ui.metadataSettingsOpen = false
         ui.traktSettingsOpen = false
         ui.kidsProtectionOpen = false
@@ -5737,7 +5739,7 @@ private fun PlayerHome(
         }
     }
     val longBack by rememberUpdatedState<() -> Boolean>({
-        !ui.watchingPrompt && !playbackControlsVisible && !ui.controlSettingsOpen && ui.guideAppearancePage == null &&
+        !ui.watchingPrompt && !playbackControlsVisible && !ui.controlSettingsOpen && !ui.touchSettingsOpen && ui.guideAppearancePage == null &&
             (runMappedControl(GuideInput.LONG_BACK) ||
                 if (fullscreen && fullscreenGuidePanel != GuidePanel.GRID) {
                     showFullscreenPanel(GuidePanel.GRID)
@@ -5985,18 +5987,31 @@ private fun PlayerHome(
             it.save(preferences)
         }, onDismiss = { ui.guideAppearancePage = null })
     }
-    val controlSettingsPage: @Composable () -> Unit = { ControlMappingDialog(
-        bindings = controlBindings,
-        onChange = { input, action ->
-            controlBindings[input] = action
-            preferences?.edit { putString("control_${input.name}", action.name) }
-        },
-        onReset = {
-            controlBindings.clear()
-            preferences?.edit { GuideInput.entries.forEach { remove("control_${it.name}") } }
-        },
-        onDismiss = { ui.controlSettingsOpen = false }
-    ) }
+    // Bedienung: the keys of the remote and, separately, touch (swiping and tapping).
+    val controlPage: @Composable (Boolean) -> Unit = { touch ->
+        val inputs = GuideInput.entries.filter { it != GuideInput.BACK && it.touch == touch }
+        ControlMappingDialog(
+            title = stringResource(if (touch) R.string.control_touch else R.string.control_keys),
+            inputs = inputs,
+            bindings = controlBindings,
+            onChange = { input, action ->
+                controlBindings[input] = action
+                preferences?.edit { putString("control_${input.name}", action.name) }
+            },
+            onReset = {
+                inputs.forEach { controlBindings.remove(it) }
+                preferences?.edit { inputs.forEach { remove("control_${it.name}") } }
+            },
+            onDismiss = { ui.controlSettingsOpen = false; ui.touchSettingsOpen = false }
+        ) {
+            if (touch) SettingRow(stringResource(R.string.show_touch_back_button), Modifier, selected = showSettingsBackButton) {
+                showSettingsBackButton = !showSettingsBackButton
+                preferences?.edit { putBoolean("show_settings_back_button", showSettingsBackButton) }
+            }
+        }
+    }
+    val controlSettingsPage: @Composable () -> Unit = { controlPage(false) }
+    val touchSettingsPage: @Composable () -> Unit = { controlPage(true) }
     // Remote settings from a phone: reads and changes the same states as the settings on the device.
     val remoteHandlerNow = object : RemoteHandler {
         fun text(id: Int) = context.getString(id)
@@ -8319,6 +8334,7 @@ private fun PlayerHome(
                                         ui.epgSettingsOpen -> epgSettingsPage
                                         ui.episodeSettingsOpen -> episodeSettingsPage
                                         ui.controlSettingsOpen -> controlSettingsPage
+                                        ui.touchSettingsOpen -> touchSettingsPage
                                         ui.remoteAccessOpen -> remoteAccessPage
                                         ui.metadataSettingsOpen -> metadataSettingsPage
                                         ui.languageOpen -> { {
@@ -8435,13 +8451,6 @@ private fun PlayerHome(
                                         }
                                     }
                                     AutoStartSettings()
-                                    SettingRow(
-                                        stringResource(R.string.show_touch_back_button), Modifier,
-                                        selected = showSettingsBackButton
-                                    ) {
-                                        showSettingsBackButton = !showSettingsBackButton
-                                        preferences?.edit { putBoolean("show_settings_back_button", showSettingsBackButton) }
-                                    }
                                     SettingRow(
                                         stringResource(R.string.exit_confirmation_setting, stringResource(exitConfirmation.label)), Modifier
                                     ) {
@@ -8579,8 +8588,10 @@ private fun PlayerHome(
                                         }
                                     }
                                 }
-                                SettingsSection.CONTROLS ->
-                                    SettingRow(stringResource(R.string.control_settings), Modifier) { openSettingsPage { ui.controlSettingsOpen = true } }
+                                SettingsSection.CONTROLS -> {
+                                    SettingRow(stringResource(R.string.control_keys), Modifier) { openSettingsPage { ui.controlSettingsOpen = true } }
+                                    SettingRow(stringResource(R.string.control_touch), Modifier) { openSettingsPage { ui.touchSettingsOpen = true } }
+                                }
                                 SettingsSection.UPDATES -> appUpdates.settings()
                                 // "Sperren": the Kinderschutz opens as its own page; below it the settings protection.
                                 SettingsSection.PARENTAL -> {
@@ -11367,24 +11378,34 @@ private fun SettingsHeading(label: Int) {
 
 @Composable
 private fun ControlMappingDialog(
+    title: String,
+    inputs: List<GuideInput>,
     bindings: Map<GuideInput, ControlAction>,
     onChange: (GuideInput, ControlAction) -> Unit,
     onReset: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    below: @Composable () -> Unit = {}
 ) {
     SettingsDialog(
-        stringResource(R.string.control_settings), onDismiss,
+        title, onDismiss,
         buttons = { SettingRow(stringResource(R.string.control_reset), onClick = onReset) }
     ) {
-        for (input in GuideInput.entries.filter { it != GuideInput.BACK }) {
+        for (input in inputs) {
             var expanded by remember(input) { mutableStateOf(false) }
+            // Without an own assignment the row shows what the input really does, not "Standard".
+            val assigned = bindings[input] ?: ControlAction.DEFAULT
             Box {
                 SettingRow(
-                    stringResource(input.label) + ": " + stringResource((bindings[input] ?: ControlAction.DEFAULT).label)
+                    stringResource(input.label) + ": " +
+                        stringResource(if (assigned == ControlAction.DEFAULT) input.defaultLabel else assigned.label)
                 ) { expanded = true }
                 DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
                     for (action in ControlAction.entries) {
-                        DropdownMenuItem(text = { Text(stringResource(action.label)) }, onClick = {
+                        DropdownMenuItem(text = {
+                            Text(if (action == ControlAction.DEFAULT) {
+                                stringResource(R.string.control_default_with, stringResource(input.defaultLabel))
+                            } else stringResource(action.label))
+                        }, onClick = {
                             onChange(input, action)
                             expanded = false
                         })
@@ -11392,6 +11413,7 @@ private fun ControlMappingDialog(
                 }
             }
         }
+        below()
     }
 }
 

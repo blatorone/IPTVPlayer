@@ -116,7 +116,6 @@
     <string name="series_overlay_episodes">Folgen</string>
     <string name="series_overlay_seasons">Staffeln</string>
     <string name="series_overlay_season_episodes">%1$s · Folgen</string>
-    <string name="control_settings">Tasten und Gesten belegen</string>
     <string name="control_reset">Standard wiederherstellen</string>
     <string name="settings_library">Quellen und Bibliothek</string>
     <string name="settings_playback">Wiedergabe</string>
@@ -1019,4 +1018,10 @@
     <string name="gradient_disco" translatable="false">Disco</string>
     <string name="gradient_neon_lime" translatable="false">Neon Lime</string>
     <string name="accent_three_colours">Dreifarbig</string>
+    <string name="control_keys">Tasten belegen</string>
+    <string name="control_touch">Touch (Wischen und Tippen)</string>
+    <string name="control_default_left">Senderliste bzw. Kategorien</string>
+    <string name="control_default_right">Programmbeschreibung</string>
+    <string name="control_default_long_back">Vollbild öffnen bzw. Seitenleiste schließen</string>
+    <string name="control_default_with">Standard (%1$s)</string>
 </resources>

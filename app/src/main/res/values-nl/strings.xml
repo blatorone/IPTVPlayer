@@ -116,7 +116,6 @@
     <string name="series_overlay_episodes">Afleveringen</string>
     <string name="series_overlay_seasons">Seizoenen</string>
     <string name="series_overlay_season_episodes">%1$s · Afleveringen</string>
-    <string name="control_settings">Toetsen en gebaren toewijzen</string>
     <string name="control_reset">Standaard herstellen</string>
     <string name="settings_library">Bronnen en bibliotheek</string>
     <string name="settings_playback">Afspelen</string>

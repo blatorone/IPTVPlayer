@@ -124,7 +124,6 @@
     <string name="series_overlay_episodes">Díly</string>
     <string name="series_overlay_seasons">Řady</string>
     <string name="series_overlay_season_episodes">%1$s · Díly</string>
-    <string name="control_settings">Přiřadit tlačítka a gesta</string>
     <string name="control_reset">Obnovit výchozí</string>
     <string name="settings_library">Zdroje a knihovna</string>
     <string name="settings_playback">Přehrávání</string>

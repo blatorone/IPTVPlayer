@@ -116,7 +116,6 @@
     <string name="series_overlay_episodes">Afsnit</string>
     <string name="series_overlay_seasons">Sæsoner</string>
     <string name="series_overlay_season_episodes">%1$s · Afsnit</string>
-    <string name="control_settings">Tildel taster og bevægelser</string>
     <string name="control_reset">Gendan standard</string>
     <string name="settings_library">Kilder og bibliotek</string>
     <string name="settings_playback">Afspilning</string>

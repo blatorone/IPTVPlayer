@@ -124,7 +124,6 @@
     <string name="series_overlay_episodes">Epizódy</string>
     <string name="series_overlay_seasons">Série</string>
     <string name="series_overlay_season_episodes">%1$s · Epizódy</string>
-    <string name="control_settings">Priradiť tlačidlá a gestá</string>
     <string name="control_reset">Obnoviť predvolené</string>
     <string name="settings_library">Zdroje a knižnica</string>
     <string name="settings_playback">Prehrávanie</string>

@@ -120,7 +120,6 @@
     <string name="series_overlay_episodes">Sērijas</string>
     <string name="series_overlay_seasons">Sezonas</string>
     <string name="series_overlay_season_episodes">%1$s · Sērijas</string>
-    <string name="control_settings">Piešķirt taustiņus un žestus</string>
     <string name="control_reset">Atjaunot noklusējumu</string>
     <string name="settings_library">Avoti un bibliotēka</string>
     <string name="settings_playback">Atskaņošana</string>

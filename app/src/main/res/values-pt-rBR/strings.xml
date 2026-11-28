@@ -120,7 +120,6 @@
     <string name="series_overlay_episodes">Episódios</string>
     <string name="series_overlay_seasons">Temporadas</string>
     <string name="series_overlay_season_episodes">%1$s · Episódios</string>
-    <string name="control_settings">Atribuir teclas e gestos</string>
     <string name="control_reset">Restaurar padrão</string>
     <string name="settings_library">Fontes e biblioteca</string>
     <string name="settings_playback">Reprodução</string>

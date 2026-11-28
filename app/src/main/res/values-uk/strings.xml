@@ -124,7 +124,6 @@
     <string name="series_overlay_episodes">Серії</string>
     <string name="series_overlay_seasons">Сезони</string>
     <string name="series_overlay_season_episodes">%1$s · Серії</string>
-    <string name="control_settings">Призначити кнопки й жести</string>
     <string name="control_reset">Відновити стандартні</string>
     <string name="settings_library">Джерела й бібліотека</string>
     <string name="settings_playback">Відтворення</string>

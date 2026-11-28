@@ -124,7 +124,6 @@
     <string name="series_overlay_episodes">Odcinki</string>
     <string name="series_overlay_seasons">Sezony</string>
     <string name="series_overlay_season_episodes">%1$s · odcinki</string>
-    <string name="control_settings">Przypisz przyciski i gesty</string>
     <string name="control_reset">Przywróć domyślne</string>
     <string name="settings_library">Źródła i biblioteka</string>
     <string name="settings_playback">Odtwarzanie</string>

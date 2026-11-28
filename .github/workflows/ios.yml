@@ -38,7 +38,7 @@ jobs:
 
       # The logic shared with Android, as an XCFramework for the iOS device and simulator.
       - name: Shared framework
-        run: ./gradlew :shared:assembleSharedReleaseXCFramework --no-configuration-cache
+        run: bash gradlew --no-daemon :shared:assembleSharedReleaseXCFramework --no-configuration-cache
 
       - name: Xcode project
         run: |

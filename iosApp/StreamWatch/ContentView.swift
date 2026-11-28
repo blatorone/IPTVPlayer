@@ -156,6 +156,7 @@ struct WelcomeView: View {
 struct LiveView: View {
     @ObservedObject var store: Store
     @StateObject private var preview = LivePreview()
+    @StateObject private var guide = GuideStore()
     @State private var category: CategoryEntry?
     @State private var highlighted: Channel?
     @State private var fullscreen: Channel?
@@ -180,8 +181,18 @@ struct LiveView: View {
 
                 VStack(alignment: .leading, spacing: 5) {
                     if let channel = highlighted ?? preview.channel {
-                        Text(channel.name).font(.callout.weight(.medium)).foregroundStyle(Theme.accent).lineLimit(1)
-                        Text("Keine Programmdaten").font(.title2.weight(.semibold)).lineLimit(1)
+                        let current = guide.current(channel)
+                        Text(current.map { "\(channel.name) · \(guideTimes($0))" } ?? channel.name)
+                            .font(.callout.weight(.medium)).foregroundStyle(Theme.accent).lineLimit(1)
+                        Text(current?.title ?? "Keine Programmdaten").font(.title2.weight(.semibold)).lineLimit(1)
+                        if let current, let start = current.start, let end = current.end, end > start {
+                            let now = Date()
+                            HStack(spacing: 8) {
+                                ProgressView(value: min(1, max(0, now.timeIntervalSince(start) / end.timeIntervalSince(start)))).frame(width: 72)
+                                Text("noch \(Int((end.timeIntervalSince(now) + 59) / 60)) Min").font(.caption2).foregroundStyle(Theme.onSurfaceVariant)
+                            }
+                        }
+                        if let text = current?.description { Text(text).font(.caption).lineLimit(3) }
                         if let message = preview.message { Text(message).font(.caption).foregroundStyle(.orange) }
                         Text(preview.channel == channel ? "Tippen auf das Bild oder noch einmal auf den Sender: Vollbild" : "Noch einmal tippen: abspielen")
                             .font(.caption).foregroundStyle(Theme.onSurfaceVariant)
@@ -231,7 +242,9 @@ struct LiveView: View {
                             Text(store.loading ? "Sender werden geladen …" : "Noch keine Sender geladen.").foregroundStyle(Theme.onSurfaceVariant).padding()
                         }
                         ForEach(category?.channels ?? []) { channel in
-                            GuideRow(channel: channel, highlighted: channel == highlighted, playing: channel == preview.channel) { tap(channel) }
+                            GuideRow(channel: channel, highlighted: channel == highlighted, playing: channel == preview.channel,
+                                     current: guide.current(channel), next: guide.next(channel)) { tap(channel) }
+                                .task { if let portal = store.selectedPortal, let client = try? store.client(for: portal) { await guide.load(channel, client: client) } }
                         }
                     }
                 }
@@ -244,6 +257,8 @@ struct LiveView: View {
             }
         })
         .task { if store.channels.isEmpty { await store.refresh() } }
+        .onAppear { guide.reset(for: store.selectedPortal) }
+        .onChange(of: store.selectedPortalId) { _ in guide.reset(for: store.selectedPortal) }
         .onChange(of: store.channels.count) { _ in if category == nil || !categories.contains(where: { $0.id == category?.id }) { category = categories.first } }
         .onAppear { if category == nil { category = categories.first } }
         .onDisappear { preview.stop() }
@@ -360,25 +375,56 @@ struct GuideRow: View {
     let channel: Channel
     var highlighted = false
     var playing = false
+    var current: Programme?
+    var next: Programme?
     let onTap: () -> Void
 
     var body: some View {
         Button(action: onTap) {
-            HStack(spacing: 6) {
-                Text(channel.number.map(String.init) ?? "").font(.caption.monospacedDigit()).frame(width: 32, alignment: .leading)
-                AsyncImage(url: channel.logo.flatMap(URL.init(string:))) { image in image.resizable().scaledToFit() } placeholder: { Color.clear }
-                    .frame(width: 28, height: 24)
-                Text(channel.name).font(.callout.weight(.medium)).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
-                if playing { Image(systemName: "play.fill").font(.caption2) }
+            HStack(spacing: 2) {
+                // Channel cell (Android: weight 1.25 of the row).
+                HStack(spacing: 6) {
+                    Text(channel.number.map(String.init) ?? "").font(.caption.monospacedDigit()).frame(width: 32, alignment: .leading)
+                    AsyncImage(url: channel.logo.flatMap(URL.init(string:))) { image in image.resizable().scaledToFit() } placeholder: { Color.clear }
+                        .frame(width: 28, height: 24)
+                    Text(channel.name).font(.callout.weight(.medium)).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+                    if playing { Image(systemName: "play.fill").font(.caption2) }
+                }
+                .padding(.horizontal, 6)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(highlighted ? Theme.accent.opacity(0.22) : Theme.containerHigh)
+                .overlay { if playing { RoundedRectangle(cornerRadius: 4).strokeBorder(Theme.accent, lineWidth: 1.5) } }
+                .clipShape(RoundedRectangle(cornerRadius: 4))
+                .layoutPriority(1)
+                // Programme cells: now (with progress) and next.
+                programmeCell(current, live: true).frame(maxWidth: .infinity)
+                programmeCell(next, live: false).frame(maxWidth: .infinity)
             }
-            .padding(.horizontal, 6)
             .frame(height: 42)
-            .background(highlighted ? Theme.accent.opacity(0.22) : Theme.containerHigh)
-            .overlay { if playing { RoundedRectangle(cornerRadius: 4).strokeBorder(Theme.accent, lineWidth: 1.5) } }
-            .clipShape(RoundedRectangle(cornerRadius: 4))
         }
         .buttonStyle(.plain)
         .foregroundStyle(Theme.onSurface)
+    }
+
+    @ViewBuilder private func programmeCell(_ programme: Programme?, live: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(programme?.title ?? (live ? "Keine Programmdaten" : "")).font(.caption.weight(.medium)).lineLimit(1)
+            if let programme { Text(guideTimes(programme)).font(.caption2).foregroundStyle(Theme.onSurfaceVariant) }
+        }
+        .padding(.horizontal, 6)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .background(alignment: .leading) {
+            ZStack(alignment: .leading) {
+                Theme.container
+                if live, let programme, let start = programme.start, let end = programme.end, end > start {
+                    GeometryReader { geo in
+                        Theme.accent.opacity(0.16)
+                            .frame(width: geo.size.width * min(1, max(0, Date().timeIntervalSince(start) / end.timeIntervalSince(start))))
+                    }
+                }
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 4))
     }
 }
 

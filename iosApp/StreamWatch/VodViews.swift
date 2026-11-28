@@ -13,20 +13,28 @@ struct VodView: View {
     @State private var loading = false
     @State private var error: String?
     @State private var detail: Title?
+    /// "Mein Bereich" like Android: continue watching and the watchlist.
+    @State private var myArea = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             // Categories in one row under the top bar, like Android.
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
+                    Button { detail = nil; myArea = true } label: {
+                        Label("Mein Bereich", systemImage: "person.crop.circle").font(.callout.weight(.medium))
+                    }
+                    .buttonStyle(MenuButtonStyle(selected: myArea))
                     ForEach(categories) { entry in
-                        Button { detail = nil; open(entry) } label: { Text(entry.name).font(.callout.weight(.medium)).lineLimit(1) }
-                            .buttonStyle(MenuButtonStyle(selected: entry.id == category?.id))
+                        Button { detail = nil; myArea = false; open(entry) } label: { Text(entry.name).font(.callout.weight(.medium)).lineLimit(1) }
+                            .buttonStyle(MenuButtonStyle(selected: !myArea && entry.id == category?.id))
                     }
                 }
             }
             if let detail {
                 TitleDetailView(store: store, section: section, title: detail) { self.detail = nil }
+            } else if myArea {
+                MyAreaView(store: store, section: section) { detail = $0 }
             } else {
             ScrollView {
                 if let error { Text(error).foregroundStyle(.orange).padding() }
@@ -147,6 +155,12 @@ struct TitleDetailView: View {
                     Text(title.name).font(.title2.bold())
                     if let year = title.year { Text(String(year)).foregroundStyle(Theme.onSurfaceVariant) }
                     if section == .movies { playButtons(for: title) }
+                    if let portal = store.selectedPortal {
+                        let saved = Watchlist.contains(title, section, portalId: portal.id)
+                        MenuRow(selected: saved, tint: true, action: { Watchlist.toggle(title, section, portalId: portal.id); refresh += 1 }) {
+                            Label("Merkliste", systemImage: saved ? "bookmark.fill" : "bookmark")
+                        }.fixedSize()
+                    }
                     Text(title.description ?? "Keine Beschreibung vorhanden.").font(.callout).foregroundStyle(Theme.onSurfaceVariant)
                 }
                 Spacer(minLength: 0)
@@ -184,6 +198,13 @@ struct TitleDetailView: View {
         })
         .id(refresh)
         .task { if section == .series { await loadSeasons() } }
+        .onChange(of: playing?.id) { _ in
+            // Remembered for "Weiter schauen" (the series is shown there, not the episode).
+            guard let request = playing, let portal = store.selectedPortal else { return }
+            WatchProgress.remember(WatchProgress.key(portal: portal, title: request.title), entry: ResumeEntry(
+                section: section.rawValue, portalId: portal.id, title: request.title,
+                series: section == .series ? title : nil, updatedAt: Date()))
+        }
         .fullScreenCover(item: $playing, onDismiss: { refresh += 1 }) { request in
             if let portal = store.selectedPortal, let client = try? store.client(for: portal) {
                 PlayerView(title: request.title.name, resumeKey: WatchProgress.key(portal: portal, title: request.title),
@@ -258,5 +279,41 @@ struct TitleDetailView: View {
         defer { loadingSeasons = false }
         seasons = (try? await client.seasons(of: title)) ?? []
         season = seasons.first
+    }
+}
+
+/// "Mein Bereich": "Weiter schauen" (started, not finished) and the "Merkliste".
+struct MyAreaView: View {
+    @ObservedObject var store: Store
+    let section: VodSection
+    let onOpen: (Title) -> Void
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                if let portal = store.selectedPortal {
+                    let continuing = WatchProgress.continuing(section: section, portalId: portal.id)
+                    SectionHeader(title: "Weiter schauen")
+                    if continuing.isEmpty { Text("Noch nichts angefangen.").font(.caption).foregroundStyle(Theme.onSurfaceVariant) }
+                    shelf(continuing.map { entry in
+                        (entry.series ?? entry.title, WatchProgress.percent(WatchProgress.key(portal: portal, title: entry.title)))
+                    })
+                    let saved = Watchlist.titles(section, portalId: portal.id)
+                    SectionHeader(title: "Merkliste")
+                    if saved.isEmpty { Text("Noch nichts gemerkt – in den Details auf „Merkliste“ tippen.").font(.caption).foregroundStyle(Theme.onSurfaceVariant) }
+                    shelf(saved.map { ($0, nil) })
+                }
+            }
+        }
+    }
+
+    private func shelf(_ items: [(Title, Int?)]) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 12) {
+                ForEach(items, id: \.0.id) { item in
+                    Button { onOpen(item.0) } label: { PosterCard(title: item.0, progress: item.1).frame(width: 130) }.buttonStyle(.plain)
+                }
+            }
+        }
     }
 }

@@ -238,9 +238,9 @@ struct LiveView: View {
             }
         }
         .gesture(DragGesture(minimumDistance: 40).onEnded { value in
-            // Swipe right = remote left: the categories; swipe left closes them.
+            // Like Android: swipe left = remote left opens the categories, swipe right closes them.
             if abs(value.translation.width) > abs(value.translation.height) {
-                withAnimation { showCategories = value.translation.width > 0 }
+                withAnimation { showCategories = value.translation.width < 0 }
             }
         })
         .task { if store.channels.isEmpty { await store.refresh() } }
@@ -249,7 +249,7 @@ struct LiveView: View {
         .onDisappear { preview.stop() }
         .fullScreenCover(item: $fullscreen, onDismiss: { if let channel = highlighted { start(channel) } }) { channel in
             if let portal = store.selectedPortal, let client = try? store.client(for: portal) {
-                PlayerView(title: channel.name) { try await client.streamURL(for: channel) }
+                PlayerView(title: channel.name, zap: { step in zap(step, client: client) }) { try await client.streamURL(for: channel) }
             }
         }
     }
@@ -264,6 +264,15 @@ struct LiveView: View {
     private func start(_ channel: Channel) {
         guard let portal = store.selectedPortal, let client = try? store.client(for: portal) else { return }
         preview.play(channel, client: client)
+    }
+
+    /// Full screen: swipe up = next channel, down = previous one (in the open category), like Android.
+    private func zap(_ step: Int, client: StalkerClient) -> (String, () async throws -> URL)? {
+        let list = category?.channels ?? []
+        guard let current = highlighted, let index = list.firstIndex(of: current), !list.isEmpty else { return nil }
+        let next = list[(index + step + list.count) % list.count]
+        highlighted = next
+        return (next.name, { try await client.streamURL(for: next) })
     }
 
     private func openFullscreen(_ channel: Channel) {
@@ -423,7 +432,7 @@ struct SettingsView: View {
     @SceneStorage("settingsSection") private var section = "Quellen"
     @State private var sources = false
     @State private var importing = false
-    private let sections = ["Quellen", "Darstellung", "Sicherung", "Über"]
+    private let sections = ["Quellen", "Darstellung", "Bedienung", "Sicherung", "Über"]
 
     var body: some View {
         HStack(alignment: .top, spacing: 20) {
@@ -448,6 +457,14 @@ struct SettingsView: View {
                     case "Darstellung":
                         Text("Akzentfarbe").font(.subheadline).foregroundStyle(Theme.onSurfaceVariant)
                         AccentPicker()
+                    case "Bedienung":
+                        Text("Touch (Wischen und Tippen)").font(.subheadline).foregroundStyle(Theme.onSurfaceVariant)
+                        SettingRow(title: "Nach links wischen (Live-TV): Kategorien öffnen") {}
+                        SettingRow(title: "Nach rechts wischen (Live-TV): Kategorien schließen") {}
+                        SettingRow(title: "Nach oben wischen (Vollbild): Nächster Sender") {}
+                        SettingRow(title: "Nach unten wischen (Vollbild): Vorheriger Sender") {}
+                        SettingRow(title: "Auf das Vollbild tippen: Player-Steuerung anzeigen") {}
+                        Text("Wie in der Android-App. Eigene Belegungen kommen mit einem der nächsten Updates.").font(.caption).foregroundStyle(Theme.onSurfaceVariant)
                     case "Sicherung":
                         SettingRow(title: "Sicherung der Android-App importieren") { importing = true }
                     default:

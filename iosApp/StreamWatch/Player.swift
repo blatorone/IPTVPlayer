@@ -11,9 +11,13 @@ struct PlayerView: View {
     var resumeKey: String?
     /// Start position in seconds (0 = from the beginning).
     var startAt: Double = 0
+    /// Live-TV: the channel one step up (+1) or down (-1), for swiping up and down like Android.
+    var zap: ((Int) -> (String, () async throws -> URL)?)? = nil
     let resolve: () async throws -> URL
     @Environment(\.dismiss) private var dismiss
     @StateObject private var model = PlayerModel()
+    @State private var shownTitle: String?
+    @State private var showTitle = false
 
     var body: some View {
         ZStack {
@@ -25,7 +29,7 @@ struct PlayerView: View {
             }
             if let message = model.message {
                 VStack(spacing: 16) {
-                    Text(title).font(.headline)
+                    Text(shownTitle ?? title).font(.headline)
                     Text(message).multilineTextAlignment(.center)
                     Button("Schließen") { dismiss() }.buttonStyle(.borderedProminent)
                 }
@@ -40,6 +44,26 @@ struct PlayerView: View {
             }
             .padding()
         }
+        .overlay(alignment: .top) {
+            if showTitle {
+                Text(shownTitle ?? title).font(.headline).padding(.horizontal, 14).padding(.vertical, 8)
+                    .background(.ultraThinMaterial, in: Capsule()).padding(.top, 12)
+                    .transition(.opacity)
+            }
+        }
+        .simultaneousGesture(DragGesture(minimumDistance: 50).onEnded { value in
+            guard let zap, abs(value.translation.height) > abs(value.translation.width) else { return }
+            // Swipe up = next channel, down = previous one.
+            guard let next = zap(value.translation.height < 0 ? 1 : -1) else { return }
+            shownTitle = next.0
+            withAnimation { showTitle = true }
+            model.stop()
+            Task {
+                await model.start(resolve: next.1, resumeKey: nil, startAt: 0)
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
+                withAnimation { showTitle = false }
+            }
+        })
         .statusBarHidden()
         .task { await model.start(resolve: resolve, resumeKey: resumeKey, startAt: startAt) }
         .onDisappear { model.stop() }
@@ -69,6 +93,7 @@ final class PlayerModel: ObservableObject {
     func start(resolve: () async throws -> URL, resumeKey: String?, startAt: Double) async {
         self.resumeKey = resumeKey
         self.startAt = startAt
+        message = nil
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
         try? AVAudioSession.sharedInstance().setActive(true)
         do {

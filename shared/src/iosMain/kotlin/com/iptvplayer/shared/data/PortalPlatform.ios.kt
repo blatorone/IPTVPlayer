@@ -26,6 +26,8 @@ import platform.Foundation.dataTaskWithRequest
 import platform.Foundation.setValue
 import platform.Foundation.timeIntervalSince1970
 import platform.Foundation.decomposedStringWithCanonicalMapping
+import platform.Foundation.ISOCountryCodes
+import platform.Foundation.NSLocale
 import platform.darwin.NSObject
 
 // iOS: the building blocks of the portal code with Apple's classes; they behave like the Android
@@ -393,7 +395,7 @@ actual fun <R> synchronizedBlock(lock: Any, block: () -> R): R {
     }
 }
 
-actual fun isoCountryCodes(): Set<String> = platform.Foundation.NSLocale.ISOCountryCodes.filterIsInstance<String>().toSet()
+actual fun isoCountryCodes(): Set<String> = NSLocale.ISOCountryCodes.filterIsInstance<String>().toSet()
 
 /** ISO 3166 alpha-2 to alpha-3 (generated from java.util.Locale, the codes the Android app knows). */
 private val iso3Codes = mapOf(

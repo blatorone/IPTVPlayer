@@ -69,7 +69,8 @@ enum class ControlAction(val label: org.jetbrains.compose.resources.StringResour
     STOP(Res.string.stop_playback),
     CONTROLS(Res.string.control_show_controls),
     NEXT_CHANNEL(Res.string.control_next_channel), PREVIOUS_CHANNEL(Res.string.control_previous_channel),
-    SEEK_BACK(Res.string.control_seek_back), SEEK_FORWARD(Res.string.control_seek_forward)
+    SEEK_BACK(Res.string.control_seek_back), SEEK_FORWARD(Res.string.control_seek_forward),
+    SMART_SWITCH(Res.string.control_smart_switch)
 }
 
 @Composable

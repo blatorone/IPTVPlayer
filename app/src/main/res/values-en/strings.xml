@@ -1012,6 +1012,8 @@
     <string name="control_default_with">Default (%1$s)</string>
     <string name="control_seek_back">10 seconds back</string>
     <string name="control_seek_forward">10 seconds forward</string>
+    <string name="control_smart_switch">Smart switch on/off</string>
+    <string name="switch_smart_on">Smart switch on</string>
     <string name="control_default_seek">Seek</string>
     <string name="control_default_player">as in the player</string>
     <string name="key_context_live">Live TV in fullscreen</string>

@@ -1536,6 +1536,8 @@ private fun PlayerHome(
                                 api.setWatchlistItem(session.accessToken, item, saved = true)
                             }
                         }
+                        // The rest of the sync (matching the Trakt titles in the portals) shows its own state.
+                        withContext(Dispatchers.Main) { ui.traktStatus = context.getString(R.string.trakt_checking_changes) }
                     }
                     pendingActivities = activities
                     remote
@@ -2545,7 +2547,6 @@ private fun PlayerHome(
             watchlist = if (saved) watchlist + key else watchlist - key
             preferences?.edit { putStringSet(userDataKey("watchlist"), watchlist) }
             traktSession?.username?.lowercase()?.let { username ->
-                preferences?.edit { putBoolean("trakt_watchlist_dirty:$username", true) }
                 // Added to or removed from the Merkliste: sent to the Trakt favourites right away (a removal
                 // was never sent before, so the title came back with the next sync), then synchronised.
                 val media = TraktMedia(section, displayVodTitle(title), title.year, title.imdbId, title.tmdbId, null)
@@ -2555,7 +2556,8 @@ private fun PlayerHome(
                     } catch (error: CancellationException) {
                         throw error
                     } catch (_: Exception) {
-                        // Without Trakt ids nothing can be sent; the sync still runs.
+                        // Not sent (no connection or no Trakt ids): the next sync sends the whole Merkliste.
+                        preferences?.edit { putBoolean("trakt_watchlist_dirty:$username", true) }
                     }
                     ui.traktSyncRequested = true
                 }
@@ -5925,6 +5927,13 @@ private fun PlayerHome(
             ControlAction.CONTROLS -> if (fullscreen) { playerControlsRequest++; true } else false
             ControlAction.NEXT_CHANNEL -> changeLiveChannel(1)
             ControlAction.PREVIOUS_CHANNEL -> changeLiveChannel(-1)
+            // The smart (smooth) switch on or off, with a short note.
+            ControlAction.SMART_SWITCH -> {
+                setSmoothSwitchEnabled(context, !SmoothSwitch.enabled)
+                android.widget.Toast.makeText(context, if (SmoothSwitch.enabled) R.string.switch_smart_on else R.string.switch_smart_off,
+                    android.widget.Toast.LENGTH_SHORT).show()
+                true
+            }
             // 10 s back or ahead (also in the timeshift recording of Live-TV).
             ControlAction.SEEK_BACK, ControlAction.SEEK_FORWARD -> Timeshift.controls(player)?.takeIf { playing != null }?.let {
                 it.seekTo((it.currentPosition + if (action == ControlAction.SEEK_BACK) -10_000L else 10_000L).coerceAtLeast(0L))
@@ -5938,6 +5947,28 @@ private fun PlayerHome(
     SideEffect {
         KeyMap.context = if (!fullscreen || playing == null) null else if (vodSection == null) KeyContext.LIVE else KeyContext.VOD
         KeyMap.handler = ::runControlAction
+    }
+    // Back in the foreground (also a start while the device was still waking): Live-TV plays on.
+    // Before, a channel started while the app was not yet in front stayed paused at 00:00 until OK.
+    val resumeOnStart by rememberUpdatedState<() -> Unit>({
+        val attempt = playbackAttempt
+        val activePlayer = player
+        if (attempt != null && activePlayer != null && !activePlayer.playWhenReady &&
+            (attempt.selection.section == PortalSection.LIVE || starting != null) && !ui.watchingPrompt
+        ) {
+            // Without timeshift the stream continues at live; a recording goes on where it paused.
+            if (attempt.selection.section == PortalSection.LIVE && Timeshift.recorder == null) activePlayer.seekToDefaultPosition()
+            activePlayer.prepare()
+            activePlayer.play()
+        }
+    })
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_START) resumeOnStart()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     val longBack by rememberUpdatedState<() -> Boolean>({
         !ui.watchingPrompt && !playbackControlsVisible && !ui.controlSettingsOpen && !ui.touchSettingsOpen && ui.guideAppearancePage == null &&

@@ -2,6 +2,9 @@
 
 ## 2.0.4
 
+- Live-TV: Startet StreamWatch, während das Gerät noch aufwacht (oder nach einem Abstecher zum Home-Bildschirm), läuft der Sender jetzt von selbst weiter – vorher blieb er pausiert bei 00:00, bis man OK drückte. Ohne Timeshift geht es an der Live-Stelle weiter, mit Timeshift dort, wo pausiert wurde.
+- Trakt: Die Merkliste wird nicht mehr bei jeder Änderung komplett übertragen (jede Änderung geht ja schon einzeln sofort raus), nur noch beim ersten Abgleich oder nach einer fehlgeschlagenen Übertragung. Danach zeigt der Abgleich „Prüfe, ob neue Trakt-Daten vorliegen …“ statt bei „Übertrage Merkliste“ stehen zu bleiben.
+- Bedienung: Neue Funktion „Intelligenten Wechsel ein/aus“ für jede Taste (auch gelernte). Beim Drücken erscheint „Intelligenter Wechsel an“ bzw. „aus“, auch im Vollbild.
 - Trakt: Die Merkliste der App wird jetzt mit den Trakt-**Favoriten** abgeglichen (vorher mit der Trakt-Watchlist) – getrennt nach Filmen und Serien. Beim ersten Abgleich wird alles neu geladen und die Merkliste der App zu den Favoriten übertragen.
 - Trakt: Von der Merkliste entfernte Titel werden jetzt auch auf Trakt entfernt (vorher kamen sie beim nächsten Abgleich zurück). Änderungen an der Liste auf Trakt werden auch ohne kompletten Abgleich erkannt.
 - Trakt: Merkliste hinzufügen/entfernen, „gesehen“/„ungesehen“ markieren und Stopp (Filme und Serien) gleichen jetzt sofort mit Trakt ab – kurz danach erscheint wie gewohnt „Trakt-Synchronisierung abgeschlossen“.

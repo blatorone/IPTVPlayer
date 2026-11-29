@@ -1052,6 +1052,8 @@
     <string name="control_default_with">Standard (%1$s)</string>
     <string name="control_seek_back">10 Sekunden zurück</string>
     <string name="control_seek_forward">10 Sekunden vor</string>
+    <string name="control_smart_switch">Intelligenten Wechsel ein/aus</string>
+    <string name="switch_smart_on">Intelligenter Wechsel an</string>
     <string name="control_default_seek">Spulen</string>
     <string name="control_default_player">wie im Player</string>
     <string name="key_context_live">Live-TV im Vollbild</string>

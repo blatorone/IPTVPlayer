@@ -377,7 +377,7 @@
     <string name="tmdb_connection_failed">TMDB bağlantısı doğrulanamadı. Token\'ı ve internet bağlantısını kontrol et.</string>
     <string name="tmdb_no_portal_matches">Bu TMDB sayfasındaki içeriklerin hiçbiri kaynaklarında bulunamadı.</string>
     <string name="metadata_details_source">İçerik bilgileri: %1$s</string>
-    <string name="metadata_rating">%1$s puanı: %2$.1f / 10</string>
+    <string name="metadata_rating">%1$s puanı: %2$s / 10</string>
     <string name="tmdb_attribution">This product uses the TMDB API but is not endorsed or certified by TMDB.</string>
     <string name="justwatch_attribution">Yayın hizmetleri bilgileri TMDB aracılığıyla JustWatch\'tan.</string>
     <string name="episode_settings">Dizi oynatma</string>

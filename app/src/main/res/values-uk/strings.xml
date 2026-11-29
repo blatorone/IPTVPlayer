@@ -385,7 +385,7 @@
     <string name="tmdb_connection_failed">Не вдалося перевірити підключення до TMDB. Перевір токен та інтернет-зʼєднання.</string>
     <string name="tmdb_no_portal_matches">На цій сторінці TMDB не знайдено назв у твоїх джерелах.</string>
     <string name="metadata_details_source">Інформація про назву від %1$s</string>
-    <string name="metadata_rating">Оцінка %1$s: %2$.1f / 10</string>
+    <string name="metadata_rating">Оцінка %1$s: %2$s / 10</string>
     <string name="tmdb_attribution">This product uses the TMDB API but is not endorsed or certified by TMDB.</string>
     <string name="justwatch_attribution">Інформація про стримінгові сервіси від JustWatch через TMDB.</string>
     <string name="episode_settings">Відтворення серіалів</string>

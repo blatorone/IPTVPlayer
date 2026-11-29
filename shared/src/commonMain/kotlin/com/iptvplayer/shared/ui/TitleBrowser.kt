@@ -458,7 +458,7 @@ fun TitleDetails(
             vodReleaseYear(title)?.let { Text(stringResource(Res.string.title_year, it)) }
             ageRating?.let { Text(stringResource(Res.string.kids_age_value, it), color = MaterialTheme.colorScheme.primary) }
             if (metadataProvider != null) {
-                Text(metadataRating?.let { stringResource(Res.string.metadata_rating, metadataProvider, it) }
+                Text(metadataRating?.let { stringResource(Res.string.metadata_rating, metadataProvider, ratingText(it.toDouble())) }
                     ?: stringResource(Res.string.metadata_details_source, metadataProvider),
                     color = MaterialTheme.colorScheme.primary)
             }
@@ -700,4 +700,14 @@ fun WatchlistMark(modifier: Modifier = Modifier) {
             modifier = Modifier.size(14.dp)
         )
     }
+}
+
+/**
+ * A rating with one decimal ("7,5"; "7.5" in English): the shared texts only fill in plain values,
+ * a "%.1f" in a text was shown as it is.
+ */
+private fun ratingText(value: Double): String {
+    val tenths = kotlin.math.round(value * 10).toLong()
+    val text = "${tenths / 10}.${kotlin.math.abs(tenths % 10)}"
+    return if (androidx.compose.ui.text.intl.Locale.current.language == "en") text else text.replace('.', ',')
 }

@@ -393,7 +393,7 @@
     <string name="tmdb_connection_failed">تعذّر التحقق من الاتصال بـ TMDB. تحقق من الرمز ومن اتصال الإنترنت.</string>
     <string name="tmdb_no_portal_matches">لم يُعثر في مصادرك على عناوين من صفحة TMDB هذه.</string>
     <string name="metadata_details_source">معلومات العنوان من %1$s</string>
-    <string name="metadata_rating">تقييم %1$s: %2$.1f / 10</string>
+    <string name="metadata_rating">تقييم %1$s: %2$s / 10</string>
     <string name="tmdb_attribution">This product uses the TMDB API but is not endorsed or certified by TMDB.</string>
     <string name="justwatch_attribution">معلومات خدمات البث من JustWatch عبر TMDB.</string>
     <string name="episode_settings">تشغيل المسلسلات</string>

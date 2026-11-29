@@ -381,7 +381,7 @@
     <string name="tmdb_connection_failed">Vezu s TMDB-om nije bilo moguće provjeriti. Provjeri token i internetsku vezu.</string>
     <string name="tmdb_no_portal_matches">Na ovoj TMDB stranici u tvojim izvorima nije pronađen nijedan naslov.</string>
     <string name="metadata_details_source">Podaci o naslovu s izvora %1$s</string>
-    <string name="metadata_rating">Ocjena (%1$s): %2$.1f / 10</string>
+    <string name="metadata_rating">Ocjena (%1$s): %2$s / 10</string>
     <string name="tmdb_attribution">This product uses the TMDB API but is not endorsed or certified by TMDB.</string>
     <string name="justwatch_attribution">Podaci o streaming uslugama od JustWatcha putem TMDB-a.</string>
     <string name="episode_settings">Reprodukcija serija</string>

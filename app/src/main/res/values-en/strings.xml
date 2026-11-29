@@ -381,7 +381,7 @@
     <string name="tmdb_connection_failed">The connection to TMDB could not be verified. Check the token and your internet connection.</string>
     <string name="tmdb_no_portal_matches">No titles from this TMDB page were found in your sources.</string>
     <string name="metadata_details_source">Title information from %1$s</string>
-    <string name="metadata_rating">%1$s rating: %2$.1f / 10</string>
+    <string name="metadata_rating">%1$s rating: %2$s / 10</string>
     <string name="tmdb_attribution">This product uses the TMDB API but is not endorsed or certified by TMDB.</string>
     <string name="justwatch_attribution">Streaming service information from JustWatch via TMDB.</string>
     <string name="episode_settings">Series playback</string>

@@ -377,7 +377,7 @@
     <string name="tmdb_connection_failed">Anslutningen till TMDB kunde inte kontrolleras. Kontrollera token och internetanslutningen.</string>
     <string name="tmdb_no_portal_matches">Inga titlar från den här TMDB-sidan hittades i dina källor.</string>
     <string name="metadata_details_source">Titeluppgifter från %1$s</string>
-    <string name="metadata_rating">%1$s-betyg: %2$.1f / 10</string>
+    <string name="metadata_rating">%1$s-betyg: %2$s / 10</string>
     <string name="tmdb_attribution">This product uses the TMDB API but is not endorsed or certified by TMDB.</string>
     <string name="justwatch_attribution">Uppgifter om streamingtjänster från JustWatch via TMDB.</string>
     <string name="episode_settings">Serieuppspelning</string>

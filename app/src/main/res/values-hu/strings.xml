@@ -377,7 +377,7 @@
     <string name="tmdb_connection_failed">A TMDB-kapcsolatot nem sikerült ellenőrizni. Ellenőrizd a tokent és az internetkapcsolatot.</string>
     <string name="tmdb_no_portal_matches">Ezen a TMDB-oldalon nem találhatók címek a forrásaidban.</string>
     <string name="metadata_details_source">Címinformációk: %1$s</string>
-    <string name="metadata_rating">%1$s-értékelés: %2$.1f / 10</string>
+    <string name="metadata_rating">%1$s-értékelés: %2$s / 10</string>
     <string name="tmdb_attribution">This product uses the TMDB API but is not endorsed or certified by TMDB.</string>
     <string name="justwatch_attribution">A streamingszolgáltatásokra vonatkozó információk a JustWatch-tól származnak a TMDB-n keresztül.</string>
     <string name="episode_settings">Sorozatlejátszás</string>

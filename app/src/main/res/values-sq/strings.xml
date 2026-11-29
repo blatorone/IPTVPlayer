@@ -377,7 +377,7 @@
     <string name="tmdb_connection_failed">Lidhja me TMDB nuk u verifikua dot. Kontrollo tokenin dhe lidhjen me internetin.</string>
     <string name="tmdb_no_portal_matches">Në këtë faqe të TMDB nuk u gjetën tituj te burimet e tua.</string>
     <string name="metadata_details_source">Informacioni i titullit nga %1$s</string>
-    <string name="metadata_rating">Vlerësimi në %1$s: %2$.1f / 10</string>
+    <string name="metadata_rating">Vlerësimi në %1$s: %2$s / 10</string>
     <string name="tmdb_attribution">This product uses the TMDB API but is not endorsed or certified by TMDB.</string>
     <string name="justwatch_attribution">Informacioni për shërbimet e transmetimit nga JustWatch përmes TMDB.</string>
     <string name="episode_settings">Luajtja e serialeve</string>

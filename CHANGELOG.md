@@ -2,6 +2,7 @@
 
 ## 2.0.4
 
+- Filme und Serien: Die Bewertung (z. B. von Trakt) zeigte bei jedem Titel „%2$.1f / 10“ statt der Zahl. Jetzt steht dort z. B. „Trakt-Bewertung: 7,5 / 10“.
 - Eingabefelder (Suche, EPG-Name, Portaladresse, Passwörter …): Mit der Fernbedienung landet der Fokus zuerst auf dem Feld, ohne dass die Tastatur aufgeht – OK öffnet sie. „Fertig“ oder „Weiter“ schließt sie und springt zum nächsten Feld, ohne es zu öffnen. Die Suche startet so wieder im Suchfeld. Neu unter Bedienung: „Tastatur automatisch öffnen“ (Standard aus) – an, öffnet sich die Tastatur sofort, und Seiten setzen den Fokus zuerst auf den Knopf unter (oder über) dem Feld.
 - Sender-Menü → EPG-Name → „Aus der Quelle wählen“: Der Fokus steht zuerst auf dem ersten gefundenen Programm, nicht in der Tastatur.
 - Filme und Serien: Von „Beliebt“ nach oben landet der Fokus wieder auf dem Titel, auf dem er vorher war. Zurück fragt jetzt, ob die App geschlossen werden soll (wie bei Live-TV), statt zu Live-TV zu springen.

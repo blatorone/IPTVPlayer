@@ -385,7 +385,7 @@
     <string name="tmdb_connection_failed">Ryšio su TMDB patikrinti nepavyko. Patikrink token ir interneto ryšį.</string>
     <string name="tmdb_no_portal_matches">Šiame TMDB puslapyje tavo šaltiniuose pavadinimų nerasta.</string>
     <string name="metadata_details_source">Pavadinimo informacija iš %1$s</string>
-    <string name="metadata_rating">%1$s įvertinimas: %2$.1f / 10</string>
+    <string name="metadata_rating">%1$s įvertinimas: %2$s / 10</string>
     <string name="tmdb_attribution">This product uses the TMDB API but is not endorsed or certified by TMDB.</string>
     <string name="justwatch_attribution">Informacija apie srautinio perdavimo paslaugas iš JustWatch per TMDB.</string>
     <string name="episode_settings">Serialų atkūrimas</string>

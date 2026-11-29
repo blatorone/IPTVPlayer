@@ -377,7 +377,7 @@
     <string name="tmdb_connection_failed">De verbinding met TMDB kon niet worden gecontroleerd. Controleer de token en de internetverbinding.</string>
     <string name="tmdb_no_portal_matches">Op deze TMDB-pagina zijn geen titels in je bronnen gevonden.</string>
     <string name="metadata_details_source">Titelinformatie van %1$s</string>
-    <string name="metadata_rating">%1$s-beoordeling: %2$.1f / 10</string>
+    <string name="metadata_rating">%1$s-beoordeling: %2$s / 10</string>
     <string name="tmdb_attribution">This product uses the TMDB API but is not endorsed or certified by TMDB.</string>
     <string name="justwatch_attribution">Informatie over streamingdiensten van JustWatch via TMDB.</string>
     <string name="episode_settings">Serie afspelen</string>

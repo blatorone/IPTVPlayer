@@ -381,7 +381,7 @@
     <string name="tmdb_connection_failed">Savienojumu ar TMDB neizdevās pārbaudīt. Pārbaudi token un interneta savienojumu.</string>
     <string name="tmdb_no_portal_matches">Šajā TMDB lapā tavos avotos virsraksti netika atrasti.</string>
     <string name="metadata_details_source">Virsraksta informācija no %1$s</string>
-    <string name="metadata_rating">%1$s vērtējums: %2$.1f / 10</string>
+    <string name="metadata_rating">%1$s vērtējums: %2$s / 10</string>
     <string name="tmdb_attribution">This product uses the TMDB API but is not endorsed or certified by TMDB.</string>
     <string name="justwatch_attribution">Informācija par straumēšanas pakalpojumiem no JustWatch, izmantojot TMDB.</string>
     <string name="episode_settings">Seriālu atskaņošana</string>

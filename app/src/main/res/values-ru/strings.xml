@@ -385,7 +385,7 @@
     <string name="tmdb_connection_failed">Не удалось проверить подключение к TMDB. Проверь токен и подключение к интернету.</string>
     <string name="tmdb_no_portal_matches">Названия с этой страницы TMDB в твоих источниках не найдены.</string>
     <string name="metadata_details_source">Информация о фильме из %1$s</string>
-    <string name="metadata_rating">Оценка %1$s: %2$.1f / 10</string>
+    <string name="metadata_rating">Оценка %1$s: %2$s / 10</string>
     <string name="tmdb_attribution">This product uses the TMDB API but is not endorsed or certified by TMDB.</string>
     <string name="justwatch_attribution">Информация о стриминговых сервисах от JustWatch через TMDB.</string>
     <string name="episode_settings">Воспроизведение сериалов</string>

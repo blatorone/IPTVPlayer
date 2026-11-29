@@ -381,7 +381,7 @@
     <string name="tmdb_connection_failed">Conexiunea la TMDB nu a putut fi verificată. Verifică tokenul și conexiunea la internet.</string>
     <string name="tmdb_no_portal_matches">Pe această pagină TMDB nu au fost găsite titluri în sursele tale.</string>
     <string name="metadata_details_source">Informații despre titlu de la %1$s</string>
-    <string name="metadata_rating">Nota %1$s: %2$.1f / 10</string>
+    <string name="metadata_rating">Nota %1$s: %2$s / 10</string>
     <string name="tmdb_attribution">This product uses the TMDB API but is not endorsed or certified by TMDB.</string>
     <string name="justwatch_attribution">Informații despre serviciile de streaming de la JustWatch, prin TMDB.</string>
     <string name="episode_settings">Redarea serialelor</string>

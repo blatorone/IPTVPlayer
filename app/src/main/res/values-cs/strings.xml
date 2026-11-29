@@ -385,7 +385,7 @@
     <string name="tmdb_connection_failed">Připojení k TMDB se nepodařilo ověřit. Zkontrolujte token a připojení k internetu.</string>
     <string name="tmdb_no_portal_matches">Na této stránce TMDB nebyly ve vašich zdrojích nalezeny žádné tituly.</string>
     <string name="metadata_details_source">Informace o titulu z %1$s</string>
-    <string name="metadata_rating">Hodnocení %1$s: %2$.1f / 10</string>
+    <string name="metadata_rating">Hodnocení %1$s: %2$s / 10</string>
     <string name="tmdb_attribution">This product uses the TMDB API but is not endorsed or certified by TMDB.</string>
     <string name="justwatch_attribution">Informace o streamovacích službách z JustWatch přes TMDB.</string>
     <string name="episode_settings">Přehrávání seriálů</string>

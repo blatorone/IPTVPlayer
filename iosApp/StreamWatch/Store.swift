@@ -21,6 +21,9 @@ final class Store: ObservableObject {
     @Published private(set) var otherChannels: [String: [Channel]] = [:]
     /// Categories of the other active portals (for the merged Live-TV list).
     @Published private(set) var otherGenres: [String: [Genre]] = [:]
+    /// Counts the channel edits (order, hidden), so Live-TV is built again.
+    @Published var editsVersion = 0
+
     /// The countries shown in Live-TV (codes as on Android); empty: all countries.
     @Published var liveCountries: [String] = UserDefaults.standard.stringArray(forKey: "liveCountries") ?? [] {
         didSet { UserDefaults.standard.set(liveCountries, forKey: "liveCountries") }

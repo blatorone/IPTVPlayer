@@ -11,12 +11,13 @@ final class LiveMerge: ObservableObject {
     private var streams: [String: [(portal: Portal, channel: Channel)]] = [:]
     private var signature = ""
     private var again = false
+    private var allNames: [String: [String]] = [:]
 
     /// Builds the list again when the portals or their channel lists changed.
     func rebuild(store: Store) async {
         let sources = store.liveSources()
         let countries = store.liveCountries
-        let key = sources.map { "\($0.portal.id):\($0.channels.count)" }.joined(separator: ",") + "|" + countries.joined(separator: ",")
+        let key = sources.map { "\($0.portal.id):\($0.channels.count)" }.joined(separator: ",") + "|" + countries.joined(separator: ",") + "|\(store.editsVersion)"
         guard !sources.isEmpty, key != signature else { return }
         // A change while merging (e.g. the country choice) is built right after.
         if merging { again = true; return }
@@ -32,6 +33,7 @@ final class LiveMerge: ObservableObject {
         }
         guard let result = try? await IosLiveCatalog.shared.build(sources: shared, countries: Set(countries)) else { return }
         var map: [String: [(portal: Portal, channel: Channel)]] = [:]
+        var names: [String: [String]] = [:]
         categories = result.enumerated().map { index, category in
             let channels = category.channels.compactMap { live -> Channel? in
                 guard let first = live.variants.first else { return nil }
@@ -43,9 +45,12 @@ final class LiveMerge: ObservableObject {
                 }
                 return display
             }
-            return CategoryEntry(genre: Genre(id: "merged-\(index)-\(category.name)", name: category.name), channels: channels)
+            let entry = CategoryEntry(genre: Genre(id: "merged-\(index)-\(category.name)", name: category.name), channels: channels)
+            names[entry.id] = category.allNames
+            return entry
         }
         streams = map
+        allNames = names
         signature = key
     }
 
@@ -57,6 +62,19 @@ final class LiveMerge: ObservableObject {
                           genres: source.genres.reduce(into: [String: String]()) { $0[$1.id] = $1.name })
         }
         return (try? await IosLiveCatalog.shared.countries(sources: shared)) ?? []
+    }
+
+    /// Channel menu "Verschieben": one step up or down in its category (stored like on Android).
+    func move(_ channel: Channel, in category: CategoryEntry, up: Bool, store: Store) {
+        IosLiveCatalog.shared.move(category: category.genre.name, all: allNames[category.id] ?? category.channels.map(\.name),
+                                   shown: category.channels.map(\.name), name: channel.name, up: up)
+        store.editsVersion += 1
+    }
+
+    /// Channel menu "Ausblenden" / settings "Einblenden" (stored like on Android, by channel name).
+    static func setHidden(_ name: String, _ hide: Bool, store: Store) {
+        IosLiveCatalog.shared.setHidden(name: name, hide: hide)
+        store.editsVersion += 1
     }
 
     /// All streams of a channel of the merged list (best first); empty for an unknown channel.

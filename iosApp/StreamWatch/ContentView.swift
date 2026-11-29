@@ -164,6 +164,8 @@ struct LiveView: View {
     @StateObject private var preview = LivePreview()
     @StateObject private var guide = GuideStore()
     @StateObject private var merge = LiveMerge()
+    @State private var guideHandle = GuideHandle()
+    @State private var menuChannel: Channel?
     @State private var category: CategoryEntry?
     @State private var highlighted: Channel?
     @State private var fullscreen: Channel?
@@ -258,6 +260,7 @@ struct LiveView: View {
                     let shown = category?.channels ?? []
                     SharedGuideView(portal: portal, channels: shown, playingId: preview.channel?.streamId,
                                     sources: shown.map { merge.streams(of: $0).first?.portal ?? portal },
+                                    handle: guideHandle, onMenu: { menuChannel = $0 },
                                     onHighlight: { highlighted = $0 }, onPlay: { tap($0) })
                         .id(portal.id)
                 }
@@ -276,12 +279,24 @@ struct LiveView: View {
         }
         .onChange(of: store.otherChannels.count) { _ in Task { await merge.rebuild(store: store) } }
         .onChange(of: store.liveCountries) { _ in Task { await merge.rebuild(store: store) } }
+        .onChange(of: store.editsVersion) { _ in Task { await merge.rebuild(store: store) } }
         .onChange(of: merge.categories.count) { _ in if category == nil || !categories.contains(where: { $0.id == category?.id }) { category = categories.first } }
         .onAppear { guide.reset(for: store.selectedPortal) }
         .onChange(of: store.selectedPortalId) { _ in guide.reset(for: store.selectedPortal) }
         .onChange(of: store.channels.count) { _ in Task { await merge.rebuild(store: store) }; if category == nil || !categories.contains(where: { $0.id == category?.id }) { category = categories.first } }
         .onAppear { if category == nil { category = categories.first } }
         .onDisappear { preview.stop() }
+        .confirmationDialog(menuChannel?.name ?? "", isPresented: Binding(get: { menuChannel != nil }, set: { if !$0 { menuChannel = nil } }), titleVisibility: .visible) {
+            if let channel = menuChannel {
+                if let category, category.channels.count > 1 {
+                    Button("Nach oben verschieben") { merge.move(channel, in: category, up: true, store: store) }
+                    Button("Nach unten verschieben") { merge.move(channel, in: category, up: false, store: store) }
+                }
+                Button("Sender ausblenden") { LiveMerge.setHidden(channel.name, true, store: store) }
+                if let id = channel.streamId { Button("EPG aktualisieren") { guideHandle.guide?.refresh(id: id) } }
+                Button("Abbrechen", role: .cancel) {}
+            }
+        } message: { Text("Ausgeblendete Sender lassen sich unter Einstellungen > Sender wieder einblenden.") }
         .fullScreenCover(item: $fullscreen, onDismiss: { if let channel = highlighted { start(channel) } }) { channel in
             if let links = links(for: channel) {
                 PlayerView(title: channel.name, zap: { step in zap(step) },
@@ -533,7 +548,7 @@ struct SettingsView: View {
     @State private var sources = false
     @State private var importing = false
     @State private var countries: [IosLiveCountry] = []
-    private let sections = ["Quellen", "Länder", "Darstellung", "Bedienung", "Sicherung", "Über"]
+    private let sections = ["Quellen", "Länder", "Sender", "Darstellung", "Bedienung", "Sicherung", "Über"]
 
     var body: some View {
         HStack(alignment: .top, spacing: metrics.s(20)) {
@@ -568,6 +583,14 @@ struct SettingsView: View {
                         if !store.liveCountries.isEmpty {
                             SettingRow(title: "Alle Länder zeigen") { store.liveCountries = [] }
                         }
+                    case "Sender":
+                        let hidden = IosLiveCatalog.shared.hiddenNames()
+                        Text("Ausgeblendete Sender (lange auf einen Sender im Programmführer tippen, um ihn auszublenden). Antippen blendet ihn wieder ein.")
+                            .font(.caption).foregroundStyle(Theme.onSurfaceVariant)
+                        if hidden.isEmpty { Text("Keine Sender ausgeblendet.").foregroundStyle(Theme.onSurfaceVariant) }
+                        ForEach(hidden, id: .self) { name in
+                            SettingRow(title: name, value: "einblenden") { LiveMerge.setHidden(name, false, store: store) }
+                        }
                     case "Darstellung":
                         SharedAccentPalette().frame(height: 640)
                     case "Bedienung":
@@ -600,6 +623,9 @@ struct SettingsView: View {
     }
 }
 
+/// The guide of the Live-TV page, for the channel menu.
+final class GuideHandle { weak var guide: IosGuide? }
+
 /// The programme guide of the Android app (shared/ui/ProgrammeTimeline.kt) inside the Live-TV page.
 struct SharedGuideView: UIViewControllerRepresentable {
     let portal: Portal
@@ -607,6 +633,10 @@ struct SharedGuideView: UIViewControllerRepresentable {
     let playingId: String?
     /// The portal of each channel (merged list: the portal of its first stream); empty: all from [portal].
     var sources: [Portal] = []
+    /// Gives the Live-TV page the guide (channel menu "EPG aktualisieren").
+    var handle: GuideHandle? = nil
+    /// Long press on a channel: the channel menu.
+    var onMenu: ((Channel) -> Void)? = nil
     let onHighlight: (Channel) -> Void
     let onPlay: (Channel) -> Void
 
@@ -614,6 +644,7 @@ struct SharedGuideView: UIViewControllerRepresentable {
         var guide: IosGuide?
         var onHighlight: ((Channel) -> Void)?
         var onPlay: ((Channel) -> Void)?
+        var onMenu: ((Channel) -> Void)?
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -626,6 +657,9 @@ struct SharedGuideView: UIViewControllerRepresentable {
                              onHighlight: { coordinator.onHighlight?(Channel(shared: $0)) },
                              onPlay: { coordinator.onPlay?(Channel(shared: $0)) })
         coordinator.guide = guide
+        coordinator.onMenu = onMenu
+        guide.onMenu = { coordinator.onMenu?(Channel(shared: $0)) }
+        handle?.guide = guide
         hand(channels, to: guide)
         guide.setPlaying(id: playingId)
         return guide.controller(accentKey: Theme.accentKey)
@@ -642,6 +676,7 @@ struct SharedGuideView: UIViewControllerRepresentable {
     func updateUIViewController(_ controller: UIViewController, context: Context) {
         context.coordinator.onHighlight = onHighlight
         context.coordinator.onPlay = onPlay
+        context.coordinator.onMenu = onMenu
         if let guide = context.coordinator.guide { hand(channels, to: guide) }
         context.coordinator.guide?.setPlaying(id: playingId)
     }

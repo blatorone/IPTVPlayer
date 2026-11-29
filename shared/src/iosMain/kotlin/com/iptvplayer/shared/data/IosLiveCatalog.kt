@@ -3,6 +3,7 @@ package com.iptvplayer.shared.data
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
+import com.iptvplayer.shared.ui.ChannelEdits
 
 /** The channels and categories of one portal, as the iOS app has them (cached lists). */
 class IosLiveSource(val address: String, val mac: String, val channels: List<StalkerChannel>, val genres: Map<String, String>)
@@ -13,7 +14,8 @@ class IosLiveVariant(val sourceIndex: Int, val channel: StalkerChannel)
 /** A channel of the Live-TV list after merging: its name, logo and all its streams, best first. */
 class IosLiveChannel(val name: String, val logo: String?, val number: Long?, val qualities: String, val variants: List<IosLiveVariant>)
 
-class IosLiveCategory(val name: String, val channels: List<IosLiveChannel>)
+/** A category: its shown channels (own order, hidden ones left out) and the names of all of them. */
+class IosLiveCategory(val name: String, val channels: List<IosLiveChannel>, val allNames: List<String>)
 
 /** A country found in the channel lists (code as on Android, name in German). */
 class IosLiveCountry(val code: String, val name: String)
@@ -26,6 +28,7 @@ class IosLiveCountry(val code: String, val name: String)
 object IosLiveCatalog {
     @Throws(Exception::class)
     suspend fun build(sources: List<IosLiveSource>, countries: Set<String>): List<IosLiveCategory> = withContext(Dispatchers.Default) {
+        prepareEdits()
         val saved = sources.map { SavedPortal(it.address, it.mac, it.channels, it.genres, emptyMap()) }
         // Like Android with several portals switched on: merged and sorted into the shared categories.
         val combine = saved.size > 1
@@ -50,8 +53,14 @@ object IosLiveCatalog {
                 first.value.genreName?.takeIf(String::isNotBlank) ?: first.source.genres[first.value.genreId] ?: "Ohne Kategorie"
             }.toList()
         }
-        listOf(IosLiveCategory("Alle Sender", groups.map(::channelOf))) +
-            categories.map { (name, members) -> IosLiveCategory(name, members.map(::channelOf)) }
+        // The viewer's own order and hidden channels, like Android (ChannelEdits, by channel name).
+        fun category(name: String, members: List<LiveChannelGroup>): IosLiveCategory {
+            val byChannel = LinkedHashMap<StalkerChannel, LiveChannelGroup>()
+            members.forEach { byChannel[named(it.description.name)] = it }
+            val shown = ChannelEdits.arrange(name, byChannel.keys.toList(), false)
+            return IosLiveCategory(name, shown.mapNotNull { byChannel[it]?.let(::channelOf) }, members.map { it.description.name })
+        }
+        listOf(category("Alle Sender", groups)) + categories.map { (name, members) -> category(name, members) }
     }
 
     /** The countries of all channels (like the country choice of the Android app), sorted by name. */
@@ -62,5 +71,22 @@ object IosLiveCatalog {
         }.toSet().map { code ->
             IosLiveCountry(code, if (code == UNKNOWN_COUNTRY) "Ohne Länderangabe" else runCatching { countryLabel(code) }.getOrDefault(code))
         }.sortedWith(compareBy({ it.code == UNKNOWN_COUNTRY }, { it.name }))
+    }
+
+    private fun named(name: String) = StalkerChannel(name, "", null, null, null, null, false, null, null)
+
+    /** The edits are stored like on Android ("catalog_visibility"). */
+    fun prepareEdits() = ChannelEdits.init(KeyValueStore("catalog_visibility"))
+
+    fun isHidden(name: String): Boolean { prepareEdits(); return name in ChannelEdits.hidden }
+
+    fun setHidden(name: String, hide: Boolean) { prepareEdits(); ChannelEdits.setHidden(named(name), hide) }
+
+    fun hiddenNames(): List<String> { prepareEdits(); return ChannelEdits.hidden.sorted() }
+
+    /** One step up or down among the [shown] channels of [category] ([all]: also the hidden ones). */
+    fun move(category: String, all: List<String>, shown: List<String>, name: String, up: Boolean) {
+        prepareEdits()
+        ChannelEdits.move(category, all.map(::named), shown.map(::named), named(name), up)
     }
 }

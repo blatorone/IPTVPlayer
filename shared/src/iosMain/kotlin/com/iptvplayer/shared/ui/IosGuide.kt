@@ -16,6 +16,7 @@ import com.iptvplayer.shared.data.PortalProgramme
 import com.iptvplayer.shared.data.StalkerChannel
 import com.iptvplayer.shared.data.StalkerPortal
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import platform.UIKit.UIViewController
 
 /**
@@ -35,6 +36,17 @@ class IosGuide(
     private var playing by mutableStateOf<StalkerChannel?>(null)
     private val programmes = mutableStateMapOf<String, List<PortalProgramme>>()
     private val requested = HashSet<String>()
+    /** Long press on a channel: the channel menu of the Swift side. */
+    var onMenu: ((StalkerChannel) -> Unit)? = null
+    private val scope = kotlinx.coroutines.MainScope()
+
+    /** Fetches the guide of one channel again (channel menu "EPG aktualisieren"). */
+    fun refresh(id: String) {
+        val channel = channels.firstOrNull { it.id == id } ?: return
+        requested.remove(id)
+        programmes.remove(id)
+        scope.launch { load(listOf(channel)) }
+    }
     // Merged channels: each channel's guide comes from the portal of its first stream.
     private val channelPortals = HashMap<String, Pair<String, String>>()
     private val portals = HashMap<Pair<String, String>, StalkerPortal?>()
@@ -94,7 +106,8 @@ class IosGuide(
                     onHighlight = { channel -> highlighted = channel; onHighlight(channel) },
                     onProgrammeFocus = { _, _ -> },
                     onPlay = { channel -> highlighted = channel; onPlay(channel) },
-                    onTogglePin = {}
+                    onTogglePin = {},
+                    onChannelMenu = { channel -> highlighted = channel; onMenu?.invoke(channel) }
                 )
             }
         }

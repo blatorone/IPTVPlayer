@@ -469,12 +469,12 @@ internal class TraktApi(
         val (watchlist, watchedData, playback) = coroutineScope {
                 val watchlistMovies = async {
                     if (delta.full || delta.watchlistMovies) limited {
-                        loadItems("/sync/favorites/movies", PortalSection.MOVIES, accessToken, onProgress)
+                        loadItems("/sync/watchlist/movies", PortalSection.MOVIES, accessToken, onProgress)
                     } else emptyList()
                 }
                 val watchlistShows = async {
                     if (delta.full || delta.watchlistShows) limited {
-                        loadItems("/sync/favorites/shows", PortalSection.SERIES, accessToken, onProgress)
+                        loadItems("/sync/watchlist/shows", PortalSection.SERIES, accessToken, onProgress)
                     } else emptyList()
                 }
                 val watchedMovies = async {
@@ -540,11 +540,10 @@ internal class TraktApi(
                 after.optJSONObject(section)?.optString(field).orEmpty()
         return TraktActivityDelta(
             full = false,
-            // The app's Merkliste is the Trakt favourites (the Trakt watchlist is not used). Their change
-            // times are "favorited_at" of films and shows; "watchlist" has no "movies"/"shows" field, so
-            // before a change was only noticed with a full sync.
-            watchlistMovies = changed("movies", "favorited_at") || changed("favorites", "updated_at"),
-            watchlistShows = changed("shows", "favorited_at") || changed("favorites", "updated_at"),
+            // The app's Merkliste is the Trakt watchlist. Its change times are "watchlisted_at" of films
+            // and shows ("watchlist" itself has no "movies"/"shows" field, only "updated_at").
+            watchlistMovies = changed("movies", "watchlisted_at") || changed("watchlist", "updated_at"),
+            watchlistShows = changed("shows", "watchlisted_at") || changed("watchlist", "updated_at"),
             watchedMovies = changed("movies", "watched_at"),
             watchedEpisodes = changed("episodes", "watched_at") || changed("shows", "watched_at"),
             playbackMovies = changed("movies", "paused_at"),
@@ -616,8 +615,8 @@ internal class TraktApi(
             JSONArray().put(JSONObject().put("ids", item.ids()))
         )
         request(
-            // The Merkliste of the app is kept as the Trakt favourites.
-            if (saved) "/sync/favorites" else "/sync/favorites/remove",
+            // The Merkliste of the app is the Trakt watchlist.
+            if (saved) "/sync/watchlist" else "/sync/watchlist/remove",
             "POST", collection, accessToken
         )
     }
@@ -656,7 +655,7 @@ internal class TraktApi(
             val array = response.jsonArray()
             pageCount = response.pageCount ?: pageCount
             val label = when (path) {
-                "/sync/favorites/movies", "/sync/favorites/shows" -> strings.get(R.string.trakt_label_watchlist)
+                "/sync/watchlist/movies", "/sync/watchlist/shows" -> strings.get(R.string.trakt_label_watchlist)
                 "/sync/watched/movies", "/sync/watched/shows" -> strings.get(R.string.trakt_label_watched)
                 else -> strings.get(R.string.trakt_label_data)
             }
@@ -670,9 +669,10 @@ internal class TraktApi(
                 val imdb = ids.optString("imdb").takeIf { it.startsWith("tt") }
                 val tmdb = ids.optLong("tmdb", 0).takeIf { it > 0 }?.toString()
                 val trakt = ids.optLong("trakt", 0).takeIf { it > 0 }
+                // Watched: when it was seen; Merkliste: when it was added ("listed_at", for the order).
                 val watchedAt = row.optString("last_watched_at").ifBlank {
                     row.optString("watched_at")
-                }.toInstantMillis()
+                }.ifBlank { row.optString("listed_at") }.toInstantMillis()
                 val episode = row.optJSONObject("episode")
                 result += TraktMedia(
                     section, media.optString("title").ifBlank { media.optString("name") },

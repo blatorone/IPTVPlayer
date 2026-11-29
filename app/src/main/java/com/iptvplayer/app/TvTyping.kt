@@ -155,3 +155,35 @@ internal fun CategoryHeading(
     androidx.compose.material3.Text(title, style = style)
     LaunchedEffect(title, traktConnected) { if (traktConnected) onTrakt() }
 }
+
+/** Order of the Merkliste in "Mein Bereich" (newest added first by default). */
+internal enum class MerklisteSort(val label: Int) {
+    ADDED(R.string.merkliste_sort_added), NAME(R.string.merkliste_sort_name), YEAR(R.string.merkliste_sort_year)
+}
+
+/** The heading of a shelf of "Mein Bereich"; the Merkliste has its order beside it, like the title filters. */
+@Composable
+internal fun ShelfHeading(label: String, sort: MerklisteSort?, onSort: (MerklisteSort) -> Unit) {
+    androidx.compose.foundation.layout.Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)
+    ) {
+        androidx.compose.material3.Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+        if (sort != null) Box {
+            var open by remember { mutableStateOf(false) }
+            com.iptvplayer.shared.ui.MenuButton(
+                androidx.compose.ui.res.stringResource(R.string.merkliste_sort, androidx.compose.ui.res.stringResource(sort.label)),
+                Modifier
+            ) { open = true }
+            androidx.compose.material3.DropdownMenu(open, onDismissRequest = { open = false }) {
+                MerklisteSort.entries.forEach { entry ->
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(entry.label)) },
+                        onClick = { open = false; onSort(entry) }
+                    )
+                }
+            }
+        }
+    }
+}

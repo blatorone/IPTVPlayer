@@ -65,7 +65,9 @@ internal data class TrackedSeries(
     val portalCheckedAt: Long = 0,
     /** Start of the next season (Trakt), for "Bald verfügbar". */
     val nextSeason: Int? = null,
-    val nextSeasonDate: String? = null
+    val nextSeasonDate: String? = null,
+    /** When it was put on the Merkliste (from Trakt "listed_at"), for the order "zuletzt hinzugefügt". */
+    val savedAt: Long = 0
 )
 
 
@@ -238,6 +240,7 @@ internal fun encodeSeriesActivity(entries: List<TrackedSeries>): String = JSONAr
             put("episodeProvider", series.episodeProvider)
             put("watchedAt", series.watchedAt)
             if (series.newAt > 0) put("newAt", series.newAt)
+            if (series.savedAt > 0) put("savedAt", series.savedAt)
             if (series.portalNew.isNotEmpty()) put("portalNew", JSONArray(series.portalNew))
             if (series.portalNewAt > 0) put("portalNewAt", series.portalNewAt)
             if (series.portalCheckedAt > 0) put("portalCheckedAt", series.portalCheckedAt)
@@ -279,6 +282,7 @@ internal fun decodeSeriesActivity(data: String?): List<TrackedSeries> = runCatch
             episodeProvider = entry.optString("episodeProvider").ifBlank { null },
             watchedAt = entry.optLong("watchedAt"),
             newAt = entry.optLong("newAt"),
+            savedAt = entry.optLong("savedAt"),
             portalNew = entry.optJSONArray("portalNew").readStrings(),
             portalNewAt = entry.optLong("portalNewAt"),
             portalCheckedAt = entry.optLong("portalCheckedAt"),

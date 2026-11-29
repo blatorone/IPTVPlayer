@@ -298,6 +298,11 @@ class MainActivity : ComponentActivity() {
                         .getString(UserProfiles.accentKey(kidsAccount), null)
                 } ?: AccentChoice.RED
             }
+            // Newer Compose plays the navigation and click sounds itself; the app plays them already
+            // (playKeySound, following the "Tastentöne" setting and silent in plain fullscreen), so
+            // every sound came twice. Only the app's sounds stay.
+            val composeView = androidx.compose.ui.platform.LocalView.current
+            androidx.compose.runtime.SideEffect { composeView.isSoundEffectsEnabled = false }
             // New installs accept the terms first; nothing else is shown before that.
             var termsAccepted by remember { mutableStateOf(disclaimerAccepted(this@MainActivity)) }
             val accentGradient = remember(kidsAccount, accentVersion) {
@@ -638,6 +643,8 @@ private class MyAreaCard(
     val saved: Boolean = false,
     /** Adds the title to or removes it from the Merkliste (long press menu); null: not offered. */
     val toggle: (() -> Unit)? = null,
+    /** When it was put on the Merkliste (for the order "Zuletzt hinzugefügt"). */
+    val added: Long = 0,
     val open: () -> Unit
 )
 private data class PortalContentCounts(val tv: Int, val movies: Int, val series: Int)
@@ -685,6 +692,8 @@ private class PlayerHomeFlags {
     var titleMenu by mutableStateOf<Pair<PortalSection, PortalTitle>?>(null)
     /** The same menu for a card of "Mein Bereich". */
     var areaMenu by mutableStateOf<MyAreaCard?>(null)
+    /** Order of the Merkliste in "Mein Bereich". */
+    var merklisteSort by mutableStateOf(MerklisteSort.ADDED)
     /** Live-TV without the automatic switch: the channel waits for the stream to be chosen. */
     var streamChoice by mutableStateOf<PlaybackAttempt?>(null)
     var streamChoiceFailed by mutableStateOf(false)
@@ -946,6 +955,9 @@ private fun PlayerHome(
     var useXmlTv by remember(preferences) { mutableStateOf(preferences?.getBoolean("xmltv_enabled", false) ?: false) }
     var epgAtStartup by remember(preferences) { mutableStateOf(preferences?.getBoolean("epg_at_startup", true) ?: true) }
     LaunchedEffect(preferences) { KeyboardSetting.automatic = preferences?.getBoolean("keyboard_auto_open", false) ?: false }
+    LaunchedEffect(preferences) {
+        ui.merklisteSort = MerklisteSort.entries.firstOrNull { it.name == preferences?.getString("merkliste_sort", null) } ?: MerklisteSort.ADDED
+    }
     val portalRefreshAtStartupDefault = remember(preferences) {
         val settings = preferences
         if (settings != null && settings.getInt("portal_refresh_startup_migration", 0) < 51) {
@@ -1507,9 +1519,9 @@ private fun PlayerHome(
                     val activityKey = "trakt_last_activities:${session.username.lowercase()}"
                     val dirtyKey = "trakt_watchlist_dirty:${session.username.lowercase()}"
                     val activities = api.loadLastActivities(session.accessToken)
-                    // Once after the switch from the Trakt watchlist to the favourites: everything is loaded
-                    // again and the Merkliste of the app is sent to the favourites.
-                    val favoritesKey = "trakt_favorites_merkliste:${session.username.lowercase()}"
+                    // Once after the return from the Trakt favourites to the Trakt watchlist (2.0.4 beta 15):
+                    // everything is loaded again and the Merkliste of the app is sent to the watchlist.
+                    val favoritesKey = "trakt_watchlist_merkliste:${session.username.lowercase()}"
                     val firstFavorites = preferences?.getBoolean(favoritesKey, false) != true
                     val cachedActivities = if (firstFavorites) null else preferences?.getString(activityKey, null)
                     val watchlistDirty = firstFavorites || (preferences?.getBoolean(dirtyKey, true) ?: true)
@@ -1629,6 +1641,7 @@ private fun PlayerHome(
                         usedTmdb = records.any { it.usedTmdb },
                         episodeProvider = records.maxByOrNull { it.checkedAt }?.episodeProvider,
                         watchedAt = records.maxOf { it.watchedAt },
+                        savedAt = records.maxOf { it.savedAt },
                         lastEpisode = records.maxByOrNull { it.watchedAt }?.lastEpisode,
                         nextEpisodeName = records.firstNotNullOfOrNull { it.nextEpisodeName },
                         nextAirDate = records.firstNotNullOfOrNull { it.nextAirDate },
@@ -1679,7 +1692,7 @@ private fun PlayerHome(
                 }
                 // Resolve all watchlist entries concurrently; portal searches stay limited by
                 // portalSearchLimiter, the loop below then reads the cached matches.
-                // The favourites are recognised by their ids (Trakt, TMDB, IMDb), not by a search in the portals:
+                // The Merkliste titles are recognised by their ids (Trakt, TMDB, IMDb), not by a search in the portals:
                 // first the loaded catalogues, then the portal titles already known for the title. A title no
                 // portal has stays on the Merkliste as its Trakt entry (poster and details from TMDB); the portals
                 // are searched only when it is opened.
@@ -1709,8 +1722,14 @@ private fun PlayerHome(
                             displayVodTitle(title), title.year ?: media.year, title.imdbId ?: media.imdbId,
                             title.tmdbId ?: media.tmdbId,
                             entries.mapNotNull { item -> item.value.id?.let { SeriesPortalRef(item.source.identity, it) } }.distinct(),
-                            key, 0L
+                            key, media.watchedAtMillis ?: updatedMovieBookmarks[key]?.watchedAt ?: System.currentTimeMillis()
                         )
+                        // One entry per film: the same film saved under another key (once found in a portal,
+                        // once not) showed up twice.
+                        updatedMovieBookmarks.values.filter { it.progressKey != key && sameMedia(media, it.imdb, it.tmdb) }.forEach {
+                            updatedMovieBookmarks.remove(it.progressKey)
+                            updatedWatchlist -= it.progressKey
+                        }
                         updatedMovieBookmarks[key] = bookmark
                     } else {
                         val keyForSeries = if (entries.isNotEmpty()) importedSeriesKey(title) else traktLibraryKey(media)
@@ -1721,23 +1740,33 @@ private fun PlayerHome(
                         val tracked = (existing ?: TrackedSeries(
                             keyForSeries, displayVodTitle(title), refs, title.year ?: media.year,
                             title.imdbId ?: media.imdbId, title.tmdbId ?: media.tmdbId
-                        )).copy(saved = true, refs = (existing?.refs.orEmpty() + refs).distinct())
+                        )).copy(
+                            saved = true, refs = (existing?.refs.orEmpty() + refs).distinct(),
+                            savedAt = media.watchedAtMillis ?: existing?.savedAt?.takeIf { it > 0 } ?: System.currentTimeMillis()
+                        )
                         updatedSeries[keyForSeries] = tracked
                     }
                     reportImportProgress(context.getString(R.string.trakt_import_watchlist), index, library.watchlist.size)
                 }
                 for ((index, media) in library.watched.withIndex()) {
-                    val entries = localMatches(media, searchPortalIfMissing = true)
+                    val entries = localMatches(media, searchPortalIfMissing = false).ifEmpty { knownEntries(media) }
                     matched++
                     val title = entries.firstOrNull()?.value ?: media.asTitle()
                     if (media.section == PortalSection.MOVIES) {
-                        val key = entries.firstOrNull()?.let { importedTitleKey(PortalSection.MOVIES, title) } ?: traktLibraryKey(media)
+                        val newKey = entries.firstOrNull()?.let { importedTitleKey(PortalSection.MOVIES, title) } ?: traktLibraryKey(media)
+                        // One entry per film (the same film under two keys showed up twice in "Zuletzt
+                        // gesehen"): the key that has a saved playback position stays.
+                        val key = updatedMovieHistory.values.firstOrNull {
+                            sameMedia(media, it.imdb, it.tmdb) && progressPreferences?.contains(it.progressKey) == true
+                        }?.progressKey ?: newKey
                         val watched = WatchedMovie(
                             displayVodTitle(title), title.year ?: media.year, title.imdbId ?: media.imdbId,
                             title.tmdbId ?: media.tmdbId,
                             entries.mapNotNull { it.value.id?.let { id -> SeriesPortalRef(it.source.identity, id) } }.distinct(),
                             key, media.watchedAtMillis ?: System.currentTimeMillis()
                         )
+                        updatedMovieHistory.values.filter { it.progressKey != key && sameMedia(media, it.imdb, it.tmdb) }
+                            .forEach { updatedMovieHistory.remove(it.progressKey) }
                         updatedMovieHistory[key] = watched
                     } else {
                         val key = if (entries.isNotEmpty()) importedSeriesKey(title) else traktLibraryKey(media)
@@ -1963,7 +1992,7 @@ private fun PlayerHome(
                         preferences?.edit {
                             putString("trakt_last_activities:$username", activities)
                             putBoolean("trakt_watchlist_dirty:$username", false)
-                            putBoolean("trakt_favorites_merkliste:$username", true)
+                            putBoolean("trakt_watchlist_merkliste:$username", true)
                             if (remoteSeriesKeys != null) putBoolean("trakt_series_history_reconciled:$username", true)
                         }
                     }
@@ -2418,6 +2447,7 @@ private fun PlayerHome(
         val updated = initial.copy(
             refs = (initial.refs + refs).distinct(),
             saved = saved ?: initial.saved,
+            savedAt = if (saved == true && !initial.saved) System.currentTimeMillis() else initial.savedAt,
             viewed = initial.viewed || watchedEpisode != null,
             localViewed = initial.localViewed || watchedEpisode != null,
             hiddenFromHistory = initial.hiddenFromHistory && watchedEpisode == null,
@@ -2587,7 +2617,7 @@ private fun PlayerHome(
             watchlist = if (saved) watchlist + key else watchlist - key
             preferences?.edit { putStringSet(userDataKey("watchlist"), watchlist) }
             traktSession?.username?.lowercase()?.let { username ->
-                // Added to or removed from the Merkliste: sent to the Trakt favourites right away (a removal
+                // Added to or removed from the Merkliste: sent to the Trakt watchlist right away (a removal
                 // was never sent before, so the title came back with the next sync), then synchronised.
                 val media = TraktMedia(section, displayVodTitle(title), title.year, title.imdbId, title.tmdbId, null)
                 scope.launch {
@@ -4127,9 +4157,13 @@ private fun PlayerHome(
     // A film of "Mein Bereich" on or off the Merkliste by its stored key (its card only has a rebuilt
     // title, whose key would not match), also on Trakt.
     fun setMovieSaved(entry: WatchedMovie, saved: Boolean) {
-        watchlist = if (saved) watchlist + entry.progressKey else watchlist - entry.progressKey
+        // Removing also takes away copies of the same film under another key (they came back otherwise).
+        val sameFilm = movieBookmarks.filter {
+            it.progressKey == entry.progressKey || entry.imdb != null && it.imdb == entry.imdb || entry.tmdb != null && it.tmdb == entry.tmdb
+        }.map { it.progressKey }.toSet() + entry.progressKey
+        watchlist = if (saved) watchlist + entry.progressKey else watchlist - sameFilm
         preferences?.edit { putStringSet(userDataKey("watchlist"), watchlist) }
-        val others = movieBookmarks.filterNot { it.progressKey == entry.progressKey }
+        val others = movieBookmarks.filterNot { it.progressKey in sameFilm }
         movieBookmarks = if (saved) listOf(entry.copy(watchedAt = System.currentTimeMillis())) + others else others
         progressPreferences?.edit { putString("movie_bookmarks", encodeMovieHistory(movieBookmarks)) }
         traktSession?.username?.lowercase()?.let { username ->
@@ -9870,6 +9904,11 @@ private fun PlayerHome(
                             val watchlistLabel = stringResource(R.string.watchlist)
                             val upcomingLabel = stringResource(R.string.upcoming_series)
                             val recentLabel = stringResource(R.string.recently_watched)
+                            fun sortMerkliste(cards: List<MyAreaCard>): List<MyAreaCard> = when (ui.merklisteSort) {
+                                MerklisteSort.ADDED -> cards.sortedByDescending { it.added }
+                                MerklisteSort.NAME -> cards.sortedBy { displayVodTitle(it.title).lowercase() }
+                                MerklisteSort.YEAR -> cards.sortedByDescending { it.title.year ?: 0 }
+                            }
                             val shelves: List<Pair<String, List<MyAreaCard>>> = if (movieSection) {
                                 fun unfinished(key: String): Boolean {
                                     val position = progressPreferences?.getLong(key, 0L) ?: 0L
@@ -9877,9 +9916,10 @@ private fun PlayerHome(
                                         (progressPreferences?.getFloat("trakt_percent:$key", 0f) ?: 0f) < 90f
                                 }
                                 fun movieReference(entry: WatchedMovie) = reference(entry.name, entry.year, entry.imdb, entry.tmdb)
+                                fun movieIdentity(entry: WatchedMovie) = entry.imdb ?: entry.tmdb ?: "${normalizedLabel(entry.name)}:${entry.year}"
                                 val watched = movieHistory.filter {
                                     hasPortalReference(PortalSection.MOVIES, movieReference(it), it.refs)
-                                }.sortedByDescending { it.watchedAt }
+                                }.sortedByDescending { it.watchedAt }.distinctBy(::movieIdentity)
                                 val continuing = watched.filter { unfinished(it.progressKey) }.take(30).map { entry ->
                                     val position = progressPreferences?.getLong(entry.progressKey, 0L) ?: 0L
                                     MyAreaCard(
@@ -9893,6 +9933,7 @@ private fun PlayerHome(
                                 // The whole Merkliste, also titles no portal has (yet): poster from TMDB, the portals are
                                 // searched when the title is opened.
                                 val bookmarks = movieBookmarks.filter { entry -> entry.progressKey in watchlist }
+                                    .sortedByDescending { it.watchedAt }.distinctBy(::movieIdentity)
                                 val bookmarkKeys = movieBookmarks.map { it.progressKey }.toSet()
                                 // Older watchlist entries are only known as catalogue titles.
                                 val legacy = (catalogs[section]?.titles.orEmpty() + groupCatalog?.titles.orEmpty())
@@ -9900,9 +9941,9 @@ private fun PlayerHome(
                                     .filter { titleKey(section, it) in watchlist && titleKey(section, it) !in bookmarkKeys }
                                 listOf(
                                     continueLabel to continuing,
-                                    watchlistLabel to bookmarks.map { entry ->
+                                    watchlistLabel to sortMerkliste(bookmarks.map { entry ->
                                         MyAreaCard("w:${entry.progressKey}", movieReference(entry), entry.refs, null, 0,
-                                            saved = true, toggle = { setMovieSaved(entry, false) }) {
+                                            saved = true, toggle = { setMovieSaved(entry, false) }, added = entry.watchedAt) {
                                             openWatchedMovie(entry, resume = false)
                                         }
                                     } + legacy.map { title ->
@@ -9910,7 +9951,7 @@ private fun PlayerHome(
                                             saved = true, toggle = { toggleWatchlistWithNote(section, title) }) {
                                             showTitle(section, title)
                                         }
-                                    },
+                                    }),
                                     recentLabel to watched.take(20).map { entry ->
                                         MyAreaCard("r:${entry.progressKey}", movieReference(entry), entry.refs, null, 0,
                                             saved = entry.progressKey in watchlist,
@@ -9923,7 +9964,7 @@ private fun PlayerHome(
                                 fun seriesReference(entry: TrackedSeries) = reference(entry.name, entry.year, entry.imdb, entry.tmdb)
                                 fun card(prefix: String, entry: TrackedSeries, caption: String?, newEpisodes: Int = entry.unseen.size) = MyAreaCard(
                                     "$prefix:${entry.key}", seriesReference(entry), entry.refs, caption, newEpisodes,
-                                    saved = entry.saved, toggle = { toggleWatchlistWithNote(PortalSection.SERIES, seriesReference(entry)) }
+                                    saved = entry.saved, toggle = { toggleWatchlistWithNote(PortalSection.SERIES, seriesReference(entry)) }, added = entry.savedAt
                                 ) { openTrackedSeries(entry) }
                                 // "Weiter schauen" marks only episodes that are in the portal and came up this week.
                                 val now = System.currentTimeMillis()
@@ -9941,11 +9982,13 @@ private fun PlayerHome(
                                                     resumePercentSuffix(progressPreferences?.savedPercent(episode.progressKey))
                                             })
                                         },
-                                    watchlistLabel to seriesActivity.filter { it.saved }.sortedBy { it.name }.map { card("w", it, null) },
+                                    watchlistLabel to sortMerkliste(seriesActivity.filter { it.saved }
+                                        .distinctBy { it.imdb ?: it.tmdb ?: "${normalizedLabel(it.name)}:${it.year}" }.map { card("w", it, null) }),
                                     upcomingLabel to upcomingSeries(playable, java.time.LocalDate.now()).map { (entry, date) ->
                                         card("u", entry, (entry.nextSeason?.let { "S$it · " } ?: "") + date.format(dateFormat), newEpisodes = 0)
                                     },
                                     recentLabel to playable.filter { it.viewed && !it.hiddenFromHistory }
+                                        .distinctBy { it.imdb ?: it.tmdb ?: "${normalizedLabel(it.name)}:${it.year}" }
                                         .sortedByDescending { it.watchedAt }.take(20).map { card("r", it, null) }
                                 )
                             }
@@ -9956,7 +9999,10 @@ private fun PlayerHome(
                             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                                 items(filled, key = { it.first }) { (label, cards) ->
                                     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                        Text(label, style = MaterialTheme.typography.titleSmall)
+                                        ShelfHeading(label, ui.merklisteSort.takeIf { label == watchlistLabel }) { order ->
+                                            ui.merklisteSort = order
+                                            preferences?.edit { putString("merkliste_sort", order.name) }
+                                        }
                                         LazyRow(
                                             Modifier.fillMaxWidth().height(cardWidth * 1.5f + 72.dp),
                                             horizontalArrangement = Arrangement.spacedBy(10.dp)

@@ -2,6 +2,10 @@
 
 ## 2.0.4
 
+- Trakt: Die Merkliste der App ist wieder die Trakt-Merkliste (Watchlist), nicht mehr die Favoriten. Beim ersten Abgleich wird einmal alles neu geladen und die Merkliste der App zu Trakt übertragen.
+- Mein Bereich: Die Merkliste zeigt zuletzt hinzugefügte Titel zuerst (Datum von Trakt). Daneben „Sortierung“: Zuletzt hinzugefügt, Name oder Erscheinungsjahr – getrennt nach Filmen und Serien wie bisher.
+- Mein Bereich: Titel standen manchmal doppelt in der Merkliste und bei „Zuletzt gesehen“ (derselbe Titel einmal mit, einmal ohne Portal-Treffer gespeichert). Jetzt gibt es jeden Titel einmal; Entfernen nimmt auch die Kopie mit. Ein gespeicherter Wiedergabepunkt bleibt erhalten.
+- Tastentöne kamen doppelt (die neue Compose-Version spielt sie zusätzlich selbst). Jetzt erklingt jeder Ton einmal und folgt wieder der Einstellung „Tastentöne“.
 - Trakt wie bei einem Streamingdienst: Kommt StreamWatch in den Vordergrund, wird sofort abgeglichen, und solange Filme oder Serien offen sind, jede Minute. Was du auf einem anderen Gerät oder direkt bei Trakt setzt (Merkliste, gesehen, Wiedergabepunkt), ist so nach kurzer Zeit auch hier. Gibt es nichts Neues, ist das nur eine kleine Anfrage.
 - Merkliste: Titel werden über ihre Kennungen (Trakt, TMDB, IMDb) erkannt, nicht über eine Suche in den Portalen. „Mein Bereich“ zeigt jetzt die ganze Merkliste – auch Titel, die gerade kein Portal hat, mit Poster von TMDB. Erst beim Öffnen wird so ein Titel in den Portalen gesucht.
 - Filme und Serien: Die Bewertung (z. B. von Trakt) zeigte bei jedem Titel „%2$.1f / 10“ statt der Zahl. Jetzt steht dort z. B. „Trakt-Bewertung: 7,5 / 10“.

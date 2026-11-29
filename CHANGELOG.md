@@ -2,6 +2,7 @@
 
 ## 2.0.4
 
+- Trakt: Merkliste hinzufügen/entfernen, „gesehen“/„ungesehen“ markieren und Stopp (Filme und Serien) gleichen jetzt sofort mit Trakt ab – kurz danach erscheint wie gewohnt „Trakt-Synchronisierung abgeschlossen“.
 - Serien: Jede Folge ist jetzt eine Kachel – Bild, Titel, Beschreibung und Fortschritt gehören sichtbar zusammen. Nicht angefangene Folgen startest du mit OK auf die Kachel; bei angefangenen gibt es „Fortsetzen“ und „Von vorne“. Die Größen bleiben wie bisher.
 - Merkliste: Auch auf der Detailseite eines Titels steht das Lesezeichen oben rechts auf dem Poster.
 - Titel-Menü (OK lange auf einen Film oder eine Serie): Das Loslassen der langen Taste fügte den Titel sofort zur Merkliste hinzu bzw. entfernte ihn. Jetzt öffnet sich nur das Menü; erst ein neuer Druck auf OK wählt aus.

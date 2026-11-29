@@ -2541,6 +2541,8 @@ private fun PlayerHome(
             preferences?.edit { putStringSet(userDataKey("watchlist"), watchlist) }
             traktSession?.username?.lowercase()?.let { username ->
                 preferences?.edit { putBoolean("trakt_watchlist_dirty:$username", true) }
+                // Added to or removed from the watchlist: synchronised right after.
+                ui.traktSyncRequested = true
             }
             if (section == PortalSection.SERIES) updateTrackedSeries(title, saved = saved)
             else if (section == PortalSection.MOVIES) {
@@ -3164,6 +3166,8 @@ private fun PlayerHome(
                 if (notifyUser) ui.traktPlaybackNotice = context.getString(
                     if (sent == "stop" && percent >= 80f) R.string.trakt_title_watched else R.string.trakt_playback_saved
                 )
+                // After Stop the whole account is synchronised (watched episodes, progress, watchlist).
+                if (action == "stop") ui.traktSyncRequested = true
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
@@ -3944,6 +3948,8 @@ private fun PlayerHome(
                         session.accessToken, section, remoteTitle, numberedEpisodes.toSet(), watched
                     )
                 }
+                // Marked as watched or not: synchronised right after (not only with the next manual sync).
+                if (accepted) ui.traktSyncRequested = true
                 ui.traktPlaybackNotice = context.getString(when {
                     !accepted -> R.string.trakt_manual_history_failed
                     watched -> R.string.trakt_manual_history_added

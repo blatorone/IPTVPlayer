@@ -23,9 +23,9 @@ struct PlayerView: View {
         ZStack {
             Color.black.ignoresSafeArea()
             if let player = model.player {
-                VideoPlayerController(player: player).ignoresSafeArea()
+                VideoPlayerController(player: player, onSwipe: swiped).ignoresSafeArea()
             } else if let vlc = model.vlc {
-                VLCPlayerScreen(player: vlc, model: model)
+                VLCPlayerScreen(player: vlc, model: model, onSwipe: swiped)
             }
             if let message = model.message {
                 VStack(spacing: 16) {
@@ -51,23 +51,44 @@ struct PlayerView: View {
                     .transition(.opacity)
             }
         }
-        .simultaneousGesture(DragGesture(minimumDistance: 50).onEnded { value in
-            guard let zap, abs(value.translation.height) > abs(value.translation.width) else { return }
-            // Swipe up = next channel, down = previous one.
-            guard let next = zap(value.translation.height < 0 ? 1 : -1) else { return }
-            shownTitle = next.0
-            withAnimation { showTitle = true }
-            model.stop()
-            Task {
-                await model.start(resolve: next.1, resumeKey: nil, startAt: 0)
-                try? await Task.sleep(nanoseconds: 3_000_000_000)
-                withAnimation { showTitle = false }
-            }
-        })
         .statusBarHidden()
         .task { await model.start(resolve: resolve, resumeKey: resumeKey, startAt: startAt) }
         .onDisappear { model.stop() }
     }
+
+    /// Swipe up = next channel, down = previous one (Live-TV); swipe right closes like back.
+    private func swiped(_ direction: UISwipeGestureRecognizer.Direction) {
+        if direction == .right { dismiss(); return }
+        guard let zap, direction == .up || direction == .down, let next = zap(direction == .up ? 1 : -1) else { return }
+        shownTitle = next.0
+        withAnimation { showTitle = true }
+        model.stop()
+        Task {
+            await model.start(resolve: next.1, resumeKey: nil, startAt: 0)
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            withAnimation { showTitle = false }
+        }
+    }
+}
+
+/// UIKit swipe recognisers for a player view: they do not cancel the player's own touches.
+final class SwipeCoordinator: NSObject, UIGestureRecognizerDelegate {
+    var onSwipe: ((UISwipeGestureRecognizer.Direction) -> Void)?
+
+    func attach(to view: UIView) {
+        for direction in [UISwipeGestureRecognizer.Direction.up, .down, .left, .right] {
+            let recognizer = UISwipeGestureRecognizer(target: self, action: #selector(swiped(_:)))
+            recognizer.direction = direction
+            recognizer.cancelsTouchesInView = false
+            recognizer.delegate = self
+            view.addGestureRecognizer(recognizer)
+        }
+    }
+
+    @objc private func swiped(_ recognizer: UISwipeGestureRecognizer) { onSwipe?(recognizer.direction) }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                           shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 }
 
 @MainActor
@@ -223,17 +244,23 @@ final class PlayerModel: ObservableObject {
 /// AVPlayerViewController: native controls, AirPlay, picture in picture.
 struct VideoPlayerController: UIViewControllerRepresentable {
     let player: AVPlayer
+    var onSwipe: ((UISwipeGestureRecognizer.Direction) -> Void)?
+
+    func makeCoordinator() -> SwipeCoordinator { SwipeCoordinator() }
 
     func makeUIViewController(context: Context) -> AVPlayerViewController {
         let controller = AVPlayerViewController()
         controller.player = player
         controller.allowsPictureInPicturePlayback = true
         controller.canStartPictureInPictureAutomaticallyFromInline = true
+        context.coordinator.onSwipe = onSwipe
+        context.coordinator.attach(to: controller.view)
         return controller
     }
 
     func updateUIViewController(_ controller: AVPlayerViewController, context: Context) {
         if controller.player !== player { controller.player = player }
+        context.coordinator.onSwipe = onSwipe
     }
 }
 
@@ -241,12 +268,13 @@ struct VideoPlayerController: UIViewControllerRepresentable {
 struct VLCPlayerScreen: View {
     let player: VLCMediaPlayer
     @ObservedObject var model: PlayerModel
+    var onSwipe: ((UISwipeGestureRecognizer.Direction) -> Void)?
     @State private var controls = true
     @State private var scrubbing: Double?
 
     var body: some View {
         ZStack {
-            VLCVideoView(player: player).ignoresSafeArea()
+            VLCVideoView(player: player, onSwipe: onSwipe).ignoresSafeArea()
                 .contentShape(Rectangle())
                 .onTapGesture { withAnimation { controls.toggle() } }
             if controls {
@@ -288,13 +316,18 @@ struct VLCPlayerScreen: View {
 /// The view VLC draws into.
 struct VLCVideoView: UIViewRepresentable {
     let player: VLCMediaPlayer
+    var onSwipe: ((UISwipeGestureRecognizer.Direction) -> Void)?
+
+    func makeCoordinator() -> SwipeCoordinator { SwipeCoordinator() }
 
     func makeUIView(context: Context) -> UIView {
         let view = UIView()
         view.backgroundColor = .black
         player.drawable = view
+        context.coordinator.onSwipe = onSwipe
+        context.coordinator.attach(to: view)
         return view
     }
 
-    func updateUIView(_ view: UIView, context: Context) {}
+    func updateUIView(_ view: UIView, context: Context) { context.coordinator.onSwipe = onSwipe }
 }

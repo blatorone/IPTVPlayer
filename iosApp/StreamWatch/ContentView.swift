@@ -184,7 +184,7 @@ struct LiveView: View {
                         let current = guide.current(channel)
                         Text(current.map { "\(channel.name) · \(guideTimes($0))" } ?? channel.name)
                             .font(.callout.weight(.medium)).foregroundStyle(Theme.accent).lineLimit(1)
-                        Text(current?.title ?? "Keine Programmdaten").font(.title2.weight(.semibold)).lineLimit(1)
+                        Text(current?.title ?? "Keine Programmdaten").font(.title2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
                         if let current, let start = current.start, let end = current.end, end > start {
                             let now = Date()
                             HStack(spacing: 8) {
@@ -201,9 +201,10 @@ struct LiveView: View {
                         Text("Sender wählen").font(.title2.weight(.semibold))
                     }
                 }
-                Spacer(minLength: 0)
             }
+            .frame(maxWidth: .infinity, maxHeight: 140, alignment: .leading)
             .frame(height: 140)
+            .clipped()
 
             HStack(spacing: 8) {
                 Button { withAnimation { showCategories.toggle() } } label: {
@@ -250,7 +251,7 @@ struct LiveView: View {
                 }
             }
         }
-        .gesture(DragGesture(minimumDistance: 40).onEnded { value in
+        .simultaneousGesture(DragGesture(minimumDistance: 40).onEnded { value in
             // Like Android: swipe left = remote left opens the categories, swipe right closes them.
             if abs(value.translation.width) > abs(value.translation.height) {
                 withAnimation { showCategories = value.translation.width < 0 }
@@ -381,6 +382,8 @@ struct GuideRow: View {
 
     var body: some View {
         Button(action: onTap) {
+            GeometryReader { geo in
+            let free = max(0, geo.size.width - 4)
             HStack(spacing: 2) {
                 // Channel cell (Android: weight 1.25 of the row).
                 HStack(spacing: 6) {
@@ -395,11 +398,13 @@ struct GuideRow: View {
                 .background(highlighted ? Theme.accent.opacity(0.22) : Theme.containerHigh)
                 .overlay { if playing { RoundedRectangle(cornerRadius: 4).strokeBorder(Theme.accent, lineWidth: 1.5) } }
                 .clipShape(RoundedRectangle(cornerRadius: 4))
-                .layoutPriority(1)
+                .frame(width: free * 0.40)
                 // Programme cells: now (with progress) and next.
-                programmeCell(current, live: true).frame(maxWidth: .infinity)
-                programmeCell(next, live: false).frame(maxWidth: .infinity)
+                programmeCell(current, live: true).frame(width: free * 0.36)
+                programmeCell(next, live: false).frame(width: free * 0.24)
             }
+            }
+            .frame(maxWidth: .infinity)
             .frame(height: 42)
         }
         .buttonStyle(.plain)

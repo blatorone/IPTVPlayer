@@ -192,7 +192,7 @@ struct TitleDetailView: View {
         .overlay(alignment: .topTrailing) {
             Button(action: onBack) { Label("Zurück", systemImage: "chevron.left") }.buttonStyle(MenuButtonStyle()).padding(8)
         }
-        .gesture(DragGesture(minimumDistance: 40).onEnded { value in
+        .simultaneousGesture(DragGesture(minimumDistance: 40).onEnded { value in
             // Two fingers are taken by scrolling; a swipe right goes back like the remote's left.
             if value.translation.width > 120 && abs(value.translation.height) < 60 { onBack() }
         })

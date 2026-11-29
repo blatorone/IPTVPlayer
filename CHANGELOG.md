@@ -2,6 +2,8 @@
 
 ## 2.0.4
 
+- Serien: Jede Folge ist jetzt eine Kachel – Bild, Titel, Beschreibung und Fortschritt gehören sichtbar zusammen. Nicht angefangene Folgen startest du mit OK auf die Kachel; bei angefangenen gibt es „Fortsetzen“ und „Von vorne“. Die Größen bleiben wie bisher.
+- Merkliste: Auch auf der Detailseite eines Titels steht das Lesezeichen oben rechts auf dem Poster.
 - Titel-Menü (OK lange auf einen Film oder eine Serie): Das Loslassen der langen Taste fügte den Titel sofort zur Merkliste hinzu bzw. entfernte ihn. Jetzt öffnet sich nur das Menü; erst ein neuer Druck auf OK wählt aus.
 - Bedienung → Tasten belegen: Pfeiltasten, Wiedergabetaste, lange Zurück-Taste sowie Wischen und Tippen sind jetzt getrennt für „Live-TV im Vollbild“ und „Filme und Serien im Vollbild“ einstellbar. Neue Funktionen: „10 Sekunden zurück“ und „10 Sekunden vor“.
 - „Taste lernen“: Eine beliebige Taste der Fernbedienung drücken (z. B. Rot, Info, Kanal +), dann wählen, wo sie wirkt (Live-TV oder Filme und Serien im Vollbild), ob kurz oder lang gedrückt, und welche Funktion sie hat. Gelernte Tasten stehen in der Liste und lassen sich entfernen. OK, Zurück, Pfeiltasten, Home, Lautstärke und die Wiedergabetaste werden nicht gelernt.

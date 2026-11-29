@@ -982,6 +982,8 @@
     <string name="long_press_title_menu">Open the menu</string>
     <string name="long_press_watchlist">Watchlist: add or remove</string>
     <string name="long_press_details">Open details</string>
+    <string name="episode_resume">Resume</string>
+    <string name="episode_from_start">From the start</string>
     <string name="title_menu_add">Add to watchlist</string>
     <string name="title_menu_remove">Remove from watchlist</string>
     <string name="watchlist_added">%1$s is on the watchlist.</string>

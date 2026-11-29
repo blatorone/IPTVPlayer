@@ -9646,6 +9646,12 @@ private fun PlayerHome(
                                         openedSeason = season
                                         selectTitle(section, episode)
                                     },
+                                    // "Von vorne": the saved position of the episode is dropped, then it plays.
+                                    onEpisodeFromStart = { season, episode ->
+                                        progressPreferences?.edit { remove(titleSelection(section, episode, season).progressKey) }
+                                        openedSeason = season
+                                        selectTitle(section, episode)
+                                    },
                                     onRetry = {
                                         closeSeries()
                                         selectTitle(section, title, loadOnly = true)

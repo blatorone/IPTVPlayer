@@ -443,7 +443,11 @@ fun TitleDetails(
     onUpFromActions: (() -> Boolean)? = null
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Poster(title, Modifier.width(if (compact) 72.dp else 116.dp).clip(MaterialTheme.shapes.medium))
+        // On the watchlist: the same mark as on the cards, top right on the poster.
+        Box(Modifier.width(if (compact) 72.dp else 116.dp)) {
+            Poster(title, Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium))
+            if (saved) WatchlistMark(Modifier.align(Alignment.TopEnd).padding(if (compact) 4.dp else 6.dp))
+        }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 8.dp)) {
             Text(
                 displayVodTitle(title), style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall,
@@ -559,6 +563,8 @@ fun SeriesSeasons(
     onEpisode: (PortalSeason, PortalTitle) -> Unit,
     onRetry: () -> Unit,
     onBack: () -> Unit,
+    /** A started episode from its beginning ("Von vorne"); null: only "Fortsetzen". */
+    onEpisodeFromStart: ((PortalSeason, PortalTitle) -> Unit)? = null,
     header: @Composable () -> Unit
 ) {
     val leftEdge = Modifier.onHorizontalRemote(allowRight = false) { onBack() }
@@ -617,29 +623,49 @@ fun SeriesSeasons(
                 val details = season.number?.let { number ->
                     episode.episode?.toIntOrNull()?.let { metadata[number to it] }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(
-                        Modifier.width(112.dp).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium)
-                            .background(MaterialTheme.colorScheme.secondaryContainer),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(label, Modifier.padding(4.dp), style = MaterialTheme.typography.labelSmall, maxLines = 2)
-                        PortalImage(details?.picture ?: episode.poster ?: series.poster ?: season.title.poster, Modifier.fillMaxSize())
-                    }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        val entry = if (seriesEpisodeKey(season, episode) in unseen) {
-                            stringResource(Res.string.new_episode_entry, label)
-                        } else label
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            MenuButton(entry, leftEdge.weight(1f)) { onEpisode(season, episode) }
-                            MenuButton(stringResource(Res.string.watched_status), Modifier) { onEpisodeWatchStatus(season, episode) }
+                // One tile per episode: picture, title, description and progress belong together.
+                // Not started: the tile itself plays. Started: "Fortsetzen" and "Von vorne".
+                val started = !progress.completed && progress.position > 0
+                val entry = if (seriesEpisodeKey(season, episode) in unseen) {
+                    stringResource(Res.string.new_episode_entry, label)
+                } else label
+                var focused by remember { mutableStateOf(false) }
+                val tileModifier = if (started) Modifier else leftEdge.onFocusChanged { focused = it.isFocused }
+                    .clickable { onEpisode(season, episode) }
+                Surface(
+                    tileModifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium,
+                    color = if (focused) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer,
+                    border = if (focused) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null
+                ) {
+                    Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Box(
+                            Modifier.width(112.dp).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium)
+                                .background(MaterialTheme.colorScheme.secondaryContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(label, Modifier.padding(4.dp), style = MaterialTheme.typography.labelSmall, maxLines = 2)
+                            PortalImage(details?.picture ?: episode.poster ?: series.poster ?: season.title.poster, Modifier.fillMaxSize())
                         }
-                        val description = germanDescription(details?.description) ?: germanDescription(episode.description)
-                        Text(
-                            description ?: stringResource(Res.string.no_german_episode_description),
-                            style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis
-                        )
-                        WatchProgress(progress)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(entry, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                MenuButton(stringResource(Res.string.watched_status), Modifier) { onEpisodeWatchStatus(season, episode) }
+                            }
+                            val description = germanDescription(details?.description) ?: germanDescription(episode.description)
+                            Text(
+                                description ?: stringResource(Res.string.no_german_episode_description),
+                                style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis
+                            )
+                            WatchProgress(progress)
+                            if (started) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                MenuButton(stringResource(Res.string.episode_resume), leftEdge) { onEpisode(season, episode) }
+                                if (onEpisodeFromStart != null) MenuButton(stringResource(Res.string.episode_from_start), Modifier) {
+                                    onEpisodeFromStart(season, episode)
+                                }
+                            }
+                        }
                     }
                 }
             }

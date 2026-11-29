@@ -291,7 +291,7 @@ internal fun ColumnScope.PortalSearch(
             }
             MenuButton(
                 stringResource(if (loading) R.string.search_section_loading else R.string.search_section_count,
-                    stringResource(section.label), count),
+                    org.jetbrains.compose.resources.stringResource(section.label), count),
                 Modifier.weight(1f).then(if (section == PortalSection.LIVE) Modifier.focusRequester(firstSection) else Modifier),
                 selected = selection == section
             ) { selection = section }

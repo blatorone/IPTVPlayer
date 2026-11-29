@@ -36,6 +36,8 @@ kotlin {
             implementation(libs.cmp.ui)
             implementation(libs.cmp.material3)
             api(libs.cmp.resources)
+            api(libs.kotlinx.coroutines.core)
+            api(libs.kotlinx.datetime)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))

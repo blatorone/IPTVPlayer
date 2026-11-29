@@ -15,6 +15,9 @@ okhttp = "5.5.1"
 # Compose Multiplatform: the shared UI of Android and iOS (shared/).
 composeMultiplatform = "1.12.2"
 composeMultiplatformMaterial3 = "1.9.0"
+# The coroutines version the Android app already resolves, so its behaviour stays the same.
+kotlinxCoroutines = "1.9.0"
+kotlinxDatetime = "0.8.0"
 
 [libraries]
 media3-exoplayer = { module = "androidx.media3:media3-exoplayer", version.ref = "media3" }
@@ -44,6 +47,8 @@ cmp-foundation = { module = "org.jetbrains.compose.foundation:foundation", versi
 cmp-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "composeMultiplatform" }
 cmp-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "composeMultiplatformMaterial3" }
 cmp-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "composeMultiplatform" }
+kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }
+kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "kotlinxDatetime" }
 
 [plugins]
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }

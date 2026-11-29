@@ -33,39 +33,6 @@ private const val GUIDE_PARSE_LIMIT = 256L * 1024 * 1024
 internal fun guideSourceUri(input: String): URI? = runCatching { URI(input.trim()) }.getOrNull()
     ?.takeIf { it.scheme in setOf("http", "https") && it.host != null && it.userInfo == null && it.fragment == null }
 
-internal fun xmlTvTime(value: String?): Long? {
-    val parts = value?.trim()?.split(Regex("\\s+"), limit = 2) ?: return null
-    val time = parts.first()
-    if (time.length !in setOf(12, 14) || !time.all(Char::isDigit)) return null
-    return runCatching {
-        val offset = ZoneOffset.of(parts.getOrElse(1) { "+0000" })
-        LocalDateTime.parse(time.padEnd(14, '0'), xmlTvTimestamp).toEpochSecond(offset)
-    }.getOrNull()
-}
-
-internal fun portalProgrammeTime(value: String?): Long? {
-    val text = value?.trim()?.takeIf(String::isNotEmpty) ?: return null
-    text.toLongOrNull()?.let { number ->
-        if (number in 1_000_000_000L..9_999_999_999L) return number
-        if (number in 1_000_000_000_000L..9_999_999_999_999L) return number / 1_000
-    }
-    return xmlTvTime(text) ?: runCatching {
-        java.time.OffsetDateTime.parse(text.replace(' ', 'T')).toEpochSecond()
-    }.getOrNull() ?: runCatching {
-        LocalDateTime.parse(text.replace(' ', 'T')).atZone(java.time.ZoneId.systemDefault()).toEpochSecond()
-    }.getOrNull()
-}
-
-internal fun decodeProgrammeText(value: String): String {
-    if (value.length < 8 || !value.matches(Regex("[A-Za-z0-9+/]+={0,2}"))) return value
-    val decoded = runCatching {
-        java.util.Base64.getDecoder().decode(value).decodeToString(throwOnInvalidSequence = true).trim()
-    }.getOrNull() ?: return value
-    return decoded.takeIf { text ->
-        text.any(Char::isLetter) && text.none { it.isISOControl() && !it.isWhitespace() }
-    } ?: value
-}
-
 /** How far back the guide keeps shows: one day (plus [hours] ahead, e.g. 24 + 24 = 48 hours). */
 internal const val GUIDE_PAST_SECONDS = 24 * 3_600L
 

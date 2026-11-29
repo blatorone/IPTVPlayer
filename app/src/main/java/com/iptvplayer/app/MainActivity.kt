@@ -4467,7 +4467,7 @@ private fun PlayerHome(
                 enteredAddress, enteredMac, refreshedChannels, refreshedGenres,
                 refreshedCatalogs,
                 savedSources.firstOrNull { it.identity == previous?.identity }?.epgChannelIds.orEmpty(),
-                previous?.subscriptionExpiry ?: source.loadSubscriptionExpiry(token),
+                previous?.subscriptionExpiry ?: source.loadSubscriptionExpiryDate(token),
                 enabled = keepEnabled,
                 reachable = true,
                 autoDisabled = false
@@ -8226,9 +8226,9 @@ private fun PlayerHome(
                     if (ui.traktBusy) ui.traktStatus?.let(::add)
                     ui.importStatuses.forEach { (section, status) ->
                         when (status) {
-                            ImportStatus.Loading -> add(stringResource(R.string.section_loading, stringResource(section.label)))
+                            ImportStatus.Loading -> add(stringResource(R.string.section_loading, org.jetbrains.compose.resources.stringResource(section.label)))
                             is ImportStatus.Progress -> add(
-                                "${stringResource(section.label)}: ${status.loaded}" + (status.total?.let { " / $it" } ?: "")
+                                "${org.jetbrains.compose.resources.stringResource(section.label)}: ${status.loaded}" + (status.total?.let { " / $it" } ?: "")
                             )
                             else -> Unit
                         }
@@ -10055,7 +10055,7 @@ private fun MacDigitRow(values: List<Char>, onChange: (Int, Char) -> Unit) {
 @Composable
 private fun PortalImportStatus(statuses: Map<PortalSection, ImportStatus>) {
     PortalSection.entries.forEach { section ->
-        val label = stringResource(section.label)
+        val label = org.jetbrains.compose.resources.stringResource(section.label)
         when (val status = statuses[section]) {
             ImportStatus.Loading -> Text(stringResource(R.string.portal_section_loading, label))
             is ImportStatus.Progress -> Text(

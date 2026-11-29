@@ -63,7 +63,7 @@ internal class TimeshiftRecorder(
         private set
     @Volatile var written = 0L
         private set
-    /** Elapsed-realtime marks (time to byte position), one per second. */
+    /** Elapsed-realtime marks (time to byte position), five per second: a smooth switch lands to the fifth of a second. */
     private val marks = ArrayDeque<Pair<Long, Long>>()
     @Volatile private var failure: IOException? = null
     @Volatile private var stopped = false
@@ -160,7 +160,7 @@ internal class TimeshiftRecorder(
     private fun mark() {
         val now = timeshiftNow()
         synchronized(marks) {
-            if (marks.isEmpty() || now - marks.last().first >= 1_000) marks.addLast(now to written)
+            if (marks.isEmpty() || now - marks.last().first >= 200) marks.addLast(now to written)
         }
     }
 

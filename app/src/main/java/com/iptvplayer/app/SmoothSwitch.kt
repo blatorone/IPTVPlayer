@@ -21,7 +21,7 @@ import kotlin.math.sqrt
 
 private const val SMOOTH_SWITCH = "smooth_switch_enabled"
 private const val STEP_MS = 100L
-private const val HISTORY = 600
+private const val HISTORY = 900
 
 internal fun smoothSwitchEnabled(context: Context): Boolean =
     context.getSharedPreferences("catalog_visibility", Context.MODE_PRIVATE).getBoolean(SMOOTH_SWITCH, false)
@@ -164,9 +164,14 @@ internal object SmoothSwitch {
         sourceAt = time
     }
 
-    // ---- Stand-in recorded in the background while the running stream shows trouble ----
+    // ---- Stand-in: the next portal, recorded and listened to in the background ----
 
-    internal class Standby(val variant: Any, val sourceId: String, val recorder: TimeshiftRecorder)
+    internal class Standby(
+        val variant: Any,
+        val sourceId: String,
+        val recorder: TimeshiftRecorder,
+        val listener: StandbyListener?
+    )
 
     @Volatile var standby: Standby? = null
         private set
@@ -178,20 +183,40 @@ internal object SmoothSwitch {
     @Volatile var troubleAt = Long.MIN_VALUE
     private var standbyCount = 0
 
+    /** Distance to the stand-in measured while both run (ms, positive: the stand-in is ahead). */
+    @Volatile var liveLagMs: Long? = null
+        private set
+    @Volatile private var liveLagAt = Long.MIN_VALUE
+    @Volatile private var liveLagSource: String? = null
+    private var pendingLag: Long? = null
+
     /**
-     * Starts recording the stand-in [variant] (another portal, so another account) while the
-     * running stream has trouble. Kept for at most 90 s; dropped when the stream recovers.
+     * Starts recording the stand-in [variant] (another portal, so another account) and listening
+     * to it. It runs as long as the channel plays, so the switch knows the distance beforehand.
+     * Main thread (the listening player lives there).
      */
     fun startStandby(context: Context, variant: Any, sourceId: String, url: String) {
         if (!enabled || standby?.variant === variant) return
         stopStandby()
         val directory = java.io.File(context.cacheDir, "standby-${System.currentTimeMillis()}-${standbyCount++}")
-        standby = Standby(variant, sourceId, TimeshiftRecorder(directory, url, STANDBY_WINDOW_MS).also { it.start() })
+        val recorder = TimeshiftRecorder(directory, url, STANDBY_WINDOW_MS).also { it.start() }
+        val listener = runCatching { StandbyListener(context, recorder) }.getOrNull()
+        standby = Standby(variant, sourceId, recorder, listener)
     }
 
     fun stopStandby() {
-        standby?.recorder?.stop()
+        standby?.let {
+            it.listener?.release()
+            it.recorder.stop()
+        }
         standby = null
+        forgetLiveLag()
+    }
+
+    fun forgetLiveLag() {
+        liveLagMs = null
+        liveLagSource = null
+        pendingLag = null
     }
 
     /** The recording of [variant] when it ran in the background (it then belongs to the caller). */
@@ -201,9 +226,46 @@ internal object SmoothSwitch {
             stopStandby()
             return null
         }
+        current.listener?.release()
         standby = null
+        forgetLiveLag()
         return current.recorder
     }
+
+    /** The stand-in repeats itself as well (or its listening failed): it is no help. */
+    val standbyUseless: Boolean
+        get() = standby?.listener?.jumpedBack == true
+
+    /** The sound of the running stream and of the stand-in, for [liveLag] (off the main thread). */
+    fun lagInputs(): Pair<List<Pair<Long, Double>>, List<Pair<Long, Double>>>? {
+        val current = standby ?: return null
+        val listener = current.listener ?: return null
+        val now = timeshiftNow()
+        return range(now - 75_000, now + 1) to listener.history()
+    }
+
+    /**
+     * A new measurement of the distance to the stand-in; two in a row that agree make it count.
+     * Returns the distance once it counts.
+     */
+    fun offerLiveLag(sourceId: String, lagMs: Long?, score: Double): Long? {
+        if (lagMs == null || score < LIVE_LAG_SCORE) {
+            pendingLag = null
+            return liveLagMs?.takeIf { timeshiftNow() - liveLagAt < LIVE_LAG_KEEP_MS }
+        }
+        val previous = pendingLag
+        pendingLag = lagMs
+        if (previous != null && kotlin.math.abs(previous - lagMs) <= LIVE_LAG_AGREE_MS) {
+            liveLagMs = lagMs
+            liveLagAt = timeshiftNow()
+            liveLagSource = sourceId
+        }
+        return liveLagMs
+    }
+
+    /** The distance to the stand-in from [sourceId], while it is fresh. */
+    fun freshLiveLag(sourceId: String?): Long? =
+        liveLagMs?.takeIf { sourceId != null && sourceId == liveLagSource && timeshiftNow() - liveLagAt < LIVE_LAG_KEEP_MS }
 
     private fun range(from: Long, to: Long): List<Pair<Long, Double>> = synchronized(this) {
         (0 until count).map { (next - count + it + HISTORY) % HISTORY }
@@ -276,6 +338,10 @@ internal fun nextLagRecord(previous: LagRecord?, measuredMs: Long): LagRecord =
 
 private const val LAG_FILE = "smooth_switch_lags"
 private const val STANDBY_WINDOW_MS = 90_000L
+/** A distance measured while both run counts from this match on, and stays valid this long. */
+private const val LIVE_LAG_SCORE = 0.75
+private const val LIVE_LAG_KEEP_MS = 60_000L
+private const val LIVE_LAG_AGREE_MS = 400L
 
 /**
  * Where to start the stand-in's recording so it goes on with what was seen last: the old stream

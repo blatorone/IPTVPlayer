@@ -884,7 +884,7 @@
     <string name="timeshift_duration_setting">Timeshift length: %1$d min</string>
     <string name="timeshift_hint">The running channel is recorded in the app\'s storage (up to about 3 GB, older parts are deleted continuously). Live TV can then be paused, rewound and fast-forwarded with the playback bar. Applies from the next channel start.</string>
     <string name="smooth_switch_setting">Smooth portal switch (experimental)</string>
-    <string name="smooth_switch_hint">When the running stream shows trouble, the app already records the stand-in portal in the background and continues at the same spot when switching, instead of repeating or skipping seconds. It learns the distance between portals from earlier switches. Uses double data briefly during trouble. Off: immediate switch as before.</string>
+    <string name="smooth_switch_hint">The next portal runs along in the background: the app records it and silently listens to its sound to keep measuring how many seconds it is ahead of or behind the running stream. On trouble, a frozen picture or a loop it then continues at exactly the spot you saw last, instead of repeating or skipping seconds. Uses double data all the time and a little more power. Off: immediate switch as before.</string>
     <string name="smooth_switch_weak_device">This device may be too weak for this – use at your own risk.</string>
     <string name="timeshift_live">Live</string>
     <string name="player_jump_back">Back 10 minutes</string>

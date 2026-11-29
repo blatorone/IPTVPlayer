@@ -99,6 +99,18 @@ internal object LoopWatch {
         if (found == null || previous == null) return null
         return found.takeIf { kotlin.math.abs(it - previous.first) <= CONFIRM_TOLERANCE_MS && now - previous.second <= 6_000 }
     }
+
+    /**
+     * How long ago the repeat of [lagMs] began (ms): from the end back, as long as the sound still
+     * matches the sound [lagMs] earlier. The viewer last saw something new at that moment.
+     */
+    fun repeatStartedAgoMs(lagMs: Long): Long {
+        val (values, stepMs) = synchronized(this) {
+            if (audio.size * AUDIO_STEP_MS >= 2 * PROBE_MS) audio.values() to AUDIO_STEP_MS
+            else video.values() to VIDEO_STEP_MS
+        }
+        return repeatStart(values, (lagMs / stepMs).toInt(), (2_000 / stepMs).toInt()) * stepMs
+    }
 }
 
 /** A ring of the last values, oldest first. */
@@ -166,4 +178,34 @@ internal fun findRepeat(
         }
     }
     return if (bestLag < 0) null else bestLag * stepMs
+}
+
+/**
+ * How many values from the end of [values] repeat the values [lag] earlier, checked in windows
+ * of [window] values going back until one no longer matches.
+ */
+internal fun repeatStart(values: List<Double>, lag: Int, window: Int, minScore: Double = 0.7): Int {
+    if (lag <= 0 || window <= 1) return 0
+    var end = values.size
+    while (end - window - lag >= 0) {
+        val a = values.subList(end - window, end)
+        val b = values.subList(end - window - lag, end - lag)
+        val meanA = a.average()
+        val meanB = b.average()
+        var product = 0.0
+        var varA = 0.0
+        var varB = 0.0
+        for (i in 0 until window) {
+            val x = a[i] - meanA
+            val y = b[i] - meanB
+            product += x * y
+            varA += x * x
+            varB += y * y
+        }
+        val score = if (varA < 1e-9 || varB < 1e-9) 1.0 else product / sqrt(varA * varB)
+        if (score < minScore) break
+        end -= window / 2
+    }
+    // The repeat began inside the first window that no longer matches: its middle.
+    return if (end == values.size) 0 else (values.size - end + window / 2).coerceAtMost(values.size)
 }

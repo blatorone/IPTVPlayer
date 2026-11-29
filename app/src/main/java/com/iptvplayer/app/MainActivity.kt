@@ -3355,7 +3355,10 @@ private fun PlayerHome(
             val from = attempt.variants[attempt.index].sourceId
             val to = next.variants[next.index].sourceId
             val channelKey = attempt.liveRestoreKey
-            val lag = if (channelKey == null || from == null || to == null || from == to) null
+            // Best: the distance measured just now while both ran (the stand-in ahead is a
+            // negative lag). Else the distance learned at earlier switches of this channel.
+            val liveLag = SmoothSwitch.freshLiveLag(to)?.let { -it }
+            val lag = liveLag ?: if (channelKey == null || from == null || to == null || from == to) null
                 else SmoothSwitch.knownLag(channelKey, from, to)
             val standby = SmoothSwitch.standby?.takeIf { it.variant === next.variants[next.index] && it.recorder.healthy }
             val now = timeshiftNow()
@@ -3363,7 +3366,7 @@ private fun PlayerHome(
                 val target = standbyStart(now, staleMs, lag)
                 SmoothSwitch.standbyTarget = target
                 AppDiagnostics.record(context, "smooth_standby recorded_ms:${now - standby.recorder.startedAt} start_ms:${target - now}" +
-                    if (lag == null) " lag:unknown" else " lag_ms:$lag")
+                    if (lag == null) " lag:unknown" else " lag_ms:$lag" + if (liveLag != null) " live" else "")
                 (target - now).takeIf { it >= 300L }?.coerceAtMost(MAX_HOLD_MS)
             } else {
                 SmoothSwitch.standbyTarget = null
@@ -5041,8 +5044,11 @@ private fun PlayerHome(
      * Resolves the next Live-TV stream ahead of time, so a failover starts right away. Portal links
      * expire, so this is repeated as soon as the running stream shows trouble.
      */
-    /** [trouble]: the running stream shows signs of trouble (not just the early link fetch). */
-    fun prepareNextLiveVariant(attempt: PlaybackAttempt, trouble: Boolean = false) {
+    /**
+     * [trouble]: the running stream shows signs of trouble (not just the early link fetch).
+     * [keep]: the smooth switch keeps the next portal running in the background anyway.
+     */
+    fun prepareNextLiveVariant(attempt: PlaybackAttempt, trouble: Boolean = false, keep: Boolean = false) {
         if (attempt.selection.section != PortalSection.LIVE) return
         // Chosen by hand: no stand-in is prepared (it would never be used).
         if (!StreamSwitch.auto(context)) return
@@ -5051,7 +5057,7 @@ private fun PlayerHome(
         // Smooth switch: a stand-in from another portal (another account) is recorded in the
         // background while the running stream has trouble, so the switch can be seamless.
         val standbySource = next.sourceId?.takeIf {
-            trouble && SmoothSwitch.enabled && it != attempt.variants[attempt.index].sourceId
+            (trouble || keep) && SmoothSwitch.enabled && it != attempt.variants[attempt.index].sourceId
         }
         if (standbySource != null) {
             if (SmoothSwitch.standby?.variant === next || SmoothSwitch.standbyPending === next) return
@@ -5102,6 +5108,12 @@ private fun PlayerHome(
         var successRecorded = false
         var rewound = false
         var loopCheckAt = 0L
+        var lagCheckAt = 0L
+        var standbyRetryAt = 0L
+        var loggedLag: Long? = null
+        // How far behind live this stream started (a smooth switch starts it in the recording on
+        // purpose): only going further back than that is the viewer's own rewinding.
+        var behindBase: Long? = null
         LoopWatch.clear()
         fun fail(event: String, staleMs: Long = 0L) {
             AppDiagnostics.record(context, event)
@@ -5110,10 +5122,15 @@ private fun PlayerHome(
         while (playbackAttempt === attempt) {
             val now = SystemClock.elapsedRealtime()
             if (activePlayer.currentMediaItem?.mediaId != attempt.mediaId) { delay(250); continue }
-            // The running stream recovered: the stand-in recorded in the background is dropped.
-            if (SmoothSwitch.standby != null && timeshiftNow() - SmoothSwitch.troubleAt > 30_000) {
-                SmoothSwitch.stopStandby()
-                AppDiagnostics.record(context, "smooth_standby_dropped")
+            // The stand-in keeps running in the background (smooth switch) unless it broke down or
+            // repeats itself as well; then it is tried again a little later.
+            SmoothSwitch.standby?.let { current ->
+                val broken = !current.recorder.healthy && timeshiftNow() - current.recorder.startedAt > 15_000
+                if (broken || SmoothSwitch.standbyUseless) {
+                    AppDiagnostics.record(context, if (broken) "smooth_standby_dropped broken" else "smooth_standby_dropped loops")
+                    SmoothSwitch.stopStandby()
+                    standbyRetryAt = now + 60_000
+                }
             }
             if (activePlayer.playbackState == Player.STATE_READY) hasPlayed = true
             while (bufferEpisodes.isNotEmpty() && now - bufferEpisodes.first() > STALL_WINDOW_MS) bufferEpisodes.removeFirst()
@@ -5138,7 +5155,9 @@ private fun PlayerHome(
             // Rewound with timeshift: the picture comes from the recording, and a switch would throw
             // the recording (and the spot in it) away, so the stream is only watched at live. Only
             // the viewer's own seeks and pauses count: a portal jumping back by itself also ends up behind live.
-            val behind = Timeshift.behindLive(activePlayer) ?: 0L
+            val behindLive = Timeshift.behindLive(activePlayer) ?: 0L
+            if (behindBase == null && activePlayer.isPlaying) behindBase = behindLive
+            val behind = behindLive - (behindBase ?: 0L)
             val wasRewound = rewound
             if (now - playerPositionResetAt.get() < 5_000 || !activePlayer.playWhenReady) rewound = behind > 6_000
             else if (behind < 3_000) rewound = false
@@ -5167,12 +5186,38 @@ private fun PlayerHome(
                     loopCheckAt = now
                     LoopWatch.repeating()?.let { loopMs ->
                         AppDiagnostics.record(context, "playback_content_loop ms:$loopMs")
-                        // The next stream starts at its live edge: starting it further back (tried: 13 s)
-                        // replayed 20–35 s the viewer had already seen, which looked like another loop.
-                        return@LaunchedEffect fail("playback_stream_loop")
+                        // With the distance to the stand-in measured beforehand, the switch goes back to
+                        // where the repeat began. Without it the next stream starts at its live edge:
+                        // guessing (tried: 13 s) replayed 20–35 s the viewer had already seen.
+                        val nextSource = attempt.nextIndex()?.let { attempt.variants[it].sourceId }
+                        val stale = if (SmoothSwitch.freshLiveLag(nextSource) != null) LoopWatch.repeatStartedAgoMs(loopMs) else 0L
+                        return@LaunchedEffect fail("playback_stream_loop", staleMs = stale)
                     }
                     // A first match: the stand-in portal starts recording already.
                     if (LoopWatch.suspected) prepareNextLiveVariant(attempt, trouble = true)
+                }
+                // Smooth switch: the next portal runs along in the background once this one plays,
+                // and every 5 s its distance to this stream is measured by the sound.
+                if (SmoothSwitch.enabled && playedMs >= 10_000) {
+                    if (SmoothSwitch.standby == null && SmoothSwitch.standbyPending == null && now >= standbyRetryAt) {
+                        standbyRetryAt = now + 20_000
+                        prepareNextLiveVariant(attempt, keep = true)
+                    }
+                    val standbySource = SmoothSwitch.standby?.sourceId
+                    if (standbySource != null && now - lagCheckAt >= 5_000 && !LoopWatch.suspected &&
+                        timeshiftNow() - SmoothSwitch.troubleAt > 20_000
+                    ) {
+                        lagCheckAt = now
+                        val inputs = SmoothSwitch.lagInputs()
+                        if (inputs != null) {
+                            val measured = withContext(Dispatchers.Default) { liveLag(inputs.first, inputs.second) }
+                            val lag = SmoothSwitch.offerLiveLag(standbySource, measured?.first, measured?.second ?: 0.0)
+                            if (lag != null && (loggedLag == null || kotlin.math.abs(lag - loggedLag!!) > 500)) {
+                                loggedLag = lag
+                                AppDiagnostics.record(context, "smooth_live_lag ms:$lag score:${"%.2f".format(java.util.Locale.ROOT, measured?.second ?: 0.0)}")
+                            }
+                        }
+                    }
                 }
                 // Picture and sound stand still although the player reports playback.
                 if (now - positionMovedAt >= 3_000) prepareNextLiveVariant(attempt, trouble = true)

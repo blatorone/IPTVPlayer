@@ -38,7 +38,8 @@ jobs:
 
       # The logic shared with Android, as an XCFramework for the iOS device and simulator.
       - name: Shared framework
-        run: bash gradlew --no-daemon :shared:assembleSharedReleaseXCFramework --no-configuration-cache
+        # Compose for iOS needs more memory than the default to link (OutOfMemoryError otherwise).
+        run: bash gradlew --no-daemon :shared:assembleSharedReleaseXCFramework --no-configuration-cache "-Dorg.gradle.jvmargs=-Xmx6g -XX:+UseParallelGC -Dfile.encoding=UTF-8"
 
       # Texts and symbols of the shared Compose screens: the iOS app reads them from compose-resources/.
       - name: Shared resources

@@ -1,4 +1,5 @@
 import Foundation
+import Shared
 import SwiftUI
 
 /// A programme of the portal guide (like PortalProgramme on Android).
@@ -10,35 +11,23 @@ struct Programme: Hashable {
 }
 
 extension StalkerClient {
-    /// The guide of all channels at once (get_epg_info, 24 h), like Android; nil when the portal
-    /// does not offer it.
+    /// The guide of all channels at once (get_epg_info), like Android.
     func bulkProgrammes() async throws -> [String: [Programme]] {
-        let token = try await sessionToken()
-        let answer = try await call("itv", "get_epg_info", token: token, parameters: ["period": "24"])
-        guard let response = answer as? [String: Any] else { return [:] }
-        let channels = (response["data"] as? [String: Any]) ?? response
-        var result: [String: [Programme]] = [:]
-        for (id, value) in channels {
-            let rows = (value as? [[String: Any]]) ?? ((value as? [String: Any])?["data"] as? [[String: Any]]) ?? []
-            let programmes = rows.compactMap { programme($0) }
-            if !programmes.isEmpty { result[id] = programmes }
-        }
-        return result
+        try await shared.allProgrammes().mapValues { $0.map(Programme.init(shared:)) }
     }
 
-    /// The short guide of one channel (get_short_epg), the fallback of Android as well.
-    func shortProgrammes(channelId: String) async throws -> [Programme] {
-        let token = try await sessionToken()
-        let response = try await call("itv", "get_short_epg", token: token, parameters: ["ch_id": channelId, "size": "100"])
-        return list(response).compactMap { programme($0) }
+    /// The guide of one channel (the whole guide first, then get_short_epg), like Android.
+    func shortProgrammes(channel: Channel) async throws -> [Programme] {
+        try await shared.programmes(channel: channel.sharedChannel).map(Programme.init(shared:))
     }
+}
 
-    private func programme(_ row: [String: Any]) -> Programme? {
-        guard let title = field(row, "name", "title") else { return nil }
-        return Programme(title: GuideText.decode(title),
-                         start: GuideText.time(field(row, "start_timestamp", "start", "time")),
-                         end: GuideText.time(field(row, "stop_timestamp", "end_timestamp", "stop", "time_to")),
-                         description: field(row, "descr", "description", "plot").map(GuideText.decode))
+extension Programme {
+    init(shared programme: PortalProgramme) {
+        self.init(title: programme.title,
+                  start: programme.startSeconds.map { Date(timeIntervalSince1970: TimeInterval(Int64(truncating: $0))) },
+                  end: programme.endSeconds.map { Date(timeIntervalSince1970: TimeInterval(Int64(truncating: $0))) },
+                  description: programme.description_)
     }
 }
 
@@ -120,7 +109,7 @@ final class GuideStore: ObservableObject {
         }
         if programmes[id] == nil {
             do {
-                let list = try await client.shortProgrammes(channelId: id)
+                let list = try await client.shortProgrammes(channel: channel)
                 programmes[id] = list
                 if list.isEmpty, bulkComplete == false { status = (status ?? "") + " · Kurzprogramm: leer" }
             } catch {

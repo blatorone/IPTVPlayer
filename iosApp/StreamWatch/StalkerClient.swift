@@ -1,4 +1,5 @@
 import Foundation
+import Shared
 
 struct Channel: Codable, Hashable, Identifiable {
     var name: String
@@ -39,6 +40,8 @@ actor StalkerClient {
     private var endpoint: URL
     private var token: String?
     private let session: URLSession
+    /// The portal client of the Android app (shared/data/StalkerPortal.kt).
+    let shared: IosPortal
 
     init(portal: Portal) throws {
         self.portal = portal
@@ -49,6 +52,7 @@ actor StalkerClient {
         configuration.timeoutIntervalForRequest = 15
         configuration.httpShouldSetCookies = false
         session = URLSession(configuration: configuration, delegate: NoRedirects(), delegateQueue: nil)
+        shared = try IosPortal(address: portal.address, mac: portal.mac)
     }
 
     static func normalizeMac(_ value: String) -> String {
@@ -129,43 +133,18 @@ actor StalkerClient {
     // MARK: Live TV
 
     func genres() async throws -> [Genre] {
-        let token = try await sessionToken()
-        let response = try await call("itv", "get_genres", token: token)
-        return list(response).compactMap { entry in
-            guard let id = field(entry, "id"), let name = field(entry, "title", "name"), id != "*" else { return nil }
-            return Genre(id: id, name: name)
-        }
+        try await shared.genres().map { Genre(id: $0.id, name: $0.name) }
     }
 
     func channels() async throws -> [Channel] {
-        let token = try await sessionToken()
-        if let response = try? await call("itv", "get_all_channels", token: token) {
-            let all = list(response).compactMap(parseChannel)
-            if !all.isEmpty { return all }
-        }
-        // Fallback: page by page.
-        var channels: [Channel] = []
-        var seen = Set<String>()
-        for page in 1...2000 {
-            let response = try await call("itv", "get_ordered_list", token: token, parameters: ["p": "\(page)", "fav": "0", "genre": "*"])
-            let parsed = list(response).compactMap(parseChannel)
-            let total = (response as? [String: Any])?["total_items"].flatMap { Int("\($0)") } ?? -1
-            if parsed.isEmpty || !seen.insert(parsed.map(\.id).joined()).inserted { break }
-            channels += parsed
-            if total >= 0 && channels.count >= total { break }
-        }
-        if channels.isEmpty { throw PortalError.noChannels }
-        return channels
+        try await shared.channels().map(Channel.init(shared:))
     }
 
-    /// The playable URL of a channel (direct, or create_link at the portal).
+    /// The playable URL of a channel (direct, or create_link at the portal), as the Android app does it.
     func streamURL(for channel: Channel) async throws -> URL {
-        let command = Self.clean(channel.command)
-        if channel.direct, let url = URL(string: command), ["http", "https"].contains(url.scheme ?? "") { return url }
-        let token = try await sessionToken()
-        let response = try await call("itv", "create_link", token: token,
-                                         parameters: ["cmd": channel.command, "series": "", "forced_storage": "", "disable_ad": "0", "download": "0"])
-        return try link(from: response)
+        let link = try await shared.channelUrl(channel: channel.sharedChannel)
+        guard let url = URL(string: link) else { throw PortalError.noLink }
+        return url
     }
 
     /// The stream URL in a create_link answer (an object with cmd, or the redirect target as text).
@@ -241,4 +220,17 @@ actor StalkerClient {
 private final class NoRedirects: NSObject, URLSessionTaskDelegate {
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest) async -> URLRequest? { nil }
+}
+
+extension Channel {
+    init(shared channel: StalkerChannel) {
+        self.init(name: channel.name, command: channel.command, genreId: channel.genreId, logo: channel.logo,
+                  direct: channel.direct, streamId: channel.id, number: channel.number.map { Int(truncating: $0) })
+    }
+
+    /// The channel as the shared portal code knows it.
+    var sharedChannel: StalkerChannel {
+        IosPortalKt.portalChannel(name: name, command: command, genreId: genreId, id: streamId, logo: logo, direct: direct,
+                                  number: number.map { KotlinLong(value: Int64($0)) })
+    }
 }

@@ -11,6 +11,8 @@ plugins {
 }
 
 kotlin {
+    // expect/actual classes (portal building blocks per platform) without the beta warning.
+    compilerOptions { freeCompilerArgs.add("-Xexpect-actual-classes") }
     android {
         namespace = "com.iptvplayer.shared"
         compileSdk = 37

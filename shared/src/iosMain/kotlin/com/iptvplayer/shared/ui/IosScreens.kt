@@ -41,7 +41,12 @@ fun accentArgb(accentKey: String?): List<Long> =
 fun StreamWatchTheme(accentKey: String?, content: @Composable () -> Unit) {
     val gradient = accentGradientOf(accentKey)
     MaterialTheme(colorScheme = gradient?.let(::playerColors) ?: playerColors(accentChoiceOf(accentKey))) {
-        CompositionLocalProvider(LocalAccentGradient provides gradient) { content() }
+        // Posters, pictures and logos come from the iOS image loader (Android: its own).
+        CompositionLocalProvider(
+            LocalAccentGradient provides gradient,
+            LocalChannelLogo provides { address, modifier -> IosChannelLogo(address, modifier) },
+            LocalPortalImage provides { address, modifier, scale, pixels -> IosPortalImage(address, modifier, scale, pixels) }
+        ) { content() }
     }
 }
 

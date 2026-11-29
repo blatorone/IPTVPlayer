@@ -179,3 +179,7 @@ actual fun countryDisplayName(code: String, languageTag: String): String =
     java.util.Locale.Builder().setRegion(code).build().getDisplayCountry(java.util.Locale.forLanguageTag(languageTag))
 
 actual fun normalizeDecomposed(text: String): String = java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD)
+
+actual fun formatLocalTime(epochSeconds: Long, pattern: String): String =
+    java.time.format.DateTimeFormatter.ofPattern(pattern).withZone(java.time.ZoneId.systemDefault())
+        .format(java.time.Instant.ofEpochSecond(epochSeconds))

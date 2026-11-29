@@ -444,3 +444,11 @@ actual fun countryDisplayName(code: String, languageTag: String): String =
 
 @Suppress("CAST_NEVER_SUCCEEDS")
 actual fun normalizeDecomposed(text: String): String = (text as platform.Foundation.NSString).decomposedStringWithCanonicalMapping
+
+actual fun formatLocalTime(epochSeconds: Long, pattern: String): String {
+    val formatter = platform.Foundation.NSDateFormatter()
+    formatter.dateFormat = pattern
+    formatter.locale = platform.Foundation.NSLocale.currentLocale
+    formatter.timeZone = platform.Foundation.NSTimeZone.localTimeZone
+    return formatter.stringFromDate(platform.Foundation.NSDate.dateWithTimeIntervalSince1970(epochSeconds.toDouble()))
+}

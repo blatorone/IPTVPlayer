@@ -142,3 +142,6 @@ internal fun catalogTimestamp(value: String): Long? {
 
 /** The current year in the device's time zone (java.time.Year.now() on Android before). */
 fun currentYear(): Int = kotlin.time.Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).year
+
+/** "20:15": a guide time in the device's time zone. */
+fun guideTime(seconds: Long): String = formatLocalTime(seconds, "HH:mm")

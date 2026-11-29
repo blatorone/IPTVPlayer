@@ -122,3 +122,9 @@ fun <K, V> MutableMap<K, V>.putIfAbsent(key: K, value: V): V? {
     if (old == null) put(key, value)
     return old
 }
+
+/**
+ * [epochSeconds] in the device's time zone and language with a date pattern such as "HH:mm",
+ * "dd.MM.yyyy" or "EEE.," (java.time.format.DateTimeFormatter on Android, NSDateFormatter on iOS).
+ */
+expect fun formatLocalTime(epochSeconds: Long, pattern: String): String

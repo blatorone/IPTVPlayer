@@ -6045,6 +6045,8 @@ private fun PlayerHome(
         fun name(id: Int) = context.getString(id, "").trimEnd(' ', ':')
         fun <T : Enum<T>> options(values: List<T>, label: (T) -> Int) =
             values.map { RemoteOption(it.name, text(label(it))) }
+        fun <T : Enum<T>> sharedOptions(values: List<T>, label: (T) -> org.jetbrains.compose.resources.StringResource) =
+            values.map { RemoteOption(it.name, text(label(it))) }
 
         fun entries(): List<RemoteEntry> {
             val general = text(R.string.settings_general)
@@ -6207,7 +6209,7 @@ private fun PlayerHome(
                     guideAppearance = change(guideAppearance)
                     guideAppearance.save(preferences)
                 }
-                val sizes = options(GuideSize.entries) { it.label }
+                val sizes = sharedOptions(GuideSize.entries) { it.label }
                 val grid = text(R.string.guide_grid_appearance)
                 val list = text(R.string.guide_channel_list_appearance)
                 fun size(id: String, section: String, label: Int, get: (GuideAppearance) -> GuideSize,
@@ -6225,10 +6227,10 @@ private fun PlayerHome(
                 add(shown("guideNumbers", grid, R.string.guide_numbers_visible, { it.showNumbers }) { a, v -> a.copy(showNumbers = v) })
                 add(shown("guideLogos", grid, R.string.guide_logos_visible, { it.showLogos }) { a, v -> a.copy(showLogos = v) })
                 add(RemoteEntry.Choice("guideNowColor", grid, text(R.string.guide_now_line_color),
-                    options(GuideNowColor.entries) { it.label }, { guideAppearance.nowColor.name }
+                    sharedOptions(GuideNowColor.entries) { it.label }, { guideAppearance.nowColor.name }
                 ) { value -> appearance { it.copy(nowColor = GuideNowColor.valueOf(value)) } })
                 add(RemoteEntry.Choice("guideVeil", grid, text(R.string.guide_veil),
-                    options(GuideVeil.entries) { it.label }, { guideAppearance.veil.name }
+                    sharedOptions(GuideVeil.entries) { it.label }, { guideAppearance.veil.name }
                 ) { value -> appearance { it.copy(veil = GuideVeil.valueOf(value)) } })
                 add(RemoteEntry.Choice("guideVeilStrength", grid, text(R.string.guide_veil_strength),
                     GUIDE_VEIL_STRENGTHS.map { RemoteOption(it.toString(), "$it %") }, { guideAppearance.veilStrength.toString() }

@@ -1,8 +1,8 @@
-package com.iptvplayer.app
+package com.iptvplayer.shared.ui
 
 import com.iptvplayer.shared.data.*
+import com.iptvplayer.shared.resources.*
 
-import com.iptvplayer.shared.ui.*
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.BorderStroke
@@ -37,13 +37,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
-internal fun currentGuideProgramme(schedule: List<PortalProgramme>, now: Long): PortalProgramme? =
+fun currentGuideProgramme(schedule: List<PortalProgramme>, now: Long): PortalProgramme? =
     schedule.firstOrNull { programme ->
         val start = programme.startSeconds
         val end = start?.let { from ->
@@ -53,7 +53,7 @@ internal fun currentGuideProgramme(schedule: List<PortalProgramme>, now: Long): 
         start != null && end != null && now in start until end
     } ?: schedule.firstOrNull { it.startSeconds == null }
 
-internal fun resolveGuideProgramme(
+fun resolveGuideProgramme(
     schedule: List<PortalProgramme>, selected: PortalProgramme?, now: Long
 ): PortalProgramme? {
     if (selected != null) {
@@ -65,14 +65,14 @@ internal fun resolveGuideProgramme(
     return currentGuideProgramme(schedule, now)
 }
 
-internal fun guideProgrammeProgress(show: PortalProgramme?, now: Long): Float? {
+fun guideProgrammeProgress(show: PortalProgramme?, now: Long): Float? {
     val start = show?.startSeconds ?: return null
     val end = show.endSeconds ?: return null
     return if (end > start && now in start until end) (now - start).toFloat() / (end - start) else null
 }
 
 @Composable
-internal fun FullscreenChannelList(
+fun FullscreenChannelList(
     modifier: Modifier,
     channels: List<StalkerChannel>,
     playing: StalkerChannel?,
@@ -87,7 +87,7 @@ internal fun FullscreenChannelList(
     onSelect: (StalkerChannel) -> Unit
 ) {
     if (channels.isEmpty()) {
-        Text(stringResource(R.string.no_channels))
+        Text(stringResource(Res.string.no_channels))
         return
     }
     val startIndex = channels.indexOf(playing).coerceAtLeast(0)
@@ -95,10 +95,10 @@ internal fun FullscreenChannelList(
     val initialFocus = remember { FocusRequester() }
     var highlighted by remember(channels) { mutableStateOf(channels[startIndex]) }
     var selectedProgramme by remember(highlighted) { mutableStateOf<PortalProgramme?>(null) }
-    val now by produceState(System.currentTimeMillis() / 1000) {
+    val now by produceState(currentTimeMillis() / 1000) {
         while (true) {
             delay(30_000)
-            value = System.currentTimeMillis() / 1000
+            value = currentTimeMillis() / 1000
         }
     }
     val loadVisible by rememberUpdatedState(onVisible)
@@ -161,7 +161,7 @@ internal fun FullscreenChannelList(
                                 maxLines = 1, overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                show?.title ?: stringResource(if (schedule == null) R.string.guide_row_loading else R.string.no_guide),
+                                show?.title ?: stringResource(if (schedule == null) Res.string.guide_row_loading else Res.string.no_guide),
                                 style = MaterialTheme.typography.bodySmall,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis
                             )
@@ -186,7 +186,7 @@ internal fun FullscreenChannelList(
             ) {
                 Text(highlighted.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (visible.isEmpty()) Text(
-                    stringResource(if (schedule == null) R.string.guide_row_loading else R.string.no_guide),
+                    stringResource(if (schedule == null) Res.string.guide_row_loading else Res.string.no_guide),
                     style = MaterialTheme.typography.bodySmall
                 )
                 LazyColumn(Modifier.weight(1f)) {
@@ -219,7 +219,7 @@ internal fun FullscreenChannelList(
 }
 
 @Composable
-internal fun ProgrammeInfoCard(
+fun ProgrammeInfoCard(
     channel: StalkerChannel?,
     programme: PortalProgramme?,
     modifier: Modifier = Modifier
@@ -232,14 +232,14 @@ internal fun ProgrammeInfoCard(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             channel?.let { Text(it.name, style = MaterialTheme.typography.labelLarge) }
-            Text(programme?.title ?: stringResource(R.string.no_guide), style = MaterialTheme.typography.titleLarge)
+            Text(programme?.title ?: stringResource(Res.string.no_guide), style = MaterialTheme.typography.titleLarge)
             val time = listOfNotNull(programme?.startSeconds, programme?.endSeconds).joinToString(" – ", transform = ::guideTime)
             if (time.isNotEmpty()) Text(
                 time, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary
             )
             programme?.let {
                 Text(
-                    it.description ?: stringResource(R.string.no_title_description),
+                    it.description ?: stringResource(Res.string.no_title_description),
                     style = MaterialTheme.typography.bodyMedium
                 )
             }

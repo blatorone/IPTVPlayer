@@ -36,3 +36,18 @@ internal fun com.iptvplayer.shared.ui.AccentGradient.Companion.saved(preferences
     if (name == null && preferences?.contains(UserProfiles.accentKey(kids)) != true) return AccentGradient.BETA_IOS
     return parse(name)
 }
+
+// Shared texts (Compose resources of shared/) read with the same calls as the app's own texts:
+// a text id from the shared code works wherever an R.string id did.
+@Composable
+internal fun stringResource(text: StringResource): String = org.jetbrains.compose.resources.stringResource(text)
+
+@Composable
+internal fun stringResource(text: StringResource, vararg arguments: Any): String =
+    org.jetbrains.compose.resources.stringResource(text, *arguments)
+
+internal fun Context.getString(text: StringResource): String = sharedString(text)
+
+internal fun Context.getString(text: StringResource, vararg arguments: Any): String =
+    @android.annotation.SuppressLint("DiscouragedApi")
+    resources.getIdentifier(text.key, "string", packageName).takeIf { it != 0 }?.let { getString(it, *arguments) } ?: text.key

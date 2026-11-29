@@ -222,3 +222,7 @@ fun HiddenCategoryIcon() {
             Offset(size.width * 0.85f, size.height * 0.16f), strokeWidth = 2.dp.toPx())
     }
 }
+
+/** A channel or category logo, drawn by the platform's image loader. */
+@Composable
+fun ChannelLogo(address: String?, modifier: Modifier = Modifier) = LocalChannelLogo.current(address, modifier)

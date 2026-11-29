@@ -607,9 +607,6 @@ private fun TextStyle.scaled(factor: Float): TextStyle =
         lineHeight = if (lineHeight.isSpecified) lineHeight * factor else lineHeight
     )
 
-internal fun guideTime(seconds: Long): String =
-    DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault()).format(Instant.ofEpochSecond(seconds))
-
 
 /** "Mi., 03:12 · 25.11.2026": weekday and date of the shown window, current clock time. */
 private fun guideDate(windowStart: Long, now: Long): String {

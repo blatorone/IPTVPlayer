@@ -34,7 +34,9 @@ import org.json.JSONObject
 internal data class SavedPortals(val sources: List<SavedPortal>, val activeId: String)
 internal data class CachedProgramme(val fetchedAt: Long, val programmes: List<PortalProgramme>)
 internal data class StartupStream(
-    val address: String, val mac: String, val id: String?, val command: String, val direct: Boolean
+    val address: String, val mac: String, val id: String?, val command: String, val direct: Boolean,
+    /** Quality shown in the stream label ("FHD"), so the quick start shows the same label as later. */
+    val quality: String = ""
 )
 internal data class StartupChannel(
     val key: String, val selectionSource: String, val selectionId: String, val scope: String,
@@ -253,7 +255,8 @@ internal class PortalStorage(context: Context) {
                 data.getString("name"), List(streams.length()) {
                     val stream = streams.getJSONObject(it)
                     StartupStream(stream.getString("address"), stream.getString("mac"),
-                        stream.optString("id").ifBlank { null }, stream.getString("command"), stream.optBoolean("direct"))
+                        stream.optString("id").ifBlank { null }, stream.getString("command"), stream.optBoolean("direct"),
+                        stream.optString("quality"))
                 }
             )
         }
@@ -274,6 +277,7 @@ internal class PortalStorage(context: Context) {
                         put("id", stream.id)
                         put("command", stream.command)
                         put("direct", stream.direct)
+                        put("quality", stream.quality)
                     })
                 })
             }

@@ -542,6 +542,10 @@ private data class PlaybackVariant(
     val resolve: suspend () -> String
 )
 
+/** "Portal 2 · FHD · host": portal number, quality and portal, so it is clear which stream plays. */
+internal fun liveStreamLabel(number: Int, quality: String, portal: String): String =
+    listOf(if (number > 0) "Portal $number" else "", quality, portal).filter { it.isNotBlank() }.joinToString(" · ")
+
 /** Key of one Live-TV stream in the stream history: portal plus the stream's id in that portal. */
 internal fun liveStreamKey(sourceId: String, streamId: String?) =
     streamId?.takeIf(String::isNotBlank)?.let { "$sourceId#$it" } ?: sourceId
@@ -3412,7 +3416,7 @@ private fun PlayerHome(
                 // "Portal 2 · FHD · host": portal number, quality and portal, so it is clear which stream plays.
                 val number = savedSources.indexOfFirst { it.identity == item.source.identity } + 1
                 val quality = variant.description.qualities.joinToString(" / ")
-                val label = listOf("Portal $number", quality, portal.sourceLabel).filter { it.isNotBlank() }.joinToString(" · ")
+                val label = liveStreamLabel(number, quality, portal.sourceLabel)
                 PlaybackVariant(label, sourceId = item.source.identity, streamKey = liveStreamKey(item.source.identity, item.value.id)) {
                     portal.resolve(item.value, portal.openSession())
                 }
@@ -3470,7 +3474,9 @@ private fun PlayerHome(
                         .map { (saved, identity) ->
                         val portal = StalkerPortal(saved.address, saved.mac)
                         val stream = StalkerChannel(cached.name, saved.command, null, null, id = saved.id, direct = saved.direct)
-                        PlaybackVariant(portal.sourceLabel, sourceId = identity, streamKey = liveStreamKey(identity, saved.id)) {
+                        // The same label as after the channel list is loaded: portal number, quality and portal.
+                        val number = savedSources.indexOfFirst { it.identity == identity } + 1
+                        PlaybackVariant(liveStreamLabel(number, saved.quality, portal.sourceLabel), sourceId = identity, streamKey = liveStreamKey(identity, saved.id)) {
                             portal.resolve(stream, if (saved.direct) "" else portal.openSession())
                         }
                     },
@@ -4812,9 +4818,11 @@ private fun PlayerHome(
                                 if (key != null && !variants.isNullOrEmpty() && storage != null) {
                                     val snapshot = StartupChannel(
                                         key, attempt.selection.source, attempt.selection.id, startupChannelScope(),
-                                        attempt.channel.name, variants.take(8).map { (item, _) ->
+                                        attempt.channel.name, variants.take(8).map { variant ->
+                                            val item = variant.item
                                             val stream = item.value
-                                            StartupStream(item.source.address, item.source.mac, stream.id, stream.command, stream.direct)
+                                            StartupStream(item.source.address, item.source.mac, stream.id, stream.command, stream.direct,
+                                                variant.description.qualities.joinToString(" / "))
                                         }
                                     )
                                     scope.launch {
@@ -5085,6 +5093,8 @@ private fun PlayerHome(
         var playedMs = 0L
         var successRecorded = false
         var rewound = false
+        var loopCheckAt = 0L
+        LoopWatch.clear()
         fun fail(event: String, staleMs: Long = 0L) {
             AppDiagnostics.record(context, event)
             scope.launch { failPlayback(attempt, R.string.playback_timeout, block = true, staleMs = staleMs) }
@@ -5121,8 +5131,11 @@ private fun PlayerHome(
             // the recording (and the spot in it) away, so the stream is only watched at live. Only
             // the viewer's own seeks and pauses count: a portal jumping back by itself also ends up behind live.
             val behind = Timeshift.behindLive(activePlayer) ?: 0L
+            val wasRewound = rewound
             if (now - playerPositionResetAt.get() < 5_000 || !activePlayer.playWhenReady) rewound = behind > 6_000
             else if (behind < 3_000) rewound = false
+            if (rewound != wasRewound) AppDiagnostics.record(context, "playback_rewound ${if (rewound) "on" else "off"} behind_ms:$behind")
+            LoopWatch.active = live && activePlayer.isPlaying && !rewound
             if (live && activePlayer.isPlaying && !rewound) {
                 playedMs += 250
                 val position = liveStreamPosition(activePlayer)
@@ -5140,6 +5153,15 @@ private fun PlayerHome(
                 }
                 if (position != lastPosition) positionMovedAt = now
                 lastPosition = position
+                // The same stretch again while the position runs on: the portal repeats itself.
+                if (reset) LoopWatch.clear()
+                else if (now - loopCheckAt >= 3_000) {
+                    loopCheckAt = now
+                    LoopWatch.repeating()?.let { loopMs ->
+                        AppDiagnostics.record(context, "playback_content_loop ms:$loopMs")
+                        return@LaunchedEffect fail("playback_stream_loop")
+                    }
+                }
                 // Picture and sound stand still although the player reports playback.
                 if (now - positionMovedAt >= 3_000) prepareNextLiveVariant(attempt, trouble = true)
                 if (now - positionMovedAt >= FROZEN_LIMIT_MS) return@LaunchedEffect fail("playback_frozen", now - positionMovedAt)
@@ -5174,6 +5196,7 @@ private fun PlayerHome(
             }
             delay(250)
         }
+        LoopWatch.active = false
     }
     LaunchedEffect(playbackAttempt, starting) {
         val attempt = playbackAttempt ?: return@LaunchedEffect
@@ -7246,7 +7269,10 @@ private fun PlayerHome(
             val surface = fullscreenVideoSurface ?: return@LaunchedEffect
             if (vodSection != null) return@LaunchedEffect
             while (true) {
-                if (SmoothSwitch.enabled) pictureBrightness(surface)?.let(SmoothSwitch::acceptVideo)
+                if (SmoothSwitch.enabled || LoopWatch.wantsVideo) pictureBrightness(surface)?.let {
+                    SmoothSwitch.acceptVideo(it)
+                    LoopWatch.acceptVideo(it)
+                }
                 delay(200)
             }
         }
@@ -8308,7 +8334,7 @@ private fun PlayerHome(
                             liveGroups[channel]?.variants.orEmpty().map { variant ->
                                 val number = savedSources.indexOfFirst { it.identity == variant.item.source.identity } + 1
                                 val quality = variant.description.qualities.joinToString(" / ")
-                                listOf("Portal $number", quality, sessionFor(variant.item.source).sourceLabel).filter { it.isNotBlank() }.joinToString(" · ")
+                                liveStreamLabel(number, quality, sessionFor(variant.item.source).sourceLabel)
                             }
                         }.orEmpty(),
                         epgPinned = pinnedProgramme,

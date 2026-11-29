@@ -304,10 +304,12 @@ internal class EpisodeAudioTapSink(
 
     override fun handleBuffer(buffer: ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int): Boolean {
         // Loudness for the experimental smooth portal switch (once per buffer, like below).
-        if (SmoothSwitch.enabled && pcm && (buffer !== smoothBuffer || presentationTimeUs != smoothPresentationUs)) {
+        // Also for the loop detection of Live-TV (repeated content).
+        if ((SmoothSwitch.enabled || LoopWatch.active) && pcm && (buffer !== smoothBuffer || presentationTimeUs != smoothPresentationUs)) {
             smoothBuffer = buffer
             smoothPresentationUs = presentationTimeUs
             runCatching { SmoothSwitch.accept(buffer, encoding, channels) }
+            runCatching { LoopWatch.accept(buffer, encoding, channels) }
         }
         // The sink receives the same buffer again until it is fully consumed; analyse it once.
         if (EpisodeAudioTap.active && (buffer !== lastBuffer || presentationTimeUs != lastPresentationUs)) {

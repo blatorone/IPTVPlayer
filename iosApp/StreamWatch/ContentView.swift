@@ -172,7 +172,9 @@ struct LiveView: View {
     @State private var showCategories = false
     private var compact: Bool { metrics.compact }
 
-    var body: some View {
+    var body: some View { decorate(layout) }
+
+    private var layout: some View {
         VStack(alignment: .leading, spacing: compact ? 4 : 6) {
             HStack(alignment: .top, spacing: metrics.s(16)) {
                 ZStack {
@@ -257,15 +259,18 @@ struct LiveView: View {
                     Text(store.loading ? "Sender werden geladen …" : "Noch keine Sender geladen.").foregroundStyle(Theme.onSurfaceVariant).padding()
                         .frame(maxWidth: .infinity, alignment: .topLeading)
                 } else if let portal = store.selectedPortal {
-                    let shown = category?.channels ?? []
-                    SharedGuideView(portal: portal, channels: shown, playingId: preview.channel?.streamId,
-                                    sources: shown.map { merge.streams(of: $0).first?.portal ?? portal },
+                    SharedGuideView(portal: portal, channels: category?.channels ?? [], playingId: preview.channel?.streamId,
+                                    sources: guideSources(fallback: portal),
                                     handle: guideHandle, onMenu: { menuChannel = $0 },
                                     onHighlight: { highlighted = $0 }, onPlay: { tap($0) })
                         .id(portal.id)
                 }
             }
         }
+    }
+
+    private func decorate(_ layout: some View) -> some View {
+        layout
         .simultaneousGesture(DragGesture(minimumDistance: 30).onEnded { value in
             // Like Android: swipe left = remote left opens the categories, swipe right closes them.
             if abs(value.translation.width) > abs(value.translation.height) * 1.2 {
@@ -280,28 +285,45 @@ struct LiveView: View {
         .onChange(of: store.otherChannels.count) { _ in Task { await merge.rebuild(store: store) } }
         .onChange(of: store.liveCountries) { _ in Task { await merge.rebuild(store: store) } }
         .onChange(of: store.editsVersion) { _ in Task { await merge.rebuild(store: store) } }
-        .onChange(of: merge.categories.count) { _ in if category == nil || !categories.contains(where: { $0.id == category?.id }) { category = categories.first } }
+        .onChange(of: merge.categories.count) { _ in keepCategory() }
         .onAppear { guide.reset(for: store.selectedPortal) }
         .onChange(of: store.selectedPortalId) { _ in guide.reset(for: store.selectedPortal) }
-        .onChange(of: store.channels.count) { _ in Task { await merge.rebuild(store: store) }; if category == nil || !categories.contains(where: { $0.id == category?.id }) { category = categories.first } }
+        .onChange(of: store.channels.count) { _ in Task { await merge.rebuild(store: store) }; keepCategory() }
         .onAppear { if category == nil { category = categories.first } }
         .onDisappear { preview.stop() }
-        .confirmationDialog(menuChannel?.name ?? "", isPresented: Binding(get: { menuChannel != nil }, set: { if !$0 { menuChannel = nil } }), titleVisibility: .visible) {
-            if let channel = menuChannel {
-                if let category, category.channels.count > 1 {
-                    Button("Nach oben verschieben") { merge.move(channel, in: category, up: true, store: store) }
-                    Button("Nach unten verschieben") { merge.move(channel, in: category, up: false, store: store) }
-                }
-                Button("Sender ausblenden") { LiveMerge.setHidden(channel.name, true, store: store) }
-                if let id = channel.streamId { Button("EPG aktualisieren") { guideHandle.guide?.refresh(id: id) } }
-                Button("Abbrechen", role: .cancel) {}
-            }
-        } message: { Text("Ausgeblendete Sender lassen sich unter Einstellungen > Sender wieder einblenden.") }
+        .confirmationDialog(menuChannel?.name ?? "", isPresented: menuShown, titleVisibility: .visible) { menuButtons() } message: { Text("Ausgeblendete Sender lassen sich unter Einstellungen > Sender wieder einblenden.") }
         .fullScreenCover(item: $fullscreen, onDismiss: { if let channel = highlighted { start(channel) } }) { channel in
             if let links = links(for: channel) {
                 PlayerView(title: channel.name, zap: { step in zap(step) },
                            fallbacks: links.fallbacks) { try await links.primary() }
             }
+        }
+    }
+
+    /// Keeps the open category when it still exists, otherwise opens the first one.
+    private func keepCategory() {
+        if category == nil || !categories.contains(where: { $0.id == category?.id }) { category = categories.first }
+    }
+
+    /// The portal of each shown channel (merged list: the portal of its first stream).
+    private func guideSources(fallback: Portal) -> [Portal] {
+        (category?.channels ?? []).map { channel -> Portal in merge.streams(of: channel).first?.portal ?? fallback }
+    }
+
+    private var menuShown: Binding<Bool> {
+        Binding(get: { menuChannel != nil }, set: { if !$0 { menuChannel = nil } })
+    }
+
+    /// The channel menu (long press on a channel in the guide), like on Android.
+    @ViewBuilder private func menuButtons() -> some View {
+        if let channel = menuChannel {
+            if let category, category.channels.count > 1 {
+                Button("Nach oben verschieben") { merge.move(channel, in: category, up: true, store: store) }
+                Button("Nach unten verschieben") { merge.move(channel, in: category, up: false, store: store) }
+            }
+            Button("Sender ausblenden") { LiveMerge.setHidden(channel.name, true, store: store) }
+            if let id = channel.streamId { Button("EPG aktualisieren") { guideHandle.guide?.refresh(id: id) } }
+            Button("Abbrechen", role: .cancel) {}
         }
     }
 

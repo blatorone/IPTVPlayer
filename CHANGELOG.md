@@ -2,6 +2,7 @@
 
 ## 2.0.3
 
+- EPG-Name → „Aus der Quelle wählen“: Beim Portal-Programm stehen jetzt alle EPG-Kennungen (xmltv_id), die die Portale in ihren Senderlisten nennen – unabhängig vom Sendernamen, jede nur einmal, mit laufender Sendung, sobald das Programm geladen ist. Die Auswahl lädt das Programm dieser Kennung. Vorher blieb die Liste leer, wenn ein Portal kein Gesamtprogramm liefert.
 - EPG-Name → „Aus der Quelle wählen“ zeigt beim Portal-Programm jetzt die echten Programme der Portal-Sender mit der gerade laufenden Sendung (z. B. „ProSieben MAXX: Die Simpsons“). Gleiche Programme mehrerer Portale stehen nur einmal da, verschiedene Programme mit gleichem Namen getrennt. Die Auswahl übernimmt genau dieses Programm. Bei eigener XMLTV-Quelle steht die laufende Sendung ebenfalls dabei.
 - Ton: DTS, DTS-HD (Kern), Dolby TrueHD und Dolby Digital (Plus) werden jetzt auch auf Geräten ohne eigenen Decoder abgespielt (z. B. Fire TV Stick). Dafür bringt die App einen eigenen FFmpeg-Tondecoder (LGPL) mit; die Decoder des Geräts und das Durchreichen an Fernseher oder Receiver haben weiterhin Vorrang.
 - Sender-Menü → „EPG-Name ändern“ → „Aus der Quelle wählen“: zeigt alle Sender der aktuellen Programmquelle (eigene XMLTV-Datei oder Portal) als Vorschläge, jeden Namen nur einmal, mit Suche. Die Auswahl gilt jetzt auch beim Portal-Programm (z. B. ProSieben statt der Sendungen von ProSieben MAXX).

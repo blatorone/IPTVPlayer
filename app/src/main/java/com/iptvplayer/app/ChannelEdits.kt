@@ -399,8 +399,14 @@ internal data class EpgSuggestion(val label: String, val now: String?, val value
 internal fun portalEpgPick(value: String?): Triple<String, String, String>? =
     value?.takeIf { it.startsWith("@portal\t") }?.split('\t')?.takeIf { it.size >= 4 }?.let { Triple(it[1], it[2], it[3]) }
 
+/** A guide picked by the portals' EPG id (xmltv_id of the channel list): "@epgid\t<id>". */
+internal fun epgIdPick(value: String?): String? = value?.takeIf { it.startsWith("@epgid\t") }?.substringAfter('\t')
+
+/** Whether the saved value picks a guide of the portals (not a typed or XMLTV name). */
+internal fun isPickedGuide(value: String?) = portalEpgPick(value) != null || epgIdPick(value) != null
+
 /** What is shown for a saved guide name. */
-internal fun epgPickLabel(value: String): String = portalEpgPick(value)?.third ?: value
+internal fun epgPickLabel(value: String): String = portalEpgPick(value)?.third ?: epgIdPick(value) ?: value
 
 /** The show running at [nowSeconds]. */
 internal fun List<PortalProgramme>.titleAt(nowSeconds: Long): String? =

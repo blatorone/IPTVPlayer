@@ -2199,13 +2199,25 @@ private fun PlayerHome(
     // channel of that name is shown (e.g. ProSieben instead of the ProSieben MAXX listing).
     val channelsByLabel = remember(liveVariants) { liveVariants.keys.associateBy { normalizedLabel(it.name) } }
     fun epgSourceChannel(channel: StalkerChannel): StalkerChannel =
-        ChannelEdits.epgName(channel)?.takeIf { portalEpgPick(it) == null }?.let { channelsByLabel[normalizedLabel(it)] } ?: channel
+        ChannelEdits.epgName(channel)?.takeIf { !isPickedGuide(it) }?.let { channelsByLabel[normalizedLabel(it)] } ?: channel
     // A guide picked from one portal channel ("Aus der Quelle wählen"): exactly that listing.
     val liveItemsByKey = remember(liveVariants) {
         liveVariants.values.flatten().filter { it.value.id != null }.associateBy { "${it.source.identity}:${it.value.id}" }
     }
-    fun portalPickItem(channel: StalkerChannel) =
-        portalEpgPick(ChannelEdits.epgName(channel))?.let { (source, id) -> liveItemsByKey["$source:$id"] }
+    // The portal channels by their EPG id (xmltv_id): the guide belongs to that id, not to the name.
+    val itemsByEpgId = remember(liveItemsByKey) {
+        liveItemsByKey.values.filter { !it.value.epgIdentity.isNullOrBlank() }.groupBy { normalizedLabel(it.value.epgIdentity!!) }
+    }
+    // The picked guide: its cache key and the portal channels it is loaded from.
+    fun pickedGuide(channel: StalkerChannel) = ChannelEdits.epgName(channel).let { value ->
+        val portal = portalEpgPick(value)
+        val epgId = epgIdPick(value)
+        when {
+            portal != null -> liveItemsByKey["${portal.first}:${portal.second}"]?.let { "${portal.first}:${portal.second}" to listOf(it) }
+            epgId != null -> normalizedLabel(epgId).let { id -> itemsByEpgId[id]?.let { "epgid:$id" to it } }
+            else -> null
+        }
+    }
 
     fun programmeKey(channel: StalkerChannel): String? {
         val item = liveVariants[channel]?.firstOrNull { it.value.id != null } ?: return null
@@ -2779,11 +2791,11 @@ private fun PlayerHome(
         if (useXmlTv) {
             externalGuides.firstNotNullOfOrNull { guide ->
                 liveVariants[channel].orEmpty().firstNotNullOfOrNull { item ->
-                    guide.programmes(item.value, channel.name, ChannelEdits.epgName(channel)?.takeIf { portalEpgPick(it) == null }).takeIf { it.isNotEmpty() }
+                    guide.programmes(item.value, channel.name, ChannelEdits.epgName(channel)?.takeIf { !isPickedGuide(it) }).takeIf { it.isNotEmpty() }
                 }
             } ?: emptyList<PortalProgramme>().takeUnless { ui.epgUpdating }
         } else {
-            val key = portalPickItem(channel)?.let { "${it.source.identity}:${it.value.id}" } ?: programmeKey(epgSourceChannel(channel))
+            val key = pickedGuide(channel)?.first ?: programmeKey(epgSourceChannel(channel))
             if (key == null) emptyList() else epgCache[key]
         }
     val cleanSchedules = remember { HashMap<Any, Pair<List<PortalProgramme>, List<PortalProgramme>>>() }
@@ -2796,11 +2808,11 @@ private fun PlayerHome(
     }
 
     suspend fun loadProviderSchedule(requested: StalkerChannel, force: Boolean = false): Boolean {
-        val pick = portalPickItem(requested)
+        val pick = pickedGuide(requested)
         val channel = epgSourceChannel(requested)
-        val key = pick?.let { "${it.source.identity}:${it.value.id}" } ?: programmeKey(channel) ?: return true
-        val variants = pick?.let(::listOf)
-            ?: liveVariants[channel].orEmpty().filter { it.value.id != null }.distinctBy { it.source.identity to it.value.id }
+        val key = pick?.first ?: programmeKey(channel) ?: return true
+        val variants = (pick?.second ?: liveVariants[channel].orEmpty())
+            .filter { it.value.id != null }.distinctBy { it.source.identity to it.value.id }
         if (variants.isEmpty()) return true
         val last = ui.epgFetchedAt[key] ?: -1
         val maxAge = if (epgRefreshHours > 0) epgRefreshHours * 3_600_000L else Long.MAX_VALUE
@@ -5868,6 +5880,15 @@ private fun PlayerHome(
     }
     // Suggestions for "Aus der Quelle wählen" with the portal guide: every portal channel that has
     // a guide, with the show running now, so the right listing can be told apart.
+    // First choice: every EPG id (xmltv_id) the portals name in their channel lists, independent of
+    // the channel names; with the show running now when that guide is loaded already.
+    fun epgIdSuggestions(): List<EpgSuggestion> {
+        val now = System.currentTimeMillis() / 1_000
+        return itemsByEpgId.values.map { items ->
+            val running = items.firstNotNullOfOrNull { epgCache["${it.source.identity}:${it.value.id}"]?.titleAt(now) }
+            EpgSuggestion(items.first().value.epgIdentity!!.trim(), running, "@epgid\t${items.first().value.epgIdentity!!.trim()}")
+        }
+    }
     suspend fun portalEpgSuggestions(): List<EpgSuggestion> = coroutineScope {
         val now = System.currentTimeMillis() / 1_000
         liveItemsByKey.values.groupBy { it.source.identity }.values.map { items ->
@@ -5904,7 +5925,10 @@ private fun PlayerHome(
                     externalGuides.flatMap { guide ->
                         guide.names.map { name -> EpgSuggestion(name, guide.programmes(channel, name, name).titleAt(now), name) }
                     }
-                } else portalEpgSuggestions()
+                } else epgIdSuggestions().ifEmpty { portalEpgSuggestions() }.ifEmpty {
+                    // Portals without EPG ids and without a whole guide: their channel names.
+                    liveVariants.keys.map { EpgSuggestion(it.name, null, it.name) }
+                }
             }
         ) {
             ChannelEdits.menu = null

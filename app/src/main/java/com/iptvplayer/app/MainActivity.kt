@@ -249,7 +249,7 @@ class MainActivity : ComponentActivity() {
         Log.setLogLevel(Log.LOG_LEVEL_OFF)
         // Optional: keep listening for the device waking from standby (also without a restart).
         AutoStart.sync(this)
-        ChannelEdits.init(this)
+        ChannelEdits.init(com.iptvplayer.shared.data.KeyValueStore(getSharedPreferences("catalog_visibility", Context.MODE_PRIVATE)))
         // The audio sink is wrapped so that series openings can also be recognised by their theme music.
         // Passthrough audio (Dolby to the TV or receiver) is never decoded by the app; users may
         // choose to decode it so that the theme music can be analysed as well.
@@ -304,7 +304,8 @@ class MainActivity : ComponentActivity() {
             androidx.compose.runtime.CompositionLocalProvider(
                 LocalAccentGradient provides accentGradient,
                 // The shared menu buttons draw channel logos with the app's image loader.
-                LocalChannelLogo provides { address, modifier -> ChannelLogo(address, modifier) }
+                LocalChannelLogo provides { address, modifier -> ChannelLogo(address, modifier) },
+                LocalPortalImage provides { address, modifier, scale, pixels -> PortalImage(address, modifier, scale, pixels) }
             ) {
                 // New installs: language first, then the terms in that language.
                 if (!termsAccepted && !firstLanguageChosen(this@MainActivity)) FirstLanguageScreen(
@@ -6342,7 +6343,7 @@ private fun PlayerHome(
                     { episodeNoticeSeconds }, "episode_notice_seconds") { episodeNoticeSeconds = it })
                 for (input in GuideInput.entries) add(RemoteEntry.Choice(
                     "control${input.name}", controls, text(input.label),
-                    options(ControlAction.entries) { it.label },
+                    sharedOptions(ControlAction.entries) { it.label },
                     { (controlBindings[input] ?: ControlAction.DEFAULT).name }
                 ) { value ->
                     val action = ControlAction.valueOf(value)

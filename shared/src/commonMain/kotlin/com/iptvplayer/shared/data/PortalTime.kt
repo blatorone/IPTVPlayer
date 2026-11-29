@@ -145,3 +145,6 @@ fun currentYear(): Int = kotlin.time.Clock.System.now().toLocalDateTime(TimeZone
 
 /** "20:15": a guide time in the device's time zone. */
 fun guideTime(seconds: Long): String = formatLocalTime(seconds, "HH:mm")
+
+/** How far back the guide keeps shows: one day (plus [hours] ahead, e.g. 24 + 24 = 48 hours). */
+const val GUIDE_PAST_SECONDS = 24 * 3_600L

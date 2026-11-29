@@ -226,3 +226,17 @@ fun HiddenCategoryIcon() {
 /** A channel or category logo, drawn by the platform's image loader. */
 @Composable
 fun ChannelLogo(address: String?, modifier: Modifier = Modifier) = LocalChannelLogo.current(address, modifier)
+
+/** Draws a poster or picture from its address; each platform provides its image loader. */
+val LocalPortalImage = staticCompositionLocalOf<@Composable (String?, Modifier, androidx.compose.ui.layout.ContentScale, Int) -> Unit> {
+    { _, _, _, _ -> }
+}
+
+/** A poster or picture of a portal, drawn by the platform's image loader. */
+@Composable
+fun PortalImage(
+    address: String?,
+    modifier: Modifier,
+    contentScale: androidx.compose.ui.layout.ContentScale = androidx.compose.ui.layout.ContentScale.Crop,
+    maxPixels: Int = 384
+) = LocalPortalImage.current(address, modifier, contentScale, maxPixels)

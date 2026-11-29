@@ -196,6 +196,11 @@ actual class JSONObject {
         val parsed = JsonParser(text).document() as? JSONObject ?: throw JSONException("Not a JSON object")
         values.putAll(parsed.values)
     }
+    actual constructor(copyFrom: Map<*, *>) {
+        for ((key, value) in copyFrom) if (key != null) values[key.toString()] = wrap(value)
+    }
+    actual fun getString(name: String): String = jsonText(get(name))
+    actual fun getJSONArray(name: String): JSONArray = values[name] as? JSONArray ?: throw JSONException("No array for $name")
 
     actual fun opt(name: String): Any? = values[name]
     actual fun optString(name: String): String = values[name]?.let(::jsonText) ?: ""
@@ -232,6 +237,10 @@ actual class JSONArray {
     internal val items = ArrayList<Any?>()
 
     actual constructor()
+    actual constructor(copyFrom: Collection<*>) {
+        for (value in copyFrom) items.add(wrap(value))
+    }
+    actual fun getString(index: Int): String = items.getOrNull(index)?.let(::jsonText) ?: throw JSONException("No value at $index")
     actual fun length(): Int = items.size
     actual fun optJSONObject(index: Int): JSONObject? = items.getOrNull(index) as? JSONObject
     actual fun optString(index: Int): String = items.getOrNull(index)?.let(::jsonText) ?: ""
@@ -451,4 +460,13 @@ actual fun formatLocalTime(epochSeconds: Long, pattern: String): String {
     formatter.locale = platform.Foundation.NSLocale.currentLocale
     formatter.timeZone = platform.Foundation.NSTimeZone.localTimeZone
     return formatter.stringFromDate(platform.Foundation.NSDate.dateWithTimeIntervalSince1970(epochSeconds.toDouble()))
+}
+
+/** Like org.json: maps and collections inside become JSON objects and arrays. */
+private fun wrap(value: Any?): Any? = when (value) {
+    null -> JsonNullValue
+    is JSONObject, is JSONArray, is String, is Number, is Boolean -> value
+    is Map<*, *> -> JSONObject(value)
+    is Collection<*> -> JSONArray(value)
+    else -> value.toString()
 }

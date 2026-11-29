@@ -47,6 +47,9 @@ expect suspend fun portalChannelStream(url: String, mac: String, token: String, 
 expect class JSONObject {
     constructor()
     constructor(text: String)
+    constructor(copyFrom: Map<*, *>)
+    fun getString(name: String): String
+    fun getJSONArray(name: String): JSONArray
     fun opt(name: String): Any?
     fun optString(name: String): String
     fun optInt(name: String, fallback: Int): Int
@@ -64,6 +67,8 @@ expect class JSONObject {
 /** JSON array (org.json.JSONArray on Android). */
 expect class JSONArray {
     constructor()
+    constructor(copyFrom: Collection<*>)
+    fun getString(index: Int): String
     fun length(): Int
     fun optJSONObject(index: Int): JSONObject?
     fun optString(index: Int): String

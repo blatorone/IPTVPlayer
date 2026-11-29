@@ -33,9 +33,6 @@ private const val GUIDE_PARSE_LIMIT = 256L * 1024 * 1024
 internal fun guideSourceUri(input: String): URI? = runCatching { URI(input.trim()) }.getOrNull()
     ?.takeIf { it.scheme in setOf("http", "https") && it.host != null && it.userInfo == null && it.fragment == null }
 
-/** How far back the guide keeps shows: one day (plus [hours] ahead, e.g. 24 + 24 = 48 hours). */
-internal const val GUIDE_PAST_SECONDS = 24 * 3_600L
-
 internal fun List<PortalProgramme>.guideWindow(now: Long, hours: Int): List<PortalProgramme> =
     filter { item ->
         val start = item.startSeconds ?: return@filter true

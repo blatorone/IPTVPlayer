@@ -1,8 +1,8 @@
-package com.iptvplayer.app
+package com.iptvplayer.shared.ui
 
 import com.iptvplayer.shared.data.*
+import com.iptvplayer.shared.resources.*
 
-import com.iptvplayer.shared.ui.*
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
@@ -57,15 +57,12 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.isSpecified
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
@@ -76,7 +73,7 @@ private const val GUIDE_WINDOW = 4 * GUIDE_INTERVAL
 private const val EARLIEST_GUIDE_OFFSET = -(GUIDE_PAST_SECONDS / GUIDE_WINDOW) * GUIDE_WINDOW
 
 /** Time window and filter of the guide; shared by the grid and the controls in the top bar. */
-internal class GuideWindow(offset: Long = 0L, onlyPinned: Boolean = false) {
+class GuideWindow(offset: Long = 0L, onlyPinned: Boolean = false) {
     var offset by mutableLongStateOf(offset)
     var onlyPinned by mutableStateOf(onlyPinned)
 
@@ -89,7 +86,7 @@ internal class GuideWindow(offset: Long = 0L, onlyPinned: Boolean = false) {
 }
 
 @Composable
-internal fun rememberGuideWindow(): GuideWindow = rememberSaveable(saver = GuideWindow.Saver) { GuideWindow() }
+fun rememberGuideWindow(): GuideWindow = rememberSaveable(saver = GuideWindow.Saver) { GuideWindow() }
 
 /**
  * Portals often deliver overlapping or duplicated entries (the same show twice with shifted
@@ -97,10 +94,10 @@ internal fun rememberGuideWindow(): GuideWindow = rememberSaveable(saver = Guide
  * starts collapse to the entry with the most information, and every show ends at the latest
  * where the next one begins. Entries without a start time stay at the end unchanged.
  */
-internal fun normalizeSchedule(schedule: List<PortalProgramme>): List<PortalProgramme> {
+fun normalizeSchedule(schedule: List<PortalProgramme>): List<PortalProgramme> {
     val timed = schedule.filter { it.startSeconds != null }
     if (timed.size < 2) return schedule
-    val unique = timed.groupBy { it.startSeconds!! }.toSortedMap().values.map { same ->
+    val unique = timed.groupBy { it.startSeconds!! }.entries.sortedBy { it.key }.map { it.value }.map { same ->
         same.maxWith(compareBy<PortalProgramme>({ it.title.isNotBlank() }, { it.description?.length ?: 0 }, { it.endSeconds ?: 0 }))
     }
     val cleaned = unique.mapIndexed { index, programme ->
@@ -116,16 +113,16 @@ private fun latestGuideOffset(horizonHours: Int): Long = ((horizonHours * 3_600L
 /** Früher / Jetzt / Später / Nur vorgemerkte, shown in the top bar next to the category. */
 @Composable
 @Suppress("ModifierParameter") // [entry] goes to the first button (focus entry), not to the row
-internal fun GuideWindowControls(window: GuideWindow, horizonHours: Int, entry: Modifier) {
+fun GuideWindowControls(window: GuideWindow, horizonHours: Int, entry: Modifier) {
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        MenuButton(stringResource(R.string.guide_previous_window), entry) {
+        MenuButton(stringResource(Res.string.guide_previous_window), entry) {
             window.offset = (window.offset - GUIDE_WINDOW).coerceAtLeast(EARLIEST_GUIDE_OFFSET)
         }
-        MenuButton(stringResource(R.string.guide_now), entry, selected = window.offset == 0L) { window.offset = 0 }
-        MenuButton(stringResource(R.string.guide_next_window), entry) {
+        MenuButton(stringResource(Res.string.guide_now), entry, selected = window.offset == 0L) { window.offset = 0 }
+        MenuButton(stringResource(Res.string.guide_next_window), entry) {
             window.offset = (window.offset + GUIDE_WINDOW).coerceAtMost(latestGuideOffset(horizonHours))
         }
-        MenuButton(stringResource(R.string.guide_pinned_only), entry, selected = window.onlyPinned) {
+        MenuButton(stringResource(Res.string.guide_pinned_only), entry, selected = window.onlyPinned) {
             window.onlyPinned = !window.onlyPinned
         }
     }
@@ -133,7 +130,7 @@ internal fun GuideWindowControls(window: GuideWindow, horizonHours: Int, entry: 
 private data class GuideSlot(val programme: PortalProgramme, val from: Long, val stop: Long)
 
 @Composable
-internal fun ProgrammeTimeline(
+fun ProgrammeTimeline(
     channels: List<StalkerChannel>,
     pinnedIds: Set<String>,
     highlighted: StalkerChannel?,
@@ -164,10 +161,10 @@ internal fun ProgrammeTimeline(
     var onlyPinned by window::onlyPinned
     var offset by window::offset
     var details by remember { mutableStateOf<Pair<StalkerChannel, PortalProgramme?>?>(null) }
-    val now by produceState(Instant.now().epochSecond) {
+    val now by produceState(currentTimeMillis() / 1_000) {
         while (true) {
             delay(30_000)
-            value = Instant.now().epochSecond
+            value = currentTimeMillis() / 1_000
         }
     }
     val start = now - now % GUIDE_INTERVAL + offset
@@ -236,7 +233,7 @@ internal fun ProgrammeTimeline(
         verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp)
     ) {
     if (displayed.isEmpty()) {
-        Text(stringResource(if (onlyPinned) R.string.guide_no_pinned else R.string.no_channels))
+        Text(stringResource(if (onlyPinned) Res.string.guide_no_pinned else Res.string.no_channels))
         return@Column
     }
     Row(
@@ -264,7 +261,7 @@ internal fun ProgrammeTimeline(
         val seen = HashMap<String, Int>()
         displayed.map { channel ->
             val base = channel.name + "0000" + channel.id
-            val count = seen.merge(base, 1, Int::plus) ?: 1
+            val count = ((seen[base] ?: 0) + 1).also { seen[base] = it }
             if (count == 1) base else base + "0000" + count
         }
     }
@@ -373,7 +370,7 @@ internal fun ProgrammeTimeline(
                     }
                     if (channel.id != null) {
                         MenuButton(
-                            stringResource(if (programmeKey(channel) in pinnedIds) R.string.epg_unpin else R.string.epg_pin),
+                            stringResource(if (programmeKey(channel) in pinnedIds) Res.string.epg_unpin else Res.string.epg_pin),
                             Modifier
                         ) { onTogglePin(channel) }
                     }
@@ -381,11 +378,11 @@ internal fun ProgrammeTimeline(
             },
             confirmButton = {
                 TextButton(onClick = { details = null; onPlay(channel) }) {
-                    Text(stringResource(R.string.play_selected_channel))
+                    Text(stringResource(Res.string.play_selected_channel))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { details = null }) { Text(stringResource(android.R.string.cancel)) }
+                TextButton(onClick = { details = null }) { Text(stringResource(Res.string.dialog_cancel)) }
             }
         )
     }
@@ -443,7 +440,7 @@ private fun GuideChannelCell(
             Modifier.width(if (compact) 22.dp else 28.dp).height(if (compact) 18.dp else 24.dp)
         )
         Text(
-            if (hidden) stringResource(R.string.hidden_category_label, channel.name) else channel.name,
+            if (hidden) stringResource(Res.string.hidden_category_label, channel.name) else channel.name,
             Modifier.weight(1f).then(if (hidden) Modifier.alpha(0.55f) else Modifier),
             style = (if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium)
                 .scaled(appearance.textSize.factor),
@@ -554,7 +551,7 @@ private fun TimelineRow(
                 contentAlignment = Alignment.CenterStart
             ) {
                 Text(
-                    stringResource(if (loading) R.string.guide_loading else R.string.no_guide),
+                    stringResource(if (loading) Res.string.guide_loading else Res.string.no_guide),
                     Modifier.padding(horizontal = 8.dp),
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.onSurfaceVariant,
@@ -610,9 +607,8 @@ private fun TextStyle.scaled(factor: Float): TextStyle =
 
 /** "Mi., 03:12 · 25.11.2026": weekday and date of the shown window, current clock time. */
 private fun guideDate(windowStart: Long, now: Long): String {
-    val zone = ZoneId.systemDefault()
-    val day = DateTimeFormatter.ofPattern("EEE.,").withZone(zone).format(Instant.ofEpochSecond(windowStart)).replace("..", ".")
-    val clock = DateTimeFormatter.ofPattern("HH:mm").withZone(zone).format(Instant.ofEpochSecond(now))
-    val date = DateTimeFormatter.ofPattern("dd.MM.yyyy").withZone(zone).format(Instant.ofEpochSecond(windowStart))
+    val day = formatLocalTime(windowStart, "EEE.,").replace("..", ".")
+    val clock = formatLocalTime(now, "HH:mm")
+    val date = formatLocalTime(windowStart, "dd.MM.yyyy")
     return "$day $clock · $date"
 }

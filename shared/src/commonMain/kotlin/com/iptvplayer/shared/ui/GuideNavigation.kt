@@ -1,8 +1,8 @@
-package com.iptvplayer.app
+package com.iptvplayer.shared.ui
 
 import com.iptvplayer.shared.data.*
+import com.iptvplayer.shared.resources.*
 
-import com.iptvplayer.shared.ui.*
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -24,15 +24,15 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 
-internal enum class GuidePanel { GRID, CHANNELS, CATEGORIES, MENU, DETAILS }
+enum class GuidePanel { GRID, CHANNELS, CATEGORIES, MENU, DETAILS }
 
-internal enum class GuideInput(val label: Int) {
-    REMOTE_LEFT(R.string.control_left), REMOTE_RIGHT(R.string.control_right),
-    SWIPE_LEFT(R.string.control_swipe_left), SWIPE_RIGHT(R.string.control_swipe_right),
-    REMOTE_UP(R.string.control_up), REMOTE_DOWN(R.string.control_down),
-    SWIPE_UP(R.string.control_swipe_up), SWIPE_DOWN(R.string.control_swipe_down),
-    LONG_BACK(R.string.control_long_back), TAP(R.string.control_tap),
-    PLAY_PAUSE(R.string.control_media_key), BACK(R.string.navigation_back);
+enum class GuideInput(val label: org.jetbrains.compose.resources.StringResource) {
+    REMOTE_LEFT(Res.string.control_left), REMOTE_RIGHT(Res.string.control_right),
+    SWIPE_LEFT(Res.string.control_swipe_left), SWIPE_RIGHT(Res.string.control_swipe_right),
+    REMOTE_UP(Res.string.control_up), REMOTE_DOWN(Res.string.control_down),
+    SWIPE_UP(Res.string.control_swipe_up), SWIPE_DOWN(Res.string.control_swipe_down),
+    LONG_BACK(Res.string.control_long_back), TAP(Res.string.control_tap),
+    PLAY_PAUSE(Res.string.control_media_key), BACK(Res.string.navigation_back);
 
     val vertical get() = this in verticalInputs
 
@@ -40,15 +40,15 @@ internal enum class GuideInput(val label: Int) {
     val touch get() = this in touchInputs
 
     /** What the input does without an own assignment (shown instead of "Standard"). */
-    val defaultLabel: Int get() = when (this) {
-        REMOTE_LEFT, SWIPE_LEFT -> R.string.control_default_left
-        REMOTE_RIGHT, SWIPE_RIGHT -> R.string.control_default_right
-        REMOTE_UP, SWIPE_UP -> R.string.control_next_channel
-        REMOTE_DOWN, SWIPE_DOWN -> R.string.control_previous_channel
-        LONG_BACK -> R.string.control_default_long_back
-        TAP -> R.string.control_show_controls
-        PLAY_PAUSE -> R.string.control_play_pause
-        BACK -> R.string.navigation_back
+    val defaultLabel: org.jetbrains.compose.resources.StringResource get() = when (this) {
+        REMOTE_LEFT, SWIPE_LEFT -> Res.string.control_default_left
+        REMOTE_RIGHT, SWIPE_RIGHT -> Res.string.control_default_right
+        REMOTE_UP, SWIPE_UP -> Res.string.control_next_channel
+        REMOTE_DOWN, SWIPE_DOWN -> Res.string.control_previous_channel
+        LONG_BACK -> Res.string.control_default_long_back
+        TAP -> Res.string.control_show_controls
+        PLAY_PAUSE -> Res.string.control_play_pause
+        BACK -> Res.string.navigation_back
     }
 
     private companion object {
@@ -57,22 +57,22 @@ internal enum class GuideInput(val label: Int) {
     }
 }
 
-internal enum class ControlAction(val label: Int) {
-    DEFAULT(R.string.control_default),
-    BACK(R.string.navigation_back),
-    CHANNELS(R.string.channels),
-    CATEGORIES(R.string.back_to_categories),
-    MENU(R.string.guide_main_menu),
-    DETAILS(R.string.control_programme_details),
-    FULLSCREEN(R.string.control_fullscreen),
-    PLAY_PAUSE(R.string.control_play_pause),
-    STOP(R.string.stop_playback),
-    CONTROLS(R.string.control_show_controls),
-    NEXT_CHANNEL(R.string.control_next_channel), PREVIOUS_CHANNEL(R.string.control_previous_channel)
+enum class ControlAction(val label: org.jetbrains.compose.resources.StringResource) {
+    DEFAULT(Res.string.control_default),
+    BACK(Res.string.navigation_back),
+    CHANNELS(Res.string.channels),
+    CATEGORIES(Res.string.back_to_categories),
+    MENU(Res.string.guide_main_menu),
+    DETAILS(Res.string.control_programme_details),
+    FULLSCREEN(Res.string.control_fullscreen),
+    PLAY_PAUSE(Res.string.control_play_pause),
+    STOP(Res.string.stop_playback),
+    CONTROLS(Res.string.control_show_controls),
+    NEXT_CHANNEL(Res.string.control_next_channel), PREVIOUS_CHANNEL(Res.string.control_previous_channel)
 }
 
 @Composable
-internal fun Modifier.guideNavigationInput(
+fun Modifier.guideNavigationInput(
     interceptRemote: (GuideInput) -> Boolean = { !it.vertical },
     interceptGesture: (GuideInput) -> Boolean = { !it.vertical },
     onInput: (GuideInput) -> Unit
@@ -124,7 +124,7 @@ internal fun Modifier.guideNavigationInput(
     }
 }
 
-internal fun Modifier.onHorizontalRemote(
+fun Modifier.onHorizontalRemote(
     allowRight: Boolean = true,
     onDirection: (right: Boolean) -> Unit
 ): Modifier = composed {
@@ -148,7 +148,7 @@ internal fun Modifier.onHorizontalRemote(
     }
 }
 
-internal fun guideChannelCategory(
+fun guideChannelCategory(
     selected: String?,
     visible: List<String>,
     categories: Map<String, List<StalkerChannel>>,
@@ -157,7 +157,7 @@ internal fun guideChannelCategory(
     ?: visible.firstOrNull { reference != null && reference in categories[it].orEmpty() }
     ?: visible.firstOrNull()
 
-internal fun GuidePanel.after(input: GuideInput): GuidePanel = when (input) {
+fun GuidePanel.after(input: GuideInput): GuidePanel = when (input) {
     GuideInput.REMOTE_LEFT, GuideInput.SWIPE_LEFT -> when (this) {
         GuidePanel.DETAILS -> GuidePanel.GRID
         GuidePanel.GRID -> GuidePanel.CHANNELS
@@ -181,7 +181,7 @@ internal fun GuidePanel.after(input: GuideInput): GuidePanel = when (input) {
     else -> this
 }
 
-internal fun GuidePanel.afterSeriesOverlay(input: GuideInput): GuidePanel = when (input) {
+fun GuidePanel.afterSeriesOverlay(input: GuideInput): GuidePanel = when (input) {
     GuideInput.REMOTE_LEFT, GuideInput.SWIPE_LEFT -> when (this) {
         GuidePanel.GRID -> GuidePanel.CHANNELS
         GuidePanel.CHANNELS -> GuidePanel.CATEGORIES
@@ -195,7 +195,7 @@ internal fun GuidePanel.afterSeriesOverlay(input: GuideInput): GuidePanel = when
     else -> this
 }
 
-internal fun GuidePanel.afterProgrammeGuide(input: GuideInput): GuidePanel = when (input) {
+fun GuidePanel.afterProgrammeGuide(input: GuideInput): GuidePanel = when (input) {
     GuideInput.REMOTE_LEFT, GuideInput.SWIPE_LEFT -> when (this) {
         GuidePanel.DETAILS -> GuidePanel.GRID
         GuidePanel.GRID -> GuidePanel.CATEGORIES

@@ -106,3 +106,26 @@ Siehe ARCHITECTURE.md, Abschnitt „Gemeinsamer Code für Android und iOS“. Je
 4. **Wiedergabe:** Player-Schnittstelle; Android wie bisher, iOS mit AVPlayer/VLCKit; Zeitversatz, Nächste Folge, Intro/Abspann, Senderwechsel, Ton-/Untertitelwahl.
 5. **Dienste:** Trakt, TMDB, Kindersicherung, Profile, Sicherung (SWB1/SWB2), Diagnose, Fernverwaltung; Android-only bleiben Autostart, APK-Updates, Smart Home (iOS später prüfen).
 6. **Abschluss:** SwiftUI-Fassung entfernen, iOS-Rahmen auf `ComposeUIViewController` reduzieren, Dokumente nachziehen.
+
+### Stand 29.11.2026 (morgens)
+
+- **Etappe 1 erledigt:**
+  - Compose Multiplatform ist eingebaut.
+  - Die Texte kommen aus `app/res`, die Vektorsymbole ebenfalls; `@android:color`-Verweise werden beim Kopieren umgeschrieben.
+  - Gemeinsam sind: Farben und Verläufe, Logo, MenuButton, SettingRow und Schalter sowie die Farbauswahl.
+- **Etappe 2 weitgehend erledigt:**
+  - Gemeinsam sind: StalkerPortal, SavedPortal, Zusammenführung, Länder- und Kategorie-Erkennung, Sender-Beschreibungen, Programmzeiten und der Einstellungsspeicher `KeyValueStore`.
+  - Grundbausteine je Plattform in `PortalPlatform*.kt`.
+  - **Offen:** XMLTV-Leser, verschlüsselte Portal-Bibliothek (Keystore), Sicherung, Fortschritt, Trakt/TMDB.
+- **Etappe 3 begonnen:**
+  - Gemeinsam sind: Programm-Guide (ProgrammeTimeline), Guide-Steuerung, Senderliste im Vollbild, Guide-Darstellung, Katalog-Dialoge, Jahresfilter und Film-Kategorien.
+  - **Offen:** TitleBrowser (braucht TMDB-Typen, `germanDescription`), Sender-Menü-Dialog sowie die Seiten aus `MainActivity.kt`.
+- **iOS nutzt schon:**
+  - die gemeinsame Farbauswahl,
+  - die Akzentfarben,
+  - die Portal-Anbindung (`IosPortal`),
+  - den Programm-Guide (`IosGuide`, ab 0.7.0).
+- **Prüfwege:**
+  - Android-Tests und Lint.
+  - TV-Emulator `Television_4K` für Starttests, ohne die Geräte des Nutzers zu wecken.
+  - `.github/workflows/shared-ios-check.yml` übersetzt `shared/` schnell für iOS.

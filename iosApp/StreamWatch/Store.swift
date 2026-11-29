@@ -19,6 +19,8 @@ final class Store: ObservableObject {
     /// Channel lists of the other active portals: the same channel is tried there when the chosen
     /// portal does not deliver it (like the merged portals on Android).
     @Published private(set) var otherChannels: [String: [Channel]] = [:]
+    /// Categories of the other active portals (for the merged Live-TV list).
+    @Published private(set) var otherGenres: [String: [Genre]] = [:]
     private var othersLoading = false
 
     init() {
@@ -112,13 +114,25 @@ final class Store: ObservableObject {
             let age = (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate).map { Date().timeIntervalSince($0) } ?? .infinity
             if let data = try? Data(contentsOf: url), let cache = try? JSONDecoder().decode(Cache.self, from: data) {
                 otherChannels[portal.id] = cache.channels
+                otherGenres[portal.id] = cache.genres
                 if age < 86_400 { continue }
             }
             guard let client = try? client(for: portal), let list = try? await client.channels() else { continue }
             let genreList = (try? await client.genres()) ?? []
             otherChannels[portal.id] = list
+            otherGenres[portal.id] = genreList
             if let data = try? JSONEncoder().encode(Cache(genres: genreList, channels: list)) { try? data.write(to: url, options: .atomic) }
         }
+    }
+
+    /// All active portals with their channels and categories (the chosen one first), for merging.
+    func liveSources() -> [(portal: Portal, channels: [Channel], genres: [Genre])] {
+        var list: [(portal: Portal, channels: [Channel], genres: [Genre])] = []
+        if let selected = selectedPortal, !channels.isEmpty { list.append((selected, channels, genres)) }
+        for portal in portals where portal.enabled && portal.id != selectedPortalId {
+            if let others = otherChannels[portal.id], !others.isEmpty { list.append((portal, others, otherGenres[portal.id] ?? [])) }
+        }
+        return list
     }
 
     /// The same channel (by name) at the other active portals, as stream links to try in turn.

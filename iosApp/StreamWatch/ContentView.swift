@@ -163,6 +163,7 @@ struct LiveView: View {
     @ObservedObject var store: Store
     @StateObject private var preview = LivePreview()
     @StateObject private var guide = GuideStore()
+    @StateObject private var merge = LiveMerge()
     @State private var category: CategoryEntry?
     @State private var highlighted: Channel?
     @State private var fullscreen: Channel?
@@ -254,7 +255,9 @@ struct LiveView: View {
                     Text(store.loading ? "Sender werden geladen …" : "Noch keine Sender geladen.").foregroundStyle(Theme.onSurfaceVariant).padding()
                         .frame(maxWidth: .infinity, alignment: .topLeading)
                 } else if let portal = store.selectedPortal {
-                    SharedGuideView(portal: portal, channels: category?.channels ?? [], playingId: preview.channel?.streamId,
+                    let shown = category?.channels ?? []
+                    SharedGuideView(portal: portal, channels: shown, playingId: preview.channel?.streamId,
+                                    sources: shown.map { merge.streams(of: $0).first?.portal ?? portal },
                                     onHighlight: { highlighted = $0 }, onPlay: { tap($0) })
                         .id(portal.id)
                 }
@@ -269,16 +272,19 @@ struct LiveView: View {
         .task {
             if store.channels.isEmpty { await store.refresh() }
             await store.loadOtherPortals()
+            await merge.rebuild(store: store)
         }
+        .onChange(of: store.otherChannels.count) { _ in Task { await merge.rebuild(store: store) } }
+        .onChange(of: merge.categories.count) { _ in if category == nil || !categories.contains(where: { $0.id == category?.id }) { category = categories.first } }
         .onAppear { guide.reset(for: store.selectedPortal) }
         .onChange(of: store.selectedPortalId) { _ in guide.reset(for: store.selectedPortal) }
-        .onChange(of: store.channels.count) { _ in if category == nil || !categories.contains(where: { $0.id == category?.id }) { category = categories.first } }
+        .onChange(of: store.channels.count) { _ in Task { await merge.rebuild(store: store) }; if category == nil || !categories.contains(where: { $0.id == category?.id }) { category = categories.first } }
         .onAppear { if category == nil { category = categories.first } }
         .onDisappear { preview.stop() }
         .fullScreenCover(item: $fullscreen, onDismiss: { if let channel = highlighted { start(channel) } }) { channel in
-            if let portal = store.selectedPortal, let client = try? store.client(for: portal) {
-                PlayerView(title: channel.name, zap: { step in zap(step, client: client) },
-                           fallbacks: store.alternatives(for: channel)) { try await client.streamURL(for: channel) }
+            if let links = links(for: channel) {
+                PlayerView(title: channel.name, zap: { step in zap(step) },
+                           fallbacks: links.fallbacks) { try await links.primary() }
             }
         }
     }
@@ -291,17 +297,30 @@ struct LiveView: View {
     }
 
     private func start(_ channel: Channel) {
-        guard let portal = store.selectedPortal, let client = try? store.client(for: portal) else { return }
-        preview.play(channel, client: client, fallbacks: store.alternatives(for: channel))
+        guard let links = links(for: channel) else { return }
+        preview.play(channel, primary: links.primary, fallbacks: links.fallbacks)
+    }
+
+    /// The stream links of a channel: with several portals all its streams of the merged list (best
+    /// first, the others are tried in turn), otherwise the chosen portal and the same name elsewhere.
+    private func links(for channel: Channel) -> (primary: () async throws -> URL, fallbacks: [() async throws -> URL])? {
+        let resolvers = merge.streams(of: channel).compactMap { entry -> (() async throws -> URL)? in
+            guard let client = try? store.client(for: entry.portal) else { return nil }
+            return { try await client.streamURL(for: entry.channel) }
+        }
+        if let first = resolvers.first { return (first, Array(resolvers.dropFirst())) }
+        guard let portal = store.selectedPortal, let client = try? store.client(for: portal) else { return nil }
+        return ({ try await client.streamURL(for: channel) }, store.alternatives(for: channel))
     }
 
     /// Full screen: swipe up = next channel, down = previous one (in the open category), like Android.
-    private func zap(_ step: Int, client: StalkerClient) -> (String, () async throws -> URL, [() async throws -> URL])? {
+    private func zap(_ step: Int) -> (String, () async throws -> URL, [() async throws -> URL])? {
         let list = category?.channels ?? []
         guard let current = highlighted, let index = list.firstIndex(of: current), !list.isEmpty else { return nil }
         let next = list[(index + step + list.count) % list.count]
         highlighted = next
-        return (next.name, { try await client.streamURL(for: next) }, store.alternatives(for: next))
+        guard let links = links(for: next) else { return nil }
+        return (next.name, links.primary, links.fallbacks)
     }
 
     private func openFullscreen(_ channel: Channel) {
@@ -311,6 +330,8 @@ struct LiveView: View {
 
     /// "Alle Sender", then the categories in the portal's order; channels without a category last.
     private var categories: [CategoryEntry] {
+        // Several portals: the merged list with the categories of the Android app.
+        if !merge.categories.isEmpty { return merge.categories }
         guard !store.channels.isEmpty else { return [] }
         let byGenre = Dictionary(grouping: store.channels) { $0.genreId ?? "" }
         var list = [CategoryEntry(genre: Genre(id: "*", name: "Alle Sender"), channels: store.channels)]
@@ -332,6 +353,10 @@ final class LivePreview: ObservableObject {
     private var task: Task<Void, Never>?
 
     func play(_ channel: Channel, client: StalkerClient, fallbacks: [() async throws -> URL] = []) {
+        play(channel, primary: { try await client.streamURL(for: channel) }, fallbacks: fallbacks)
+    }
+
+    func play(_ channel: Channel, primary: @escaping () async throws -> URL, fallbacks: [() async throws -> URL] = []) {
         stop()
         self.channel = channel
         loading = true
@@ -339,7 +364,6 @@ final class LivePreview: ObservableObject {
             do {
                 var url: URL?
                 var lastError: Error?
-                let primary: () async throws -> URL = { try await client.streamURL(for: channel) }
                 for resolve in [primary] + fallbacks {
                     do { url = try await resolve(); break } catch { lastError = error }
                 }
@@ -565,6 +589,8 @@ struct SharedGuideView: UIViewControllerRepresentable {
     let portal: Portal
     let channels: [Channel]
     let playingId: String?
+    /// The portal of each channel (merged list: the portal of its first stream); empty: all from [portal].
+    var sources: [Portal] = []
     let onHighlight: (Channel) -> Void
     let onPlay: (Channel) -> Void
 
@@ -584,15 +610,23 @@ struct SharedGuideView: UIViewControllerRepresentable {
                              onHighlight: { coordinator.onHighlight?(Channel(shared: $0)) },
                              onPlay: { coordinator.onPlay?(Channel(shared: $0)) })
         coordinator.guide = guide
-        guide.show(list: channels.map(\.sharedChannel))
+        hand(channels, to: guide)
         guide.setPlaying(id: playingId)
         return guide.controller(accentKey: Theme.accentKey)
+    }
+
+    private func hand(_ channels: [Channel], to guide: IosGuide) {
+        if sources.count == channels.count && !channels.isEmpty {
+            guide.showFrom(list: channels.map { $0.sharedChannel }, addresses: sources.map { $0.address }, macs: sources.map { $0.mac })
+        } else {
+            guide.show(list: channels.map { $0.sharedChannel })
+        }
     }
 
     func updateUIViewController(_ controller: UIViewController, context: Context) {
         context.coordinator.onHighlight = onHighlight
         context.coordinator.onPlay = onPlay
-        context.coordinator.guide?.show(list: channels.map(\.sharedChannel))
+        if let guide = context.coordinator.guide { hand(channels, to: guide) }
         context.coordinator.guide?.setPlaying(id: playingId)
     }
 }

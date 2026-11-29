@@ -35,6 +35,23 @@ class IosGuide(
     private var playing by mutableStateOf<StalkerChannel?>(null)
     private val programmes = mutableStateMapOf<String, List<PortalProgramme>>()
     private val requested = HashSet<String>()
+    // Merged channels: each channel's guide comes from the portal of its first stream.
+    private val channelPortals = HashMap<String, Pair<String, String>>()
+    private val portals = HashMap<Pair<String, String>, StalkerPortal?>()
+
+    /** Like [show], with the portal (address, MAC) each channel belongs to. */
+    fun showFrom(list: List<StalkerChannel>, addresses: List<String>, macs: List<String>) {
+        list.forEachIndexed { index, channel ->
+            val id = channel.id ?: return@forEachIndexed
+            if (index < addresses.size && index < macs.size) channelPortals[id] = addresses[index] to macs[index]
+        }
+        show(list)
+    }
+
+    private fun portalFor(id: String): StalkerPortal? {
+        val key = channelPortals[id] ?: return portal
+        return portals.getOrPut(key) { runCatching { StalkerPortal(key.first, key.second) }.getOrNull() }
+    }
 
     /** The channels to show (the open category); kept when the same ones come again. */
     fun show(list: List<StalkerChannel>) {
@@ -85,9 +102,9 @@ class IosGuide(
 
     /** The guide of the visible channels, like the Android app (whole guide first, then per channel). */
     private suspend fun load(visible: List<StalkerChannel>) {
-        val client = portal ?: return
         for (channel in visible) {
             val id = channel.id ?: continue
+            val client = portalFor(id) ?: continue
             if (!requested.add(id)) continue
             try {
                 programmes[id] = normalizeSchedule(client.loadProgramme(channel, client.openSession()))

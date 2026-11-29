@@ -1,5 +1,7 @@
 package com.iptvplayer.app
 
+import com.iptvplayer.shared.data.*
+
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
 

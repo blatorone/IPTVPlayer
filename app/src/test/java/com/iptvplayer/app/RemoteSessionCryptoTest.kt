@@ -1,5 +1,7 @@
 package com.iptvplayer.app
 
+import com.iptvplayer.shared.data.*
+
 import com.iptvplayer.app.RemoteSessionCrypto.Role
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals

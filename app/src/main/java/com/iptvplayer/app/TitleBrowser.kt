@@ -1,5 +1,7 @@
 package com.iptvplayer.app
 
+import com.iptvplayer.shared.data.*
+
 import com.iptvplayer.shared.ui.*
 
 import androidx.compose.foundation.horizontalScroll
@@ -608,7 +610,7 @@ internal fun SeriesSeasons(
 
 @Composable
 private fun seasonLabel(season: PortalSeason, series: PortalTitle): String = when {
-    season.number != null -> stringResource(R.string.season_number, season.number)
+    season.number != null -> stringResource(R.string.season_number, season.number!!)
     season.title.name != series.name -> season.title.name
     else -> stringResource(R.string.unnumbered_season)
 }

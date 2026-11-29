@@ -1,5 +1,7 @@
 package com.iptvplayer.app
 
+import com.iptvplayer.shared.data.*
+
 import com.iptvplayer.shared.ui.*
 
 import android.util.JsonReader
@@ -23,69 +25,8 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
-internal class StalkerChannel(
-    val name: String,
-    val command: String,
-    val genreId: String?,
-    val genreName: String?,
-    val id: String? = null,
-    val logo: String? = null,
-    val direct: Boolean = false,
-    val epgIdentity: String? = null,
-    val number: Long? = null
-)
 
-internal data class PortalProgramme(
-    val title: String,
-    val startSeconds: Long?,
-    val endSeconds: Long? = null,
-    val description: String? = null
-)
 
-internal class PortalRequestException(val status: Int) : IllegalStateException()
-internal class PortalAuthenticationException : IllegalStateException()
-internal class PortalHandshakeException : IllegalStateException()
-internal class InvalidPortalAddressException : IllegalArgumentException()
-internal class PortalChannelListException : IllegalStateException()
-internal class ChannelImport(val channels: List<StalkerChannel>, val partial: Boolean = false)
-internal data class PortalTitle(
-    val name: String,
-    val id: String? = null,
-    val command: String? = null,
-    val episode: String? = null,
-    val categoryId: String? = null,
-    val categoryName: String? = null,
-    val poster: String? = null,
-    val year: Int? = null,
-    val addedAt: Long? = null,
-    val description: String? = null,
-    val imdbId: String? = null,
-    val tmdbId: String? = null,
-    val popularity: Double? = null,
-    val service: String? = null,
-    val timing: EpisodeTiming = EpisodeTiming()
-)
-
-internal data class PortalGroup(val id: String, val name: String, val country: String? = null)
-internal data class PortalSeason(val number: Int?, val title: PortalTitle, val episodes: List<PortalTitle>)
-
-internal data class PortalCatalog(
-    val titles: List<PortalTitle>,
-    val total: Int?,
-    val nextPage: Int?,
-    val groups: List<PortalGroup> = emptyList()
-)
-
-internal fun normalizePortalMac(address: String): String {
-    val value = address.trim().uppercase(Locale.ROOT)
-    val hexPair = "[0-9A-F]{2}"
-    require(
-        value.matches(Regex("[0-9A-F]{12}")) ||
-            value.matches(Regex("(?:$hexPair:){5}$hexPair")) ||
-            value.matches(Regex("(?:$hexPair-){5}$hexPair"))
-    )
-    return value.filter { it != ':' && it != '-' }.chunked(2).joinToString(":")
-}
 
 internal enum class PortalSection(val type: String, val label: Int) {
     LIVE("itv", R.string.destination_live),

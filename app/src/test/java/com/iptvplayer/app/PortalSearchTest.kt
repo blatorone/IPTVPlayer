@@ -1,5 +1,7 @@
 package com.iptvplayer.app
 
+import com.iptvplayer.shared.data.*
+
 import com.iptvplayer.shared.matchesSearch
 import com.iptvplayer.shared.portalSearchTerm
 

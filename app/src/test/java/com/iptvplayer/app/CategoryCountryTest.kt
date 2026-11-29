@@ -1,5 +1,7 @@
 package com.iptvplayer.app
 
+import com.iptvplayer.shared.data.*
+
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

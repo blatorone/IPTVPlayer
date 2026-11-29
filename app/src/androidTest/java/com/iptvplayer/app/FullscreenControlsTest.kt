@@ -1,5 +1,7 @@
 package com.iptvplayer.app
 
+import com.iptvplayer.shared.data.*
+
 import android.view.KeyEvent
 import android.view.View
 import androidx.activity.ComponentActivity

@@ -1,5 +1,7 @@
 package com.iptvplayer.app
 
+import com.iptvplayer.shared.data.*
+
 import com.google.gson.stream.JsonReader
 import com.google.gson.stream.JsonWriter
 import java.io.ByteArrayInputStream

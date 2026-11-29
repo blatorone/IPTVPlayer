@@ -1,5 +1,7 @@
 package com.iptvplayer.app
 
+import com.iptvplayer.shared.data.*
+
 import com.iptvplayer.shared.ui.*
 import com.iptvplayer.shared.resources.*
 
@@ -7372,7 +7374,7 @@ private fun PlayerHome(
                 val nowSeconds = System.currentTimeMillis() / 1_000L
                 val programme = channel?.let(::effectiveProgrammes).orEmpty().firstOrNull { item ->
                     val from = item.startSeconds ?: return@firstOrNull false
-                    from <= nowSeconds && (item.endSeconds == null || nowSeconds < item.endSeconds)
+                    from <= nowSeconds && item.endSeconds.let { end -> end == null || nowSeconds < end }
                 } ?: channel?.let(::effectiveProgrammes).orEmpty().firstOrNull()
                 if (channel != null) Surface(
                     modifier = Modifier.align(Alignment.TopStart).padding(20.dp).fillMaxWidth(0.46f),
@@ -9300,7 +9302,7 @@ private fun PlayerHome(
                                 firstEpisodeLabel = firstEpisode?.let { (season, episode) ->
                                     val number = episode.episode
                                     if (season.number == null || number.isNullOrBlank()) stringResource(R.string.play_first_episode)
-                                    else stringResource(R.string.play_numbered_episode, season.number, number)
+                                    else stringResource(R.string.play_numbered_episode, season.number!!, number)
                                 },
                                 focusPrimary = ui.focusTitlePrimary,
                                 onPrimaryFocused = { ui.focusTitlePrimary = false },

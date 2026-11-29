@@ -1,5 +1,7 @@
 package com.iptvplayer.app
 
+import com.iptvplayer.shared.data.*
+
 import com.iptvplayer.shared.ui.*
 
 internal enum class VodCategory(val label: Int, terms: String) {

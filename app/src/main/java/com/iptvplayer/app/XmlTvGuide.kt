@@ -73,7 +73,9 @@ internal fun List<PortalProgramme>.guideWindow(now: Long, hours: Int): List<Port
 
 internal data class XmlTvGuide(
     val schedules: Map<String, List<PortalProgramme>>,
-    val aliases: Map<String, Set<String>>
+    val aliases: Map<String, Set<String>>,
+    /** The channels' display names as the file writes them, each once (suggestions for "EPG-Name ändern"). */
+    val names: List<String> = emptyList()
 ) {
     fun programmes(channel: StalkerChannel, displayName: String, override: String? = null): List<PortalProgramme> {
         // A name set by the viewer (channel menu "EPG-Name ändern") wins: XMLTV id or display name.
@@ -179,6 +181,7 @@ private suspend fun parseXmlTv(input: InputStream, hours: Int): XmlTvGuide {
     check(parser.nextTag() == XmlPullParser.START_TAG && parser.name == "tv")
     val schedules = mutableMapOf<String, MutableList<PortalProgramme>>()
     val aliases = mutableMapOf<String, MutableSet<String>>()
+    val names = linkedMapOf<String, String>()
     val now = System.currentTimeMillis() / 1_000
     var admission = 0
     while (parser.next() != XmlPullParser.END_DOCUMENT) {
@@ -191,7 +194,9 @@ private suspend fun parseXmlTv(input: InputStream, hours: Int): XmlTvGuide {
                     !(parser.eventType == XmlPullParser.END_TAG && parser.depth == 2)
                 ) {
                     if (id.isNotEmpty() && parser.eventType == XmlPullParser.START_TAG && parser.name == "display-name") {
-                        aliases.getOrPut(normalizedLabel(parser.nextText())) { linkedSetOf() }.add(id)
+                        val shown = parser.nextText().trim()
+                        aliases.getOrPut(normalizedLabel(shown)) { linkedSetOf() }.add(id)
+                        if (shown.isNotEmpty()) names.putIfAbsent(normalizedLabel(shown), shown)
                     }
                 }
             }
@@ -223,5 +228,5 @@ private suspend fun parseXmlTv(input: InputStream, hours: Int): XmlTvGuide {
             }
         }
     }
-    return XmlTvGuide(schedules.mapValues { (_, items) -> items.distinct().sortedBy { it.startSeconds } }, aliases)
+    return XmlTvGuide(schedules.mapValues { (_, items) -> items.distinct().sortedBy { it.startSeconds } }, aliases, names.values.toList())
 }

@@ -20,8 +20,8 @@ android {
         applicationId = "com.iptvplayer.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 152
-        versionName = "2.0.3-beta.3"
+        versionCode = 153
+        versionName = "2.0.3-beta.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -62,6 +62,10 @@ dependencies {
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.hls)
     implementation(libs.media3.ui)
+    // Own FFmpeg audio decoder (LGPL, see libs/media3-decoder-ffmpeg-NOTICE.txt): DTS, TrueHD and
+    // Dolby on devices without a decoder of their own.
+    implementation(libs.media3.decoder)
+    implementation(files("libs/media3-decoder-ffmpeg.aar"))
     implementation(libs.zxing.core)
     implementation(libs.gson)
     implementation(libs.okhttp)

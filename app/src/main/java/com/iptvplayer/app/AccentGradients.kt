@@ -112,6 +112,13 @@ internal enum class AccentGradient(val label: Int, val start: Color, val end: Co
         /** Saved per account next to the plain colour; a gradient wins when one is set. */
         fun key(kids: Boolean) = if (kids) "accent_gradient_kids" else "accent_gradient"
         fun parse(name: String?) = entries.firstOrNull { it.name == name }
+
+        /** The saved gradient; without any colour chosen yet the "Beta iOS" gradient is the default. */
+        fun saved(preferences: android.content.SharedPreferences?, kids: Boolean): AccentGradient? {
+            val name = preferences?.getString(key(kids), null)
+            if (name == null && preferences?.contains(UserProfiles.accentKey(kids)) != true) return BETA_IOS
+            return parse(name)
+        }
     }
 }
 

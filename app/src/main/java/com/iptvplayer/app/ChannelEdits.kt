@@ -165,7 +165,10 @@ internal fun showMoveHint(context: Context, vertical: Boolean) {
 
 /** The menu of a channel: move, visibility, the XMLTV name. [guideName]: the name the guide uses without a change. */
 @Composable
-internal fun ChannelMenuDialog(channel: StalkerChannel, guideName: String, categoryChannels: List<StalkerChannel>, onDismiss: () -> Unit) {
+internal fun ChannelMenuDialog(
+    channel: StalkerChannel, guideName: String, categoryChannels: List<StalkerChannel>,
+    suggestions: () -> List<String> = { emptyList() }, onDismiss: () -> Unit
+) {
     val context = LocalContext.current
     var page by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val first = remember(page) { FocusRequester() }
@@ -200,7 +203,7 @@ internal fun ChannelMenuDialog(channel: StalkerChannel, guideName: String, categ
                     onDismiss()
                 }
             }
-            else -> {
+            2 -> {
                 var name by remember { mutableStateOf(ChannelEdits.epgName(channel) ?: guideName) }
                 Text(stringResource(R.string.epg_name_hint), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -216,6 +219,38 @@ internal fun ChannelMenuDialog(channel: StalkerChannel, guideName: String, categ
                 if (ChannelEdits.epgName(channel) != null) SettingRow(stringResource(R.string.epg_name_reset)) {
                     ChannelEdits.setEpgName(channel, null)
                     onDismiss()
+                }
+                SettingRow(stringResource(R.string.epg_name_from_source)) { page = 5 }
+            }
+            5 -> {
+                // Every name once (the same channel of several portals or files is one suggestion);
+                // names that share a word with the channel first.
+                var filter by remember { mutableStateOf("") }
+                val all = remember { suggestions().distinctBy { com.iptvplayer.shared.normalizedLabel(it) }.sortedBy { it.lowercase() } }
+                val words = remember { com.iptvplayer.shared.normalizedLabel(channel.name).split(' ').filter { it.length > 1 } }
+                val shown = remember(filter) {
+                    all.filter { filter.isBlank() || com.iptvplayer.shared.matchesSearch(it, filter) }
+                        .sortedByDescending { name -> words.count { it in com.iptvplayer.shared.normalizedLabel(name) } }
+                }
+                val current = ChannelEdits.epgName(channel)
+                OutlinedTextField(
+                    value = filter, onValueChange = { filter = it }, singleLine = true,
+                    label = { Text(stringResource(R.string.epg_name_filter)) },
+                    modifier = Modifier.fillMaxWidth().focusRequester(first)
+                )
+                if (shown.isEmpty()) Text(stringResource(R.string.epg_name_no_suggestions), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                androidx.compose.foundation.lazy.LazyColumn(
+                    Modifier.heightIn(max = 340.dp),
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)
+                ) {
+                    items(shown.size) { index ->
+                        val name = shown[index]
+                        SettingRow(name, selected = current != null && com.iptvplayer.shared.normalizedLabel(current) == com.iptvplayer.shared.normalizedLabel(name)) {
+                            ChannelEdits.setEpgName(channel, name.takeUnless { it.trim() == guideName })
+                            onDismiss()
+                        }
+                    }
                 }
             }
         }

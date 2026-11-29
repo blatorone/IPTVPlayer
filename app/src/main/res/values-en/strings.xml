@@ -549,7 +549,6 @@
     <string name="app_language_system">System language (%1$s)</string>
     <string name="app_language_hint">Language of the user interface. “System language” follows the device language; if it is not translated, English is used.</string>
     <string name="accent_palette_plain">Colors</string>
-    <string name="accent_palette_gradients">Gradients</string>
     <string name="profile_admin">Admin</string>
     <string name="profile_picker_title">Who\'s watching?</string>
     <string name="profile_admin_pin">Enter PIN for Admin</string>
@@ -965,9 +964,12 @@
     <string name="edit_move">Move</string>
     <string name="edit_visibility">Visibility</string>
     <string name="epg_name_edit">Change EPG name</string>
-    <string name="epg_name_hint">StreamWatch looks up the programmes in the XMLTV guide under this name (or XMLTV ID).</string>
+    <string name="epg_name_hint">StreamWatch looks up the programmes under this name: in your XMLTV source (name or XMLTV ID) or, with the portal guide, under the portal channel of this name.</string>
     <string name="epg_name_save">Save</string>
     <string name="epg_name_reset">Reset</string>
+    <string name="epg_name_from_source">Choose from the source</string>
+    <string name="epg_name_filter">Search</string>
+    <string name="epg_name_no_suggestions">No matching channels in the guide source.</string>
     <string name="move_hint_vertical">Move with ▲ and ▼, OK or Back finishes.</string>
     <string name="move_hint_horizontal">Move with ◀ and ▶, OK or Back finishes.</string>
     <string name="visibility_only_category">Only this category</string>
@@ -977,7 +979,6 @@
     <string name="visibility_all">All</string>
     <string name="percent_value">%1$d%%</string>
     <string name="watched_percent">%1$d%% watched</string>
-    <string name="accent_three_colours">Three colours</string>
     <string name="control_keys">Assign keys</string>
     <string name="control_touch">Touch (swipe and tap)</string>
     <string name="control_default_left">Channel list or categories</string>
@@ -985,4 +986,7 @@
     <string name="control_default_long_back">Open full screen or close the side panel</string>
     <string name="control_default_with">Default (%1$s)</string>
     <string name="playback_audio_unsupported">Sound: %1$s is not supported by this device. The picture keeps playing without sound.</string>
+    <string name="accent_palette_gradients">Gradients</string>
+    <string name="accent_palette_gradients_two">Two-colour gradients</string>
+    <string name="accent_palette_gradients_three">Three-colour gradients</string>
 </resources>

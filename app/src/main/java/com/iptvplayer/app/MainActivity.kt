@@ -260,6 +260,9 @@ class MainActivity : ComponentActivity() {
                     ?.let { EpisodeAudioTapSink(it, decodeEncoded = decodeAudioForIntro) }
         }
         renderers.setEnableDecoderFallback(true)
+        // The own FFmpeg decoder steps in when the device has none for the sound (DTS, TrueHD, …);
+        // the device decoders and passthrough stay first.
+        renderers.setExtensionRendererMode(androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
         SmoothSwitch.enabled = smoothSwitchEnabled(this)
         SmoothSwitch.init(this)
         // Timeshift recordings are only temporary: whatever an earlier run left behind is deleted.
@@ -289,8 +292,7 @@ class MainActivity : ComponentActivity() {
             // New installs accept the terms first; nothing else is shown before that.
             var termsAccepted by remember { mutableStateOf(disclaimerAccepted(this@MainActivity)) }
             val accentGradient = remember(kidsAccount, accentVersion) {
-                AccentGradient.parse(getSharedPreferences("catalog_visibility", Context.MODE_PRIVATE)
-                    .getString(AccentGradient.key(kidsAccount), null))
+                AccentGradient.saved(getSharedPreferences("catalog_visibility", Context.MODE_PRIVATE), kidsAccount)
             }
             MaterialTheme(colorScheme = accentGradient?.let(::playerColors) ?: playerColors(accentChoice)) {
             androidx.compose.runtime.CompositionLocalProvider(LocalAccentGradient provides accentGradient) {
@@ -2193,6 +2195,12 @@ private fun PlayerHome(
             resources.getString(R.string.saved_portal_label, index + 1, portal.sourceLabel)
     }
 
+    // A guide name chosen for a channel ("EPG-Name ändern"): with the portal guide the schedule of the
+    // channel of that name is shown (e.g. ProSieben instead of the ProSieben MAXX listing).
+    val channelsByLabel = remember(liveVariants) { liveVariants.keys.associateBy { normalizedLabel(it.name) } }
+    fun epgSourceChannel(channel: StalkerChannel): StalkerChannel =
+        ChannelEdits.epgName(channel)?.let { channelsByLabel[normalizedLabel(it)] } ?: channel
+
     fun programmeKey(channel: StalkerChannel): String? {
         val item = liveVariants[channel]?.firstOrNull { it.value.id != null } ?: return null
         return item.value.id?.let { "${item.source.identity}:$it" }
@@ -2769,7 +2777,7 @@ private fun PlayerHome(
                 }
             } ?: emptyList<PortalProgramme>().takeUnless { ui.epgUpdating }
         } else {
-            val key = programmeKey(channel)
+            val key = programmeKey(epgSourceChannel(channel))
             if (key == null) emptyList() else epgCache[key]
         }
     val cleanSchedules = remember { HashMap<Any, Pair<List<PortalProgramme>, List<PortalProgramme>>>() }
@@ -2781,7 +2789,8 @@ private fun PlayerHome(
         return normalizeSchedule(raw).also { cleanSchedules[key] = raw to it }
     }
 
-    suspend fun loadProviderSchedule(channel: StalkerChannel, force: Boolean = false): Boolean {
+    suspend fun loadProviderSchedule(requested: StalkerChannel, force: Boolean = false): Boolean {
+        val channel = epgSourceChannel(requested)
         val key = programmeKey(channel) ?: return true
         val variants = liveVariants[channel].orEmpty().filter { it.value.id != null }.distinctBy { it.source.identity to it.value.id }
         if (variants.isEmpty()) return true
@@ -5853,7 +5862,12 @@ private fun PlayerHome(
         val category = allLiveCategories.entries.firstOrNull { channel in it.value }
         ChannelMenuDialog(
             channel, liveVariants[channel].orEmpty().firstNotNullOfOrNull { it.value.epgIdentity } ?: channel.name,
-            category?.let { ChannelEdits.arrange(it.key, it.value, true) }.orEmpty()
+            category?.let { ChannelEdits.arrange(it.key, it.value, true) }.orEmpty(),
+            // Suggestions from where the guide comes from now: the XMLTV files or the portal channels.
+            suggestions = {
+                if (useXmlTv) externalGuides.flatMap { it.names }
+                else liveVariants.keys.map { it.name }
+            }
         ) {
             ChannelEdits.menu = null
         }
@@ -8380,7 +8394,7 @@ private fun PlayerHome(
                                                 { ui.kidsColorOpen = false }
                                             ) {
                                                 val kidsGradient = remember(ui.kidsAccentVersion) {
-                                                    AccentGradient.parse(preferences?.getString(AccentGradient.key(true), null))
+                                                    AccentGradient.saved(preferences, true)
                                                 }
                                                 AccentPalette(kidsAccent, kidsGradient, { choice ->
                                                     preferences?.edit {

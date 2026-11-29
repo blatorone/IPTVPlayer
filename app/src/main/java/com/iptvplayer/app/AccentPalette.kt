@@ -49,15 +49,23 @@ internal fun AccentPalette(
     current: AccentChoice, currentGradient: AccentGradient?,
     onChoose: (AccentChoice) -> Unit, onChooseGradient: (AccentGradient) -> Unit
 ) {
-    // Two palettes: plain colours and colour gradients (same number); the example shows either.
-    var gradients by remember { mutableStateOf(currentGradient != null) }
+    // Three palettes side by side: plain colours, two-colour and three-colour gradients; each keeps
+    // the example beside it, so the choice can be judged at once.
+    var mode by remember { androidx.compose.runtime.mutableIntStateOf(if (currentGradient == null) 0 else if (currentGradient.threeColours) 2 else 1) }
     var preview by remember { mutableStateOf(current) }
     var previewGradient by remember { mutableStateOf(currentGradient ?: AccentGradient.entries.first()) }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        MenuButton(stringResource(R.string.accent_palette_plain), Modifier, selected = !gradients) { gradients = false }
-        MenuButton(stringResource(R.string.accent_palette_gradients), Modifier, selected = gradients) { gradients = true }
+        MenuButton(stringResource(R.string.accent_palette_plain), Modifier, selected = mode == 0) { mode = 0 }
+        MenuButton(stringResource(R.string.accent_palette_gradients_two), Modifier, selected = mode == 1) {
+            mode = 1
+            if (previewGradient.threeColours) previewGradient = AccentGradient.entries.first { !it.threeColours }
+        }
+        MenuButton(stringResource(R.string.accent_palette_gradients_three), Modifier, selected = mode == 2) {
+            mode = 2
+            if (!previewGradient.threeColours) previewGradient = AccentGradient.entries.first { it.threeColours }
+        }
     }
-    if (gradients) return GradientPalette(currentGradient, previewGradient, { previewGradient = it }, onChooseGradient)
+    if (mode != 0) return GradientPalette(currentGradient, previewGradient, mode == 2, { previewGradient = it }, onChooseGradient)
     // Focus starts on the colour that is set, so the remote can move through the palette at once.
     val currentFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) {
@@ -190,8 +198,10 @@ private fun PreviewPill(text: String, active: Boolean) {
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun GradientPalette(
-    current: AccentGradient?, preview: AccentGradient, onPreview: (AccentGradient) -> Unit, onChoose: (AccentGradient) -> Unit
+    current: AccentGradient?, preview: AccentGradient, threeColours: Boolean,
+    onPreview: (AccentGradient) -> Unit, onChoose: (AccentGradient) -> Unit
 ) {
+    val shown = AccentGradient.entries.filter { it.threeColours == threeColours }
     val currentFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) {
         withFrameNanos { }
@@ -200,14 +210,13 @@ private fun GradientPalette(
     @Composable
     fun swatch(choice: AccentGradient) = GradientSwatch(
         choice, selected = choice == current, onFocus = { onPreview(choice) },
-        modifier = if (choice == (current ?: AccentGradient.entries.first())) Modifier.focusRequester(currentFocus) else Modifier
+        modifier = if (choice == (current?.takeIf { it in shown } ?: shown.first())) Modifier.focusRequester(currentFocus) else Modifier
     ) {
         onPreview(choice)
         onChoose(choice)
     }
-    // Two-colour gradients first (20 beside the preview, the rest below), then the three-colour ones.
-    val twoColours = AccentGradient.entries.filter { !it.threeColours }
-    val besidePreview = twoColours.take(20)
+    // 20 beside the example, the rest below it.
+    val besidePreview = shown.take(20)
     Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             besidePreview.chunked(5).forEach { row ->
@@ -221,11 +230,7 @@ private fun GradientPalette(
         }
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        twoColours.drop(besidePreview.size).forEach { swatch(it) }
-    }
-    Text(stringResource(R.string.accent_three_colours), style = MaterialTheme.typography.titleSmall)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        AccentGradient.entries.filter { it.threeColours }.forEach { swatch(it) }
+        shown.drop(besidePreview.size).forEach { swatch(it) }
     }
     Text(
         stringResource(preview.label) + if (preview == current) " · " + stringResource(R.string.accent_palette_active) else "",

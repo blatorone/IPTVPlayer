@@ -1,0 +1,11 @@
+media3-decoder-ffmpeg.aar
+
+Built by .github/workflows/ffmpeg-decoder.yml from:
+- androidx/media 1.11.1, libraries/decoder_ffmpeg (Apache License 2.0)
+- FFmpeg 573f2b81ebd97da81def2ba762e81b0328547004 Wed Oct 21 19:09:58 2026 +0000 (https://github.com/FFmpeg/FFmpeg, branch release/6.0)
+  configured without --enable-gpl / --enable-nonfree, decoders: ac3 eac3 dca truehd mlp
+
+FFmpeg is licensed under the GNU Lesser General Public License version 2.1 or later
+(https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html). It is linked as a separate shared
+library (libffmpegJNI.so). Its source code is available at the commit above; the workflow
+rebuilds the library from it.

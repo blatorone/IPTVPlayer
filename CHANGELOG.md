@@ -2,6 +2,9 @@
 
 ## 2.0.3
 
+- Ton: DTS, DTS-HD (Kern), Dolby TrueHD und Dolby Digital (Plus) werden jetzt auch auf Geräten ohne eigenen Decoder abgespielt (z. B. Fire TV Stick). Dafür bringt die App einen eigenen FFmpeg-Tondecoder (LGPL) mit; die Decoder des Geräts und das Durchreichen an Fernseher oder Receiver haben weiterhin Vorrang.
+- Sender-Menü → „EPG-Name ändern“ → „Aus der Quelle wählen“: zeigt alle Sender der aktuellen Programmquelle (eigene XMLTV-Datei oder Portal) als Vorschläge, jeden Namen nur einmal, mit Suche. Die Auswahl gilt jetzt auch beim Portal-Programm (z. B. ProSieben statt der Sendungen von ProSieben MAXX).
+- Farben: Neue Standardfarbe ist der Dreifach-Verlauf „Beta iOS“ (wer schon eine Farbe gewählt hat, behält sie). In der Farbauswahl gibt es die Knöpfe „Farben“, „Farbverläufe zweifach“ und „Farbverläufe dreifach“ nebeneinander, das Beispielbild bleibt bei jeder Auswahl sichtbar.
 - Ton: Filme, deren Tonformat das Gerät nicht abspielen kann (z. B. DTS oder TrueHD), brechen nicht mehr mit „über keine Quelle abspielbar“ ab. Gibt es kein weiteres Portal, läuft das Bild weiter und ein Hinweis nennt das Format. Tonspuren, die nur die Grenzen des Geräts überschreiten (z. B. 7.1 auf Stereo), gelten als abspielbar, und versagt ein Decoder, werden die anderen des Geräts versucht. Die Diagnose vermerkt das genaue Tonformat.
 - Bedienung: „Tasten belegen“ und „Touch“ (Wischen und Tippen) sind jetzt zwei eigene Punkte. Statt „Standard“ steht dort, was die Taste oder Geste wirklich tut (z. B. „Nach oben wischen: Nächster Sender“). Der Schalter für die Zurück-Schaltfläche auf dem Bildschirm steht jetzt unter „Touch“.
 - Akzentfarbe: Zu den 40 zweifarbigen Verläufen kommen 40 dreifarbige (eigener Block „Dreifarbig“). Der Verlauf der iOS-App (blau → lila → pink, mit kleinem Apfel-Symbol) ist dabei.

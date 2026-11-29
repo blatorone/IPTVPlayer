@@ -549,7 +549,6 @@
     <string name="app_language_system">Systemsprache (%1$s)</string>
     <string name="app_language_hint">Sprache der Bedienoberfläche. „Systemsprache“ folgt der Sprache des Geräts; ist sie nicht übersetzt, wird Englisch verwendet.</string>
     <string name="accent_palette_plain">Farben</string>
-    <string name="accent_palette_gradients">Farbverläufe</string>
     <string name="profile_admin">Admin</string>
     <string name="profile_picker_title">Wer schaut?</string>
     <string name="profile_admin_pin">PIN für Admin eingeben</string>
@@ -965,9 +964,12 @@
     <string name="edit_move">Verschieben</string>
     <string name="edit_visibility">Sichtbarkeit</string>
     <string name="epg_name_edit">EPG-Name ändern</string>
-    <string name="epg_name_hint">Unter diesem Namen (oder dieser XMLTV-ID) sucht StreamWatch die Sendungen im XMLTV-EPG.</string>
+    <string name="epg_name_hint">Unter diesem Namen sucht StreamWatch die Sendungen: in der eigenen XMLTV-Quelle (Name oder XMLTV-ID) oder beim Portal-Programm unter dem Portal-Sender dieses Namens.</string>
     <string name="epg_name_save">Speichern</string>
     <string name="epg_name_reset">Zurücksetzen</string>
+    <string name="epg_name_from_source">Aus der Quelle wählen</string>
+    <string name="epg_name_filter">Suchen</string>
+    <string name="epg_name_no_suggestions">Keine passenden Sender in der Programmquelle.</string>
     <string name="move_hint_vertical">Mit ▲ und ▼ verschieben, OK oder Zurück beendet.</string>
     <string name="move_hint_horizontal">Mit ◀ und ▶ verschieben, OK oder Zurück beendet.</string>
     <string name="visibility_only_category">Nur diese Kategorie</string>
@@ -1017,7 +1019,6 @@
     <string name="gradient_fiesta" translatable="false">Fiesta</string>
     <string name="gradient_disco" translatable="false">Disco</string>
     <string name="gradient_neon_lime" translatable="false">Neon Lime</string>
-    <string name="accent_three_colours">Dreifarbig</string>
     <string name="control_keys">Tasten belegen</string>
     <string name="control_touch">Touch (Wischen und Tippen)</string>
     <string name="control_default_left">Senderliste bzw. Kategorien</string>
@@ -1025,4 +1026,7 @@
     <string name="control_default_long_back">Vollbild öffnen bzw. Seitenleiste schließen</string>
     <string name="control_default_with">Standard (%1$s)</string>
     <string name="playback_audio_unsupported">Ton: %1$s wird von diesem Gerät nicht unterstützt. Das Bild läuft ohne Ton weiter.</string>
+    <string name="accent_palette_gradients">Farbverläufe</string>
+    <string name="accent_palette_gradients_two">Farbverläufe zweifach</string>
+    <string name="accent_palette_gradients_three">Farbverläufe dreifach</string>
 </resources>

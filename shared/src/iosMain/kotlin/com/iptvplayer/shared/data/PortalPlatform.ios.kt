@@ -18,6 +18,11 @@ import platform.Foundation.NSURLSession
 import platform.Foundation.NSURLSessionConfiguration
 import platform.Foundation.NSURLSessionTask
 import platform.Foundation.NSURLSessionTaskDelegateProtocol
+import platform.Foundation.NSError
+import platform.Foundation.NSURLResponse
+import platform.Foundation.dataTaskWithRequest
+import platform.Foundation.setValue
+import platform.Foundation.timeIntervalSince1970
 import platform.darwin.NSObject
 
 // iOS: the building blocks of the portal code with Apple's classes; they behave like the Android
@@ -82,7 +87,7 @@ private suspend fun portalFetch(url: String, mac: String, token: String?, limit:
         if (token != null) setValue("Bearer $token", forHTTPHeaderField = "Authorization")
     }
     return suspendCancellableCoroutine { continuation ->
-        val task = portalSession.dataTaskWithRequest(request) { data: NSData?, response, error ->
+        val task = portalSession.dataTaskWithRequest(request) { data: NSData?, response: NSURLResponse?, error: NSError? ->
             val http = response as? NSHTTPURLResponse
             when {
                 http != null -> {

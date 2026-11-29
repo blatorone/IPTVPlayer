@@ -20,6 +20,7 @@ import kotlin.math.sqrt
  */
 
 private const val SMOOTH_SWITCH = "smooth_switch_enabled"
+private const val SMOOTH_SWITCH_ALWAYS = "smooth_switch_always"
 private const val STEP_MS = 100L
 private const val HISTORY = 900
 
@@ -31,6 +32,15 @@ internal fun setSmoothSwitchEnabled(context: Context, enabled: Boolean) {
     SmoothSwitch.enabled = enabled
 }
 
+/** The second portal runs along all the time (double data), not only while the stream has trouble. */
+internal fun smoothSwitchAlways(context: Context): Boolean =
+    context.getSharedPreferences("catalog_visibility", Context.MODE_PRIVATE).getBoolean(SMOOTH_SWITCH_ALWAYS, false)
+
+internal fun setSmoothSwitchAlways(context: Context, always: Boolean) {
+    context.getSharedPreferences("catalog_visibility", Context.MODE_PRIVATE).edit { putBoolean(SMOOTH_SWITCH_ALWAYS, always) }
+    SmoothSwitch.always = always
+}
+
 /** Weak devices (little memory) get a hint; the option stays selectable at one's own risk. */
 internal fun weakDevice(context: Context): Boolean {
     val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager ?: return false
@@ -40,6 +50,8 @@ internal fun weakDevice(context: Context): Boolean {
 
 internal object SmoothSwitch {
     @Volatile var enabled = false
+    /** The second portal runs along all the time; otherwise only from the first sign of trouble. */
+    @Volatile var always = false
     private val times = LongArray(HISTORY)
     private val values = DoubleArray(HISTORY)
     private var count = 0
@@ -180,7 +192,22 @@ internal object SmoothSwitch {
     /** The stand-in whose link is being fetched (the check runs every 250 ms). */
     @Volatile var standbyPending: Any? = null
     /** Last sign of trouble of the running stream (timeshiftNow). */
-    @Volatile var troubleAt = Long.MIN_VALUE
+    @Volatile var troubleAt = Long.MIN_VALUE / 2 // half: "now - troubleAt" must not overflow
+        private set
+    /** Until when the running stream was still fine in the current spell of trouble. */
+    @Volatile private var cleanUntil = Long.MAX_VALUE
+
+    /**
+     * A sign of trouble; the running stream was last fine at [cleanFrom] (a loop: where the
+     * repeat began). Its sound after that is not used to measure the distance.
+     */
+    fun markTrouble(cleanFrom: Long, now: Long = timeshiftNow()) {
+        cleanUntil = if (now - troubleAt > TROUBLE_SPELL_MS) cleanFrom else minOf(cleanUntil, cleanFrom)
+        troubleAt = now
+    }
+
+    /** The running stream had trouble within the last [ms]. */
+    fun troubledWithin(ms: Long): Boolean = timeshiftNow() - troubleAt <= ms
     private var standbyCount = 0
 
     /** Distance to the stand-in measured while both run (ms, positive: the stand-in is ahead). */
@@ -241,7 +268,9 @@ internal object SmoothSwitch {
         val current = standby ?: return null
         val listener = current.listener ?: return null
         val now = timeshiftNow()
-        return range(now - 75_000, now + 1) to listener.history()
+        // Only the sound from before the trouble: a loop or a frozen picture would match wrongly.
+        val end = if (now - troubleAt > TROUBLE_SPELL_MS) now + 1 else minOf(cleanUntil, now + 1)
+        return range(now - 75_000, end) to listener.history()
     }
 
     /**
@@ -340,6 +369,8 @@ private const val LAG_FILE = "smooth_switch_lags"
 private const val STANDBY_WINDOW_MS = 90_000L
 /** A distance measured while both run counts from this match on, and stays valid this long. */
 private const val LIVE_LAG_SCORE = 0.75
+/** Signs of trouble less than this apart belong to one spell. */
+private const val TROUBLE_SPELL_MS = 30_000L
 private const val LIVE_LAG_KEEP_MS = 60_000L
 private const val LIVE_LAG_AGREE_MS = 400L
 

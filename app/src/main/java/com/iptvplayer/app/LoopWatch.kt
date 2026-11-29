@@ -73,6 +73,8 @@ internal object LoopWatch {
 
     /** The last check found a repeat that is not confirmed yet. */
     val suspected: Boolean get() = lastMatch != null
+    /** Length of that unconfirmed repeat (ms). */
+    val suspectedLagMs: Long? get() = lastMatch?.first
 
     /** Forgets everything: a new stream, a seek or a pause. */
     fun clear() = synchronized(this) {

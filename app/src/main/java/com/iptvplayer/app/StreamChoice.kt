@@ -69,6 +69,9 @@ internal fun streamSwitchRemoteEntries(context: Context, section: String): List<
     RemoteEntry.Toggle("smoothSwitch", section, context.getString(R.string.smooth_switch_setting), { smoothSwitchEnabled(context) }) {
         setSmoothSwitchEnabled(context, it)
     }.shownIf("autoSwitch", true),
+    RemoteEntry.Toggle("smoothSwitchAlways", section, context.getString(R.string.smooth_switch_always_setting), { smoothSwitchAlways(context) }) {
+        setSmoothSwitchAlways(context, it)
+    }.shownIf("smoothSwitch", true),
     RemoteEntry.Choice("manualError", section, context.getString(R.string.manual_error_setting),
         listOf(
             RemoteOption("list", context.getString(R.string.manual_error_list)),

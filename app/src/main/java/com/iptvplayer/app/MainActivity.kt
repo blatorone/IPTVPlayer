@@ -270,6 +270,7 @@ class MainActivity : ComponentActivity() {
         // the device decoders and passthrough stay first.
         renderers.setExtensionRendererMode(androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
         SmoothSwitch.enabled = smoothSwitchEnabled(this)
+        SmoothSwitch.always = smoothSwitchAlways(this)
         SmoothSwitch.init(this)
         // Timeshift recordings are only temporary: whatever an earlier run left behind is deleted.
         Thread {
@@ -5048,12 +5049,15 @@ private fun PlayerHome(
      * [trouble]: the running stream shows signs of trouble (not just the early link fetch).
      * [keep]: the smooth switch keeps the next portal running in the background anyway.
      */
-    fun prepareNextLiveVariant(attempt: PlaybackAttempt, trouble: Boolean = false, keep: Boolean = false) {
+    fun prepareNextLiveVariant(
+        attempt: PlaybackAttempt, trouble: Boolean = false, keep: Boolean = false, cleanFrom: Long? = null
+    ) {
         if (attempt.selection.section != PortalSection.LIVE) return
         // Chosen by hand: no stand-in is prepared (it would never be used).
         if (!StreamSwitch.auto(context)) return
         val next = attempt.nextIndex()?.let(attempt.variants::get) ?: return
-        if (trouble) SmoothSwitch.troubleAt = timeshiftNow()
+        // [cleanFrom]: when the stream was last fine (default: the signs above need about 3 s).
+        if (trouble) SmoothSwitch.markTrouble(cleanFrom ?: (timeshiftNow() - 3_000))
         // Smooth switch: a stand-in from another portal (another account) is recorded in the
         // background while the running stream has trouble, so the switch can be seamless.
         val standbySource = next.sourceId?.takeIf {
@@ -5131,6 +5135,11 @@ private fun PlayerHome(
                     SmoothSwitch.stopStandby()
                     standbyRetryAt = now + 60_000
                 }
+                // Only on trouble: the stream recovered, the stand-in is dropped again (saves data).
+                else if (!SmoothSwitch.always && !SmoothSwitch.troubledWithin(30_000)) {
+                    AppDiagnostics.record(context, "smooth_standby_dropped")
+                    SmoothSwitch.stopStandby()
+                }
             }
             if (activePlayer.playbackState == Player.STATE_READY) hasPlayed = true
             while (bufferEpisodes.isNotEmpty() && now - bufferEpisodes.first() > STALL_WINDOW_MS) bufferEpisodes.removeFirst()
@@ -5194,19 +5203,20 @@ private fun PlayerHome(
                         return@LaunchedEffect fail("playback_stream_loop", staleMs = stale)
                     }
                     // A first match: the stand-in portal starts recording already.
-                    if (LoopWatch.suspected) prepareNextLiveVariant(attempt, trouble = true)
+                    LoopWatch.suspectedLagMs?.let { lagMs ->
+                        prepareNextLiveVariant(attempt, trouble = true, cleanFrom = timeshiftNow() - LoopWatch.repeatStartedAgoMs(lagMs))
+                    }
                 }
-                // Smooth switch: the next portal runs along in the background once this one plays,
-                // and every 5 s its distance to this stream is measured by the sound.
-                if (SmoothSwitch.enabled && playedMs >= 10_000) {
-                    if (SmoothSwitch.standby == null && SmoothSwitch.standbyPending == null && now >= standbyRetryAt) {
+                // Smooth switch: the next portal runs along in the background (all the time when
+                // chosen, otherwise from the first sign of trouble), and every 5 s its distance to
+                // this stream is measured by the sound from before the trouble.
+                if (SmoothSwitch.enabled) {
+                    if (SmoothSwitch.always && playedMs >= 10_000 && SmoothSwitch.standby == null && SmoothSwitch.standbyPending == null && now >= standbyRetryAt) {
                         standbyRetryAt = now + 20_000
                         prepareNextLiveVariant(attempt, keep = true)
                     }
                     val standbySource = SmoothSwitch.standby?.sourceId
-                    if (standbySource != null && now - lagCheckAt >= 5_000 && !LoopWatch.suspected &&
-                        timeshiftNow() - SmoothSwitch.troubleAt > 20_000
-                    ) {
+                    if (standbySource != null && now - lagCheckAt >= 5_000) {
                         lagCheckAt = now
                         val inputs = SmoothSwitch.lagInputs()
                         if (inputs != null) {

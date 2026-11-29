@@ -981,4 +981,5 @@
     <string name="visibility_all">Sve</string>
     <string name="percent_value">%1$d %%</string>
     <string name="watched_percent">%1$d %% pogledano</string>
+    <string name="dialog_cancel">Odustani</string>
 </resources>

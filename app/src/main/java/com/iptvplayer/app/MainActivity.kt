@@ -2048,10 +2048,10 @@ private fun PlayerHome(
             metadataClient == null && it == VodCategory.POPULAR -> stringResource(R.string.portal_popular)
             metadataClient == null && it == VodCategory.CINEMA -> stringResource(R.string.portal_cinema)
             else -> when (it) {
-            VodCategory.CINEMA_THIS_YEAR -> stringResource(it.label, currentYear)
-            VodCategory.CINEMA_LAST_YEAR -> stringResource(it.label, currentYear - 1)
-            VodCategory.THIS_YEAR -> stringResource(it.label, currentYear)
-            else -> stringResource(it.label)
+            VodCategory.CINEMA_THIS_YEAR -> org.jetbrains.compose.resources.stringResource(it.label, currentYear)
+            VodCategory.CINEMA_LAST_YEAR -> org.jetbrains.compose.resources.stringResource(it.label, currentYear - 1)
+            VodCategory.THIS_YEAR -> org.jetbrains.compose.resources.stringResource(it.label, currentYear)
+            else -> org.jetbrains.compose.resources.stringResource(it.label)
             }
         }
         it.id to label

@@ -981,4 +981,5 @@
     <string name="visibility_all">Toate</string>
     <string name="percent_value">%1$d%%</string>
     <string name="watched_percent">%1$d%% vizionat</string>
+    <string name="dialog_cancel">AnuleazÄ</string>
 </resources>

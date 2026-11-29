@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- These texts and symbols are read by the shared code (shared/, Compose resources copied from this app) and by
-     Context.sharedString(); Android lint cannot see that use. -->
+<!-- All texts and symbols of the app are also the source of the shared code (shared/, copied as
+     Compose resources for Android and iOS); Android lint cannot see uses from there. -->
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@string/accent_*,@string/gradient_*,@string/live_category_*,@string/dialog_ok,@drawable/*" />
+    tools:keep="@string/*,@plurals/*,@drawable/*" />

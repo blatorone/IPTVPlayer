@@ -1031,4 +1031,5 @@
     <string name="accent_palette_gradients_two">Farbverläufe zweifach</string>
     <string name="accent_palette_gradients_three">Farbverläufe dreifach</string>
     <string name="dialog_ok" translatable="false">OK</string>
+    <string name="dialog_cancel">Abbrechen</string>
 </resources>

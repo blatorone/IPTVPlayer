@@ -985,4 +985,5 @@
     <string name="visibility_all">Vše</string>
     <string name="percent_value">%1$d %%</string>
     <string name="watched_percent">%1$d %% zhlédnuto</string>
+    <string name="dialog_cancel">ZruÅ¡it</string>
 </resources>

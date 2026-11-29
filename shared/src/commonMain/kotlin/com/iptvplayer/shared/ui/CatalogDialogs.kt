@@ -1,8 +1,8 @@
-package com.iptvplayer.app
+package com.iptvplayer.shared.ui
 
 import com.iptvplayer.shared.data.*
+import com.iptvplayer.shared.resources.*
 
-import com.iptvplayer.shared.ui.*
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
@@ -25,12 +25,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
 
-internal enum class CategoryMove { TOP, UP, DOWN, BOTTOM }
+enum class CategoryMove { TOP, UP, DOWN, BOTTOM }
 
-internal fun <T> List<T>.moveCategory(item: T, direction: CategoryMove): List<T> {
+fun <T> List<T>.moveCategory(item: T, direction: CategoryMove): List<T> {
     val index = indexOf(item)
     if (index < 0) return this
     val destination = when (direction) {
@@ -43,7 +43,7 @@ internal fun <T> List<T>.moveCategory(item: T, direction: CategoryMove): List<T>
 }
 
 @Composable
-internal fun CategoryDialog(
+fun CategoryDialog(
     groups: List<PortalGroup>,
     initiallySelected: String?,
     isHidden: (PortalGroup) -> Boolean,
@@ -60,18 +60,18 @@ internal fun CategoryDialog(
     val selected = selection.singleOrNull()
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.manage_categories)) },
+        title = { Text(stringResource(Res.string.manage_categories)) },
         text = {
             Column {
             if (moving && selected != null) {
                 Text(groups.firstOrNull { it.id == selected }?.name.orEmpty(), style = MaterialTheme.typography.titleMedium)
                 Row {
-                    MenuButton(stringResource(R.string.category_move_top), Modifier) { onMove(selected, CategoryMove.TOP) }
-                    MenuButton(stringResource(R.string.category_move_up), Modifier) { onMove(selected, CategoryMove.UP) }
+                    MenuButton(stringResource(Res.string.category_move_top), Modifier) { onMove(selected, CategoryMove.TOP) }
+                    MenuButton(stringResource(Res.string.category_move_up), Modifier) { onMove(selected, CategoryMove.UP) }
                 }
                 Row {
-                    MenuButton(stringResource(R.string.category_move_down), Modifier) { onMove(selected, CategoryMove.DOWN) }
-                    MenuButton(stringResource(R.string.category_move_bottom), Modifier) { onMove(selected, CategoryMove.BOTTOM) }
+                    MenuButton(stringResource(Res.string.category_move_down), Modifier) { onMove(selected, CategoryMove.DOWN) }
+                    MenuButton(stringResource(Res.string.category_move_bottom), Modifier) { onMove(selected, CategoryMove.BOTTOM) }
                 }
             }
             LazyColumn(Modifier.heightIn(max = if (moving) 145.dp else 245.dp)) {
@@ -79,7 +79,7 @@ internal fun CategoryDialog(
                     val hidden = isHidden(group)
                     MenuButton(
                         (if (isLocked(group)) "🔒 " else "") +
-                            if (hidden) stringResource(R.string.hidden_category_label, group.name) else group.name,
+                            if (hidden) stringResource(Res.string.hidden_category_label, group.name) else group.name,
                         Modifier.fillMaxWidth(),
                         selected = group.id in selection,
                         hiddenIndicator = hidden
@@ -90,10 +90,10 @@ internal fun CategoryDialog(
                 }
             }
             if (!moving && selected != null) Row {
-                MenuButton(stringResource(R.string.category_move), Modifier) { moving = true }
+                MenuButton(stringResource(Res.string.category_move), Modifier) { moving = true }
                 val group = groups.firstOrNull { it.id == selected }
                 if (group != null && onToggleLock != null) MenuButton(
-                    stringResource(if (isLocked(group)) R.string.category_unlock else R.string.category_lock), Modifier
+                    stringResource(if (isLocked(group)) Res.string.category_unlock else Res.string.category_lock), Modifier
                 ) { onToggleLock(group) }
             }
             }
@@ -101,22 +101,22 @@ internal fun CategoryDialog(
         confirmButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = { onApply(selection, false) }, enabled = selection.isNotEmpty()) {
-                    Text(stringResource(R.string.show_categories))
+                    Text(stringResource(Res.string.show_categories))
                 }
                 TextButton(onClick = { onApply(selection, true) }, enabled = selection.isNotEmpty()) {
-                    Text(stringResource(R.string.hide_categories))
+                    Text(stringResource(Res.string.hide_categories))
                 }
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.dialog_cancel)) }
         }
     )
 }
 
 
 @Composable
-internal fun CountryDialog(
+fun CountryDialog(
     available: Set<String>,
     selected: Set<String>,
     onApply: (Set<String>) -> Unit,
@@ -125,17 +125,17 @@ internal fun CountryDialog(
     var draft by remember(selected) { mutableStateOf(selected) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.select_countries)) },
+        title = { Text(stringResource(Res.string.select_countries)) },
         text = {
             Column {
-                Text(stringResource(R.string.country_selection_hint))
+                Text(stringResource(Res.string.country_selection_hint))
                 LazyColumn(Modifier.heightIn(max = 240.dp)) {
                     item {
-                        MenuButton(stringResource(R.string.all_countries), Modifier.fillMaxWidth(),
+                        MenuButton(stringResource(Res.string.all_countries), Modifier.fillMaxWidth(),
                             selected = draft.isEmpty()) { draft = emptySet() }
                     }
                     items((available + selected).sorted(), key = { it }) { code ->
-                        val label = if (code == UNKNOWN_COUNTRY) stringResource(R.string.unknown_country)
+                        val label = if (code == UNKNOWN_COUNTRY) stringResource(Res.string.unknown_country)
                         else countryLabel(code)
                         val rank = draft.indexOf(code)
                         MenuButton(
@@ -148,10 +148,10 @@ internal fun CountryDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onApply(draft) }) { Text(stringResource(R.string.apply_selection)) }
+            TextButton(onClick = { onApply(draft) }) { Text(stringResource(Res.string.apply_selection)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.dialog_cancel)) }
         }
     )
 }

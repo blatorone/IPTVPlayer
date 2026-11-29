@@ -1,6 +1,7 @@
 package com.iptvplayer.app
 
 import com.iptvplayer.shared.data.*
+import com.iptvplayer.shared.ui.*
 
 import com.google.gson.JsonObject
 import org.junit.Assert.assertEquals

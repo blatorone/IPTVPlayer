@@ -1,6 +1,7 @@
 package com.iptvplayer.app
 
 import com.iptvplayer.shared.data.*
+import com.iptvplayer.shared.ui.*
 
 import android.content.SharedPreferences
 import org.junit.Assert.assertEquals

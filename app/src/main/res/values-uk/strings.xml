@@ -985,4 +985,5 @@
     <string name="visibility_all">Усі</string>
     <string name="percent_value">%1$d %%</string>
     <string name="watched_percent">переглянуто %1$d %%</string>
+    <string name="dialog_cancel">Ð¡ÐºÐ°ÑÑÐ²Ð°ÑÐ¸</string>
 </resources>

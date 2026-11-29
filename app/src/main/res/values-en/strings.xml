@@ -990,4 +990,5 @@
     <string name="accent_palette_gradients">Gradients</string>
     <string name="accent_palette_gradients_two">Two-colour gradients</string>
     <string name="accent_palette_gradients_three">Three-colour gradients</string>
+    <string name="dialog_cancel">Cancel</string>
 </resources>

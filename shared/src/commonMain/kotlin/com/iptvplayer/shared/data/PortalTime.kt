@@ -139,3 +139,6 @@ internal fun catalogTimestamp(value: String): Long? {
         ?: runCatching { LocalDateTime.parse(value.replace(' ', 'T')).toInstant(UtcOffset.ZERO).epochSeconds }.getOrNull()
         ?: runCatching { LocalDate.parse(value).atStartOfDayIn(TimeZone.UTC).epochSeconds }.getOrNull()
 }
+
+/** The current year in the device's time zone (java.time.Year.now() on Android before). */
+fun currentYear(): Int = kotlin.time.Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).year

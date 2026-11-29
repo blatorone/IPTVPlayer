@@ -985,4 +985,5 @@
     <string name="visibility_all">Wszystkie</string>
     <string name="percent_value">%1$d%%</string>
     <string name="watched_percent">obejrzano %1$d%%</string>
+    <string name="dialog_cancel">Anuluj</string>
 </resources>

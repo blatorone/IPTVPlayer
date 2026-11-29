@@ -981,4 +981,5 @@
     <string name="visibility_all">Све</string>
     <string name="percent_value">%1$d %%</string>
     <string name="watched_percent">%1$d %% одгледано</string>
+    <string name="dialog_cancel">ÐÑÐºÐ°Ð¶Ð¸</string>
 </resources>

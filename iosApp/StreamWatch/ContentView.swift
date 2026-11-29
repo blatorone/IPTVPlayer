@@ -502,6 +502,7 @@ struct SearchView: View {
 /// Settings like Android: sections on the left, the rows of the chosen section on the right.
 struct SettingsView: View {
     @Environment(\.metrics) private var metrics
+    @EnvironmentObject private var updates: AppUpdates
     @ObservedObject var store: Store
     @SceneStorage("settingsSection") private var section = "Quellen"
     @State private var sources = false
@@ -541,7 +542,15 @@ struct SettingsView: View {
                     case "Sicherung":
                         SettingRow(title: "Sicherung der Android-App importieren") { importing = true }
                     default:
-                        SettingRow(title: "Version", value: "\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""))") {}
+                        SettingRow(title: "Version", value: "\(updates.installedVersion) (\(updates.installedBuild))") {}
+                        if let update = updates.available {
+                            SettingRow(title: "Update installieren", value: "\(update.version) (\(update.build))") { updates.install() }
+                        } else {
+                            SettingRow(title: "Nach Updates suchen",
+                                       value: updates.checking ? "prüft …" : (updates.lastCheck == nil ? nil : "aktuell")) {
+                                Task { await updates.check() }
+                            }
+                        }
                     }
                 }
             }

@@ -2,6 +2,8 @@
 
 ## 2.0.4
 
+- Trakt wie bei einem Streamingdienst: Kommt StreamWatch in den Vordergrund, wird sofort abgeglichen, und solange Filme oder Serien offen sind, jede Minute. Was du auf einem anderen Gerät oder direkt bei Trakt setzt (Merkliste, gesehen, Wiedergabepunkt), ist so nach kurzer Zeit auch hier. Gibt es nichts Neues, ist das nur eine kleine Anfrage.
+- Merkliste: Titel werden über ihre Kennungen (Trakt, TMDB, IMDb) erkannt, nicht über eine Suche in den Portalen. „Mein Bereich“ zeigt jetzt die ganze Merkliste – auch Titel, die gerade kein Portal hat, mit Poster von TMDB. Erst beim Öffnen wird so ein Titel in den Portalen gesucht.
 - Filme und Serien: Die Bewertung (z. B. von Trakt) zeigte bei jedem Titel „%2$.1f / 10“ statt der Zahl. Jetzt steht dort z. B. „Trakt-Bewertung: 7,5 / 10“.
 - Eingabefelder (Suche, EPG-Name, Portaladresse, Passwörter …): Mit der Fernbedienung landet der Fokus zuerst auf dem Feld, ohne dass die Tastatur aufgeht – OK öffnet sie. „Fertig“ oder „Weiter“ schließt sie und springt zum nächsten Feld, ohne es zu öffnen. Die Suche startet so wieder im Suchfeld. Neu unter Bedienung: „Tastatur automatisch öffnen“ (Standard aus) – an, öffnet sich die Tastatur sofort, und Seiten setzen den Fokus zuerst auf den Knopf unter (oder über) dem Feld.
 - Sender-Menü → EPG-Name → „Aus der Quelle wählen“: Der Fokus steht zuerst auf dem ersten gefundenen Programm, nicht in der Tastatur.

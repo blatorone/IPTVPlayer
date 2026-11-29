@@ -1679,12 +1679,27 @@ private fun PlayerHome(
                 }
                 // Resolve all watchlist entries concurrently; portal searches stay limited by
                 // portalSearchLimiter, the loop below then reads the cached matches.
-                // Like the watched status of films and series: the favourites are matched with the loaded
-                // catalogues only (no search in every portal, which took minutes per sync). A title that is
-                // in no catalogue stays on the Merkliste as its Trakt entry.
+                // The favourites are recognised by their ids (Trakt, TMDB, IMDb), not by a search in the portals:
+                // first the loaded catalogues, then the portal titles already known for the title. A title no
+                // portal has stays on the Merkliste as its Trakt entry (poster and details from TMDB); the portals
+                // are searched only when it is opened.
+                fun sameMedia(media: TraktMedia, imdb: String?, tmdb: String?) =
+                    media.imdbId != null && media.imdbId == imdb || media.tmdbId != null && media.tmdbId == tmdb
+                fun knownEntries(media: TraktMedia): List<SourceItem<PortalTitle>> {
+                    val refs = if (media.section == PortalSection.MOVIES) {
+                        (movieBookmarks + movieHistory).filter { sameMedia(media, it.imdb, it.tmdb) }.flatMap { it.refs }
+                    } else seriesActivity.filter { sameMedia(media, it.imdb, it.tmdb) }.flatMap { it.refs }
+                    return refs.distinct().mapNotNull { ref ->
+                        val source = enabledSavedSources.firstOrNull { it.identity == ref.sourceId } ?: return@mapNotNull null
+                        val title = source.catalogs[media.section]?.titles?.firstOrNull { it.id == ref.portalTitleId }
+                            ?: media.asTitle().copy(id = ref.portalTitleId)
+                        SourceItem(source, title)
+                    }
+                }
                 ui.traktStatus = context.getString(R.string.trakt_import_watchlist)
                 for ((index, media) in library.watchlist.withIndex()) {
                     val entries = localMatches(media, searchPortalIfMissing = false)
+                        .ifEmpty { knownEntries(media) }
                     matched++
                     val title = entries.firstOrNull()?.value ?: media.asTitle()
                     val key = entries.firstOrNull()?.let { importedTitleKey(media.section, title) } ?: traktLibraryKey(media)
@@ -1977,6 +1992,16 @@ private fun PlayerHome(
             delay(5_000)
             ui.traktSyncRequested = false
             syncTrakt()
+        }
+    }
+    // Like a streaming service: while films or series are open, Trakt is checked every minute, so
+    // what another device (or Trakt itself) changed shows up here. Without news it is one small request.
+    val traktLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(selected, traktSession?.username) {
+        if (traktSession == null || (selected != Destination.MOVIES && selected != Destination.SERIES)) return@LaunchedEffect
+        while (true) {
+            delay(60_000)
+            if (traktLifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) syncTrakt()
         }
     }
 
@@ -3879,6 +3904,17 @@ private fun PlayerHome(
                     break
                 }
             }
+            // A Merkliste title that no portal has (yet): poster and details from TMDB.
+            val client = metadataClient
+            if (value == null && client != null) {
+                value = try {
+                    historyArtworkRequests.withPermit { client.lookup(section, title)?.applyTo(title) }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    null
+                }
+            }
         }
         return artwork ?: title
     }
@@ -4135,6 +4171,31 @@ private fun PlayerHome(
         }
     }
 
+    // A Merkliste title that no loaded catalogue has: searched in the portals now (only this title).
+    fun openAfterPortalSearch(section: PortalSection, reference: PortalTitle) {
+        android.widget.Toast.makeText(
+            context, context.getString(R.string.watchlist_searching_portals, displayVodTitle(reference)), android.widget.Toast.LENGTH_SHORT
+        ).show()
+        scope.launch {
+            val found = sourcesForBrowsing.mapNotNull { source ->
+                try {
+                    findEquivalent(source, section, reference)?.let { SourceItem(source, it) }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    null
+                }
+            }
+            val variants = countryVariants(section, found).ifEmpty { found }
+            val title = variants.firstOrNull()?.value ?: run {
+                ui.traktPlaybackNotice = context.getString(R.string.trakt_source_missing)
+                return@launch
+            }
+            searchedVariants = mapOf(title to variants)
+            showTitle(section, title)
+        }
+    }
+
     fun openTrackedSeries(entry: TrackedSeries, onOpen: ((PortalTitle) -> Unit)? = null) {
         val reference = PortalTitle(entry.name, year = entry.year, imdbId = entry.imdb, tmdbId = entry.tmdb)
         val linkedVariants = entry.refs.mapNotNull { ref ->
@@ -4156,7 +4217,7 @@ private fun PlayerHome(
         val primary = variants.firstOrNull {
             equivalentCatalogueTitle(reference, listOf(it.value), requireVerifiedIdentity = true) != null
         } ?: variants.firstOrNull() ?: run {
-            ui.traktPlaybackNotice = context.getString(R.string.trakt_source_missing)
+            openAfterPortalSearch(PortalSection.SERIES, reference)
             return
         }
         val title = primary.value
@@ -4489,7 +4550,7 @@ private fun PlayerHome(
         val allVariants = (linkedVariants + discoveredVariants).distinctBy { "${it.source.identity}:${it.value.id}" }
         val variants = countryVariants(PortalSection.MOVIES, allVariants).ifEmpty { allVariants }
         val title = variants.firstOrNull()?.value ?: run {
-            ui.traktPlaybackNotice = context.getString(R.string.trakt_source_missing)
+            openAfterPortalSearch(PortalSection.MOVIES, reference)
             return
         }
         searchedVariants = mapOf(title to variants)
@@ -6011,6 +6072,8 @@ private fun PlayerHome(
             activePlayer.prepare()
             activePlayer.play()
         }
+        // Back in front: what changed on another device or on Trakt meanwhile is fetched.
+        if (traktSession != null) ui.traktSyncRequested = true
     })
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -9827,10 +9890,9 @@ private fun PlayerHome(
                                         toggle = { setMovieSaved(entry, entry.progressKey !in watchlist) }
                                     ) { openWatchedMovie(entry, resume = true) }
                                 }
-                                val bookmarks = movieBookmarks.filter { entry ->
-                                    entry.progressKey in watchlist &&
-                                        hasPortalReference(PortalSection.MOVIES, movieReference(entry), entry.refs)
-                                }
+                                // The whole Merkliste, also titles no portal has (yet): poster from TMDB, the portals are
+                                // searched when the title is opened.
+                                val bookmarks = movieBookmarks.filter { entry -> entry.progressKey in watchlist }
                                 val bookmarkKeys = movieBookmarks.map { it.progressKey }.toSet()
                                 // Older watchlist entries are only known as catalogue titles.
                                 val legacy = (catalogs[section]?.titles.orEmpty() + groupCatalog?.titles.orEmpty())
@@ -9879,7 +9941,7 @@ private fun PlayerHome(
                                                     resumePercentSuffix(progressPreferences?.savedPercent(episode.progressKey))
                                             })
                                         },
-                                    watchlistLabel to playable.filter { it.saved }.sortedBy { it.name }.map { card("w", it, null) },
+                                    watchlistLabel to seriesActivity.filter { it.saved }.sortedBy { it.name }.map { card("w", it, null) },
                                     upcomingLabel to upcomingSeries(playable, java.time.LocalDate.now()).map { (entry, date) ->
                                         card("u", entry, (entry.nextSeason?.let { "S$it · " } ?: "") + date.format(dateFormat), newEpisodes = 0)
                                     },

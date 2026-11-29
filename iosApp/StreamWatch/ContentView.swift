@@ -9,10 +9,14 @@ struct ContentView: View {
     @StateObject private var store = Store()
     // Changing the accent redraws everything in the new colours.
     @AppStorage("accent") private var accent = "BETA_IOS"
+    @Environment(\.verticalSizeClass) private var heightClass
 
     var body: some View {
-        Group {
-            if store.portals.isEmpty { WelcomeView(store: store) } else { RootView(store: store).id(accent) }
+        GeometryReader { geo in
+            Group {
+                if store.portals.isEmpty { WelcomeView(store: store) } else { RootView(store: store).id(accent) }
+            }
+            .environment(\.metrics, Metrics(size: geo.size, compactHeight: heightClass == .compact))
         }
         .preferredColorScheme(.dark)
         .tint(Theme.accent)
@@ -44,15 +48,15 @@ enum Destination: String, CaseIterable, Identifiable {
 }
 
 struct RootView: View {
+    @Environment(\.metrics) private var metrics
     @ObservedObject var store: Store
-    @Environment(\.verticalSizeClass) private var heightClass
     @SceneStorage("destination") private var destination: Destination = .live
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: metrics.s(8)) {
             // Top navigation like Android: logo and the areas in a rounded bar.
             HStack(spacing: 8) {
-                StreamWatchLogo(height: heightClass == .compact ? 18 : 26)
+                StreamWatchLogo(height: metrics.logo)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 4) {
                         ForEach(Destination.allCases) { entry in
@@ -64,7 +68,7 @@ struct RootView: View {
                     }
                 }
             }
-            .padding(.horizontal, 10).padding(.vertical, heightClass == .compact ? 0 : 4)
+            .padding(.horizontal, metrics.s(10)).padding(.vertical, metrics.compact ? 0 : metrics.s(4))
             .background(Theme.container, in: RoundedRectangle(cornerRadius: 14))
 
             Group {
@@ -78,7 +82,7 @@ struct RootView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .padding(.horizontal, 16).padding(.vertical, heightClass == .compact ? 4 : 8)
+        .padding(metrics.pagePadding)
         .background(Theme.surface.ignoresSafeArea())
     }
 }
@@ -155,6 +159,7 @@ struct WelcomeView: View {
 /// the categories come in from the left (button or swipe right). First tap previews a channel,
 /// the second tap (or a tap on the preview) opens it in full screen.
 struct LiveView: View {
+    @Environment(\.metrics) private var metrics
     @ObservedObject var store: Store
     @StateObject private var preview = LivePreview()
     @StateObject private var guide = GuideStore()
@@ -162,12 +167,11 @@ struct LiveView: View {
     @State private var highlighted: Channel?
     @State private var fullscreen: Channel?
     @State private var showCategories = false
-    @Environment(\.verticalSizeClass) private var heightClass
-    private var compact: Bool { heightClass == .compact }
+    private var compact: Bool { metrics.compact }
 
     var body: some View {
         VStack(alignment: .leading, spacing: compact ? 4 : 6) {
-            HStack(alignment: .top, spacing: 16) {
+            HStack(alignment: .top, spacing: metrics.s(16)) {
                 ZStack {
                     Theme.containerLow
                     if let player = preview.player {
@@ -177,7 +181,7 @@ struct LiveView: View {
                     }
                     if preview.loading { ProgressView() }
                 }
-                .frame(width: compact ? 150 : 250, height: compact ? 84 : 140)
+                .frame(width: metrics.preview.width, height: metrics.preview.height)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
                 .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(preview.channel != nil ? Theme.accent : .clear, lineWidth: 1.5))
                 .onTapGesture { if let channel = preview.channel ?? highlighted { openFullscreen(channel) } }
@@ -210,8 +214,8 @@ struct LiveView: View {
                     }
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: compact ? 84 : 140, alignment: .leading)
-            .frame(height: compact ? 84 : 140)
+            .frame(maxWidth: .infinity, maxHeight: metrics.preview.height, alignment: .leading)
+            .frame(height: metrics.preview.height)
             .clipped()
 
             HStack(spacing: 8) {
@@ -242,7 +246,7 @@ struct LiveView: View {
                             }
                         }
                     }
-                    .frame(width: compact ? 190 : 240)
+                    .frame(width: metrics.sidePanel)
                     .transition(.move(edge: .leading))
                 }
                 ScrollView {
@@ -381,6 +385,7 @@ struct CategoryEntry: Identifiable {
 
 /// A channel cell of the Android guide: number, logo, name; the playing one with a play mark and frame.
 struct GuideRow: View {
+    @Environment(\.metrics) private var metrics
     let channel: Channel
     var highlighted = false
     var playing = false
@@ -415,7 +420,7 @@ struct GuideRow: View {
             }
             }
             .frame(maxWidth: .infinity)
-            .frame(height: compact ? 36 : 42)
+            .frame(height: metrics.rowHeight)
         }
         .buttonStyle(.plain)
         .foregroundStyle(Theme.onSurface)
@@ -489,6 +494,7 @@ struct SearchView: View {
 
 /// Settings like Android: sections on the left, the rows of the chosen section on the right.
 struct SettingsView: View {
+    @Environment(\.metrics) private var metrics
     @ObservedObject var store: Store
     @SceneStorage("settingsSection") private var section = "Quellen"
     @State private var sources = false
@@ -496,13 +502,13 @@ struct SettingsView: View {
     private let sections = ["Quellen", "Darstellung", "Bedienung", "Sicherung", "Über"]
 
     var body: some View {
-        HStack(alignment: .top, spacing: 20) {
+        HStack(alignment: .top, spacing: metrics.s(20)) {
             Panel {
                 ForEach(sections, id: \.self) { entry in
                     MenuRow(selected: entry == section, tint: true, action: { section = entry }) { Text(entry) }
                 }
             }
-            .frame(width: 230)
+            .frame(width: metrics.settingsMenu)
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 6) {

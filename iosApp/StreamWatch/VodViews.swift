@@ -3,6 +3,7 @@ import SwiftUI
 /// Films or series of the chosen portal: categories on the left, posters on the right (loads more
 /// while scrolling), details with "Fortsetzen" and for series seasons and episodes.
 struct VodView: View {
+    @Environment(\.metrics) private var metrics
     @ObservedObject var store: Store
     let section: VodSection
     @State private var categories: [Genre] = []
@@ -38,7 +39,7 @@ struct VodView: View {
             } else {
             ScrollView {
                 if let error { Text(error).foregroundStyle(.orange).padding() }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 12)], spacing: 12) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: metrics.posterWidth), spacing: metrics.s(12))], spacing: metrics.s(12)) {
                     ForEach(titles) { title in
                         Button { detail = title } label: { PosterCard(title: title, progress: percent(title)) }
                             .buttonStyle(.plain)
@@ -95,6 +96,7 @@ struct VodView: View {
 }
 
 struct PosterCard: View {
+    @Environment(\.metrics) private var metrics
     let title: Title
     var progress: Int?
 
@@ -108,7 +110,7 @@ struct PosterCard: View {
                     Image(systemName: "film").font(.title).foregroundStyle(Theme.onSurfaceVariant)
                 }
             }
-            .frame(height: 170)
+            .frame(height: metrics.posterHeight)
             .frame(maxWidth: .infinity)
             .clipped()
             .overlay(alignment: .bottom) {
@@ -130,6 +132,7 @@ struct PosterCard: View {
 
 /// Details of a film or series: poster, description, play/resume; series with seasons and episodes.
 struct TitleDetailView: View {
+    @Environment(\.metrics) private var metrics
     @ObservedObject var store: Store
     let section: VodSection
     let title: Title
@@ -150,7 +153,7 @@ struct TitleDetailView: View {
         ScrollView {
             HStack(alignment: .top, spacing: 18) {
                 AsyncImage(url: title.poster.flatMap(URL.init(string:))) { image in image.resizable().scaledToFit() } placeholder: { Theme.containerHighest }
-                    .frame(width: 150, height: 220).clipShape(RoundedRectangle(cornerRadius: 12))
+                    .frame(width: metrics.detailPoster.width, height: metrics.detailPoster.height).clipShape(RoundedRectangle(cornerRadius: 12))
                 VStack(alignment: .leading, spacing: 10) {
                     Text(title.name).font(.title2.bold())
                     if let year = title.year { Text(String(year)).foregroundStyle(Theme.onSurfaceVariant) }
@@ -250,7 +253,7 @@ struct TitleDetailView: View {
                 Text(label).font(.caption2).padding(4).foregroundStyle(Theme.onSurfaceVariant)
                 AsyncImage(url: (episode.poster ?? title.poster).flatMap(URL.init(string:))) { image in image.resizable().scaledToFill() } placeholder: { Color.clear }
             }
-            .frame(width: 112, height: 63)
+            .frame(width: metrics.episodeThumb.width, height: metrics.episodeThumb.height)
             .clipShape(RoundedRectangle(cornerRadius: 10))
             .onTapGesture(perform: play)
             VStack(alignment: .leading, spacing: 4) {
@@ -284,6 +287,7 @@ struct TitleDetailView: View {
 
 /// "Mein Bereich": "Weiter schauen" (started, not finished) and the "Merkliste".
 struct MyAreaView: View {
+    @Environment(\.metrics) private var metrics
     @ObservedObject var store: Store
     let section: VodSection
     let onOpen: (Title) -> Void
@@ -311,7 +315,7 @@ struct MyAreaView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 12) {
                 ForEach(items, id: \.0.id) { item in
-                    Button { onOpen(item.0) } label: { PosterCard(title: item.0, progress: item.1).frame(width: 130) }.buttonStyle(.plain)
+                    Button { onOpen(item.0) } label: { PosterCard(title: item.0, progress: item.1).frame(width: metrics.s(130)) }.buttonStyle(.plain)
                 }
             }
         }

@@ -503,8 +503,6 @@ private const val REMOTE_PIN_ATTEMPTS = 5
 /** Live-TV watchdog: long buffering or jumps only count within this window. */
 private const val STALL_WINDOW_MS = 3 * 60_000L
 private const val LONG_JUMP_BACK_MS = 10_000L
-/** How long the picture already repeats when the content check confirms a loop. */
-private const val CONTENT_LOOP_STALE_MS = 13_000L
 /** The outer play buttons jump this far in films and timeshift. */
 private const val BIG_JUMP_MS = 10 * 60_000L
 /** Picture (or picture and sound) standing still this long while "playing" counts as a hang. */
@@ -5169,9 +5167,9 @@ private fun PlayerHome(
                     loopCheckAt = now
                     LoopWatch.repeating()?.let { loopMs ->
                         AppDiagnostics.record(context, "playback_content_loop ms:$loopMs")
-                        // The repeat began at least one probe and one check ago: a portal running that
-                        // much behind continues where the viewer left off (smooth switch).
-                        return@LaunchedEffect fail("playback_stream_loop", staleMs = CONTENT_LOOP_STALE_MS)
+                        // The next stream starts at its live edge: starting it further back (tried: 13 s)
+                        // replayed 20–35 s the viewer had already seen, which looked like another loop.
+                        return@LaunchedEffect fail("playback_stream_loop")
                     }
                     // A first match: the stand-in portal starts recording already.
                     if (LoopWatch.suspected) prepareNextLiveVariant(attempt, trouble = true)

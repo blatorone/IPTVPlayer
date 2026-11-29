@@ -1,8 +1,8 @@
-package com.iptvplayer.app
+package com.iptvplayer.shared.ui
 
 import com.iptvplayer.shared.data.*
+import com.iptvplayer.shared.resources.*
 
-import com.iptvplayer.shared.ui.*
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -56,29 +56,25 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
-internal enum class TitleSort(val label: Int) {
-    NAME(R.string.sort_title),
-    YEAR(R.string.sort_year),
-    UPLOADED(R.string.sort_uploaded),
-    POPULARITY(R.string.vod_category_popular)
+enum class TitleSort(val label: org.jetbrains.compose.resources.StringResource) {
+    NAME(Res.string.sort_title),
+    YEAR(Res.string.sort_year),
+    UPLOADED(Res.string.sort_uploaded),
+    POPULARITY(Res.string.vod_category_popular)
 }
 
-internal enum class TitleFilter(val label: Int) {
-    ALL(R.string.all_titles),
-    WATCHLIST(R.string.watchlist)
+enum class TitleFilter(val label: org.jetbrains.compose.resources.StringResource) {
+    ALL(Res.string.all_titles),
+    WATCHLIST(Res.string.watchlist)
 }
 
 /** Sorting shared by catalogue lists and a person's filmography. */
-internal fun <T> sortTitles(items: List<T>, sort: TitleSort, title: (T) -> PortalTitle): List<T> {
-    val names = items.associateWith { displayVodTitle(title(it)).lowercase(Locale.ROOT) }
+fun <T> sortTitles(items: List<T>, sort: TitleSort, title: (T) -> PortalTitle): List<T> {
+    val names = items.associateWith { displayVodTitle(title(it)).lowercase() }
     val byName = compareBy<T> { names.getValue(it) }
     return when (sort) {
         TitleSort.NAME -> items.sortedWith(byName)
@@ -92,10 +88,10 @@ internal fun <T> sortTitles(items: List<T>, sort: TitleSort, title: (T) -> Porta
 }
 
 @Composable
-internal fun TitleSortButton(sort: TitleSort, onChange: (TitleSort) -> Unit) {
+fun TitleSortButton(sort: TitleSort, onChange: (TitleSort) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        MenuButton(stringResource(R.string.sort_by, stringResource(sort.label)), Modifier) { open = true }
+        MenuButton(stringResource(Res.string.sort_by, stringResource(sort.label)), Modifier) { open = true }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             TitleSort.entries.forEach {
                 DropdownMenuItem(text = { Text(stringResource(it.label)) }, onClick = { onChange(it); open = false })
@@ -105,7 +101,7 @@ internal fun TitleSortButton(sort: TitleSort, onChange: (TitleSort) -> Unit) {
 }
 
 @Composable
-internal fun TitleFilterButton(filter: TitleFilter, onChange: (TitleFilter) -> Unit) {
+fun TitleFilterButton(filter: TitleFilter, onChange: (TitleFilter) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         MenuButton(stringResource(filter.label), Modifier) { open = true }
@@ -118,7 +114,7 @@ internal fun TitleFilterButton(filter: TitleFilter, onChange: (TitleFilter) -> U
 }
 
 @Composable
-internal fun ColumnScope.TitleGrid(
+fun ColumnScope.TitleGrid(
     titles: List<PortalTitle>,
     categoryTitle: String,
     isFavorite: (PortalTitle) -> Boolean,
@@ -193,7 +189,7 @@ internal fun ColumnScope.TitleGrid(
                     }
                 }
             }
-            if (matches.isEmpty()) item { Text(stringResource(R.string.no_matching_titles)) }
+            if (matches.isEmpty()) item { Text(stringResource(Res.string.no_matching_titles)) }
             if (sorted.isNotEmpty()) item(key = "shelf-all") {
                 TitleShelf(
                     title = categoryTitle,
@@ -207,7 +203,7 @@ internal fun ColumnScope.TitleGrid(
             val withNewEpisodes = sorted.filter { newEpisodes(it) > 0 }
             if (withNewEpisodes.isNotEmpty()) item(key = "shelf-new-episodes") {
                 TitleShelf(
-                    title = stringResource(R.string.catalog_shelf_new_episodes),
+                    title = stringResource(Res.string.catalog_shelf_new_episodes),
                     titles = withNewEpisodes, cardWidth = cardWidth,
                     focusIndex = if (lastShelf == "new" && returnTitle != null) withNewEpisodes.indexOf(returnTitle) else -1,
                     focusRequester = returnFocus,
@@ -256,7 +252,7 @@ private fun FeaturedTitle(
                     details.joinToString(" · "), style = MaterialTheme.typography.bodySmall,
                     maxLines = 2, overflow = TextOverflow.Ellipsis
                 )
-                Text(stringResource(R.string.catalog_featured_action), color = MaterialTheme.colorScheme.primary,
+                Text(stringResource(Res.string.catalog_featured_action), color = MaterialTheme.colorScheme.primary,
                     style = MaterialTheme.typography.labelLarge)
             }
         }
@@ -315,7 +311,7 @@ private fun posterShelfKey(title: PortalTitle): String = listOfNotNull(
 ).joinToString("|")
 
 @Composable
-internal fun PosterShelfCard(
+fun PosterShelfCard(
     title: PortalTitle,
     width: androidx.compose.ui.unit.Dp,
     unseen: Int,
@@ -346,7 +342,7 @@ internal fun PosterShelfCard(
                 if (unseen > 0) Surface(
                     Modifier.align(Alignment.TopStart).padding(5.dp),
                     color = MaterialTheme.colorScheme.primary, shape = RoundedCornerShape(6.dp)
-                ) { Text(stringResource(R.string.new_episode_count, unseen), Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                ) { Text(stringResource(Res.string.new_episode_count, unseen), Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary, maxLines = 1) }
             }
             Text(
@@ -364,7 +360,7 @@ internal fun PosterShelfCard(
 }
 
 @Composable
-internal fun Poster(title: PortalTitle, modifier: Modifier) {
+fun Poster(title: PortalTitle, modifier: Modifier) {
     Box(
         modifier.aspectRatio(2f / 3).background(MaterialTheme.colorScheme.secondaryContainer),
         contentAlignment = Alignment.Center
@@ -375,7 +371,7 @@ internal fun Poster(title: PortalTitle, modifier: Modifier) {
 }
 
 @Composable
-internal fun TitleDetails(
+fun TitleDetails(
     title: PortalTitle,
     section: PortalSection,
     metadataRating: Double?,
@@ -412,22 +408,21 @@ internal fun TitleDetails(
                 displayVodTitle(title), style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall,
                 maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis
             )
-            vodReleaseYear(title)?.let { Text(stringResource(R.string.title_year, it)) }
-            ageRating?.let { Text(stringResource(R.string.kids_age_value, it), color = MaterialTheme.colorScheme.primary) }
+            vodReleaseYear(title)?.let { Text(stringResource(Res.string.title_year, it)) }
+            ageRating?.let { Text(stringResource(Res.string.kids_age_value, it), color = MaterialTheme.colorScheme.primary) }
             if (metadataProvider != null) {
-                Text(metadataRating?.let { stringResource(R.string.metadata_rating, metadataProvider, it) }
-                    ?: stringResource(R.string.metadata_details_source, metadataProvider),
+                Text(metadataRating?.let { stringResource(Res.string.metadata_rating, metadataProvider, it) }
+                    ?: stringResource(Res.string.metadata_details_source, metadataProvider),
                     color = MaterialTheme.colorScheme.primary)
             }
             if (newEpisodes > 0) Text(
-                stringResource(R.string.new_episode_count, newEpisodes),
+                stringResource(Res.string.new_episode_count, newEpisodes),
                 color = MaterialTheme.colorScheme.primary
             )
             upcomingEpisode?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
             title.addedAt?.let {
-                val date = DateTimeFormatter.ofPattern("dd.MM.yyyy").withZone(ZoneId.systemDefault())
-                    .format(Instant.ofEpochSecond(it))
-                Text(stringResource(R.string.title_added, date))
+                val date = formatLocalTime(it, "dd.MM.yyyy")
+                Text(stringResource(Res.string.title_added, date))
             }
             resumeLabel?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             val leftEdge = Modifier.onHorizontalRemote(allowRight = false) { onBack() }
@@ -443,27 +438,27 @@ internal fun TitleDetails(
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (primaryAction != null) MenuButton(
                     when {
-                        onResume != null -> stringResource(R.string.resume_playback) +
-                            (resumePercent?.takeIf { it > 0 }?.let { " · " + stringResource(R.string.percent_value, it) } ?: "")
+                        onResume != null -> stringResource(Res.string.resume_playback) +
+                            (resumePercent?.takeIf { it > 0 }?.let { " · " + stringResource(Res.string.percent_value, it) } ?: "")
                         firstEpisodeAction != null -> firstEpisodeLabel.orEmpty()
-                        else -> stringResource(R.string.play_movie)
+                        else -> stringResource(Res.string.play_movie)
                     },
                     leftEdge.focusRequester(primaryFocus),
                     onClick = primaryAction
                 )
                 if (section == PortalSection.MOVIES && onResume != null) {
-                    MenuButton(stringResource(R.string.play_movie), Modifier, onClick = onPlay)
+                    MenuButton(stringResource(Res.string.play_movie), Modifier, onClick = onPlay)
                 }
                 // Favourites and watchlist are one list ("Merkliste"), synchronised with Trakt when connected.
                 val watchlistModifier = if (section == PortalSection.SERIES && primaryAction == null) leftEdge else Modifier
-                MenuButton(stringResource(R.string.watchlist), watchlistModifier, selected = saved, onClick = onWatch)
-                onCast?.let { MenuButton(stringResource(R.string.cast), Modifier, onClick = it) }
-                onWatchStatus?.let { MenuButton(stringResource(R.string.watched_status), Modifier, onClick = it) }
-                onPortal?.let { MenuButton(portalLabel ?: stringResource(R.string.title_portal_auto), Modifier, onClick = it) }
+                MenuButton(stringResource(Res.string.watchlist), watchlistModifier, selected = saved, onClick = onWatch)
+                onCast?.let { MenuButton(stringResource(Res.string.cast), Modifier, onClick = it) }
+                onWatchStatus?.let { MenuButton(stringResource(Res.string.watched_status), Modifier, onClick = it) }
+                onPortal?.let { MenuButton(portalLabel ?: stringResource(Res.string.title_portal_auto), Modifier, onClick = it) }
             }
             watchProgress?.let { WatchProgress(it) }
             Text(
-                germanDescription(title.description) ?: stringResource(R.string.no_german_description),
+                germanDescription(title.description) ?: stringResource(Res.string.no_german_description),
                 style = if (compact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
                 maxLines = if (section == PortalSection.SERIES) Int.MAX_VALUE else 5,
                 overflow = TextOverflow.Ellipsis
@@ -472,7 +467,7 @@ internal fun TitleDetails(
     }
 }
 
-internal data class EpisodeCardProgress(val completed: Boolean, val position: Long, val duration: Long) {
+data class EpisodeCardProgress(val completed: Boolean, val position: Long, val duration: Long) {
     /** Watched share 0..1: a finished episode counts fully, a started one by its position. */
     val share: Float get() = when {
         completed -> 1f
@@ -482,7 +477,7 @@ internal data class EpisodeCardProgress(val completed: Boolean, val position: Lo
 }
 
 /** Watched share of several episodes in percent (0 for none). */
-internal fun watchedPercent(progress: List<EpisodeCardProgress>): Int =
+fun watchedPercent(progress: List<EpisodeCardProgress>): Int =
     if (progress.isEmpty()) 0 else (progress.sumOf { it.share.toDouble() } * 100 / progress.size).toInt()
 
 @Composable
@@ -491,10 +486,10 @@ private fun WatchProgress(progress: EpisodeCardProgress) {
     val started = !progress.completed && progress.position > 0
     val percent = (progress.share * 100).toInt().takeIf { started && progress.duration > 0 && it > 0 }
     Text(stringResource(when {
-        progress.completed -> R.string.episode_watched
-        started -> R.string.episode_in_progress
-        else -> R.string.episode_unwatched
-    }) + (percent?.let { " · " + stringResource(R.string.percent_value, it) } ?: ""), style = MaterialTheme.typography.labelSmall)
+        progress.completed -> Res.string.episode_watched
+        started -> Res.string.episode_in_progress
+        else -> Res.string.episode_unwatched
+    }) + (percent?.let { " · " + stringResource(Res.string.percent_value, it) } ?: ""), style = MaterialTheme.typography.labelSmall)
     if (progress.completed || progress.duration > 0) {
         LinearProgressIndicator(
             progress = { if (progress.completed) 1f else (progress.position.toFloat() / progress.duration).coerceIn(0f, 1f) },
@@ -504,7 +499,7 @@ private fun WatchProgress(progress: EpisodeCardProgress) {
 }
 
 @Composable
-internal fun SeriesSeasons(
+fun SeriesSeasons(
     modifier: Modifier,
     scroll: LazyListState,
     series: PortalTitle,
@@ -531,16 +526,16 @@ internal fun SeriesSeasons(
                 val seriesPercent = seasons?.takeIf { list -> list.isNotEmpty() && list.all { it.episodes.isNotEmpty() } }
                     ?.let { list -> watchedPercent(list.flatMap { season -> season.episodes.map { episodeProgress(season, it) } }) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.seasons), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(Res.string.seasons), style = MaterialTheme.typography.titleMedium)
                     seriesPercent?.takeIf { it > 0 }?.let {
-                        Text(stringResource(R.string.watched_percent, it), style = MaterialTheme.typography.labelLarge,
+                        Text(stringResource(Res.string.watched_percent, it), style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary)
                     }
                 }
                 if (seasons == null && !failed) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (failed || seasons?.isEmpty() == true) {
-                    Text(stringResource(R.string.no_episodes))
-                    MenuButton(stringResource(R.string.series_retry_seasons), leftEdge, onClick = onRetry)
+                    Text(stringResource(Res.string.no_episodes))
+                    MenuButton(stringResource(Res.string.series_retry_seasons), leftEdge, onClick = onRetry)
                 }
                 if (!seasons.isNullOrEmpty()) {
                     LazyRow(
@@ -561,9 +556,9 @@ internal fun SeriesSeasons(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(seasonLabel(season, series), style = MaterialTheme.typography.titleMedium)
                     if (season.episodes.isNotEmpty()) {
-                        MenuButton(stringResource(R.string.season_watched_status), Modifier) { onSeasonWatchStatus(season) }
+                        MenuButton(stringResource(Res.string.season_watched_status), Modifier) { onSeasonWatchStatus(season) }
                         // Next to the season status: how much of this season is watched.
-                        Text(stringResource(R.string.watched_percent, watchedPercent(season.episodes.map { episodeProgress(season, it) })),
+                        Text(stringResource(Res.string.watched_percent, watchedPercent(season.episodes.map { episodeProgress(season, it) })),
                             style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     }
                 }
@@ -571,8 +566,8 @@ internal fun SeriesSeasons(
             items(season.episodes) { episode ->
                 val label = episode.episode?.let { number ->
                     if (episode.name == season.title.name || episode.name == series.name) {
-                        stringResource(R.string.episode_number, number)
-                    } else stringResource(R.string.episode_title, episode.name, number)
+                        stringResource(Res.string.episode_number, number)
+                    } else stringResource(Res.string.episode_title, episode.name, number)
                 } ?: episode.name
                 val progress = episodeProgress(season, episode)
                 val details = season.number?.let { number ->
@@ -589,15 +584,15 @@ internal fun SeriesSeasons(
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         val entry = if (seriesEpisodeKey(season, episode) in unseen) {
-                            stringResource(R.string.new_episode_entry, label)
+                            stringResource(Res.string.new_episode_entry, label)
                         } else label
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             MenuButton(entry, leftEdge.weight(1f)) { onEpisode(season, episode) }
-                            MenuButton(stringResource(R.string.watched_status), Modifier) { onEpisodeWatchStatus(season, episode) }
+                            MenuButton(stringResource(Res.string.watched_status), Modifier) { onEpisodeWatchStatus(season, episode) }
                         }
                         val description = germanDescription(details?.description) ?: germanDescription(episode.description)
                         Text(
-                            description ?: stringResource(R.string.no_german_episode_description),
+                            description ?: stringResource(Res.string.no_german_episode_description),
                             style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis
                         )
                         WatchProgress(progress)
@@ -610,7 +605,7 @@ internal fun SeriesSeasons(
 
 @Composable
 private fun seasonLabel(season: PortalSeason, series: PortalTitle): String = when {
-    season.number != null -> stringResource(R.string.season_number, season.number!!)
+    season.number != null -> stringResource(Res.string.season_number, season.number!!)
     season.title.name != series.name -> season.title.name
-    else -> stringResource(R.string.unnumbered_season)
+    else -> stringResource(Res.string.unnumbered_season)
 }

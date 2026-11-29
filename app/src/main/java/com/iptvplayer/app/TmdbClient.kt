@@ -44,7 +44,6 @@ internal data class TmdbTitle(
 }
 
 internal data class TmdbPage(val items: List<TmdbTitle>, val nextPage: Int?)
-internal data class TmdbEpisodeDetails(val description: String?, val picture: String?)
 
 internal fun VodCategory.usesTmdb(section: PortalSection): Boolean =
     this != VodCategory.ALL && this != VodCategory.OTHER &&

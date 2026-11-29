@@ -1,10 +1,7 @@
-package com.iptvplayer.app
+package com.iptvplayer.shared.data
 
-import com.iptvplayer.shared.data.*
 
-import com.iptvplayer.shared.ui.*
 
-import java.util.Locale
 
 private val descriptionWords = Regex("[\\p{L}]+")
 private val englishWords = setOf(
@@ -21,9 +18,9 @@ private val dutchWords = setOf(
     "maar", "naar", "niet", "bij", "door", "heeft", "hebben", "waren"
 )
 
-internal fun germanDescription(text: String?): String? {
+fun germanDescription(text: String?): String? {
     val description = text?.trim()?.takeIf(String::isNotEmpty) ?: return null
-    val words = descriptionWords.findAll(description.lowercase(Locale.ROOT)).map { it.value }.toSet()
+    val words = descriptionWords.findAll(description.lowercase()).map { it.value }.toSet()
     val english = words.count { it in englishWords }
     val german = words.count { it in germanWords }
     val dutch = words.count { it in dutchWords }

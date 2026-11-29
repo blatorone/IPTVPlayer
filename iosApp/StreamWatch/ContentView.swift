@@ -45,13 +45,14 @@ enum Destination: String, CaseIterable, Identifiable {
 
 struct RootView: View {
     @ObservedObject var store: Store
+    @Environment(\.verticalSizeClass) private var heightClass
     @SceneStorage("destination") private var destination: Destination = .live
 
     var body: some View {
         VStack(spacing: 8) {
             // Top navigation like Android: logo and the areas in a rounded bar.
             HStack(spacing: 8) {
-                StreamWatchLogo(height: 26)
+                StreamWatchLogo(height: heightClass == .compact ? 18 : 26)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 4) {
                         ForEach(Destination.allCases) { entry in
@@ -63,7 +64,7 @@ struct RootView: View {
                     }
                 }
             }
-            .padding(.horizontal, 10).padding(.vertical, 4)
+            .padding(.horizontal, 10).padding(.vertical, heightClass == .compact ? 0 : 4)
             .background(Theme.container, in: RoundedRectangle(cornerRadius: 14))
 
             Group {
@@ -77,7 +78,7 @@ struct RootView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .padding(.horizontal, 16).padding(.vertical, 8)
+        .padding(.horizontal, 16).padding(.vertical, heightClass == .compact ? 4 : 8)
         .background(Theme.surface.ignoresSafeArea())
     }
 }
@@ -161,9 +162,11 @@ struct LiveView: View {
     @State private var highlighted: Channel?
     @State private var fullscreen: Channel?
     @State private var showCategories = false
+    @Environment(\.verticalSizeClass) private var heightClass
+    private var compact: Bool { heightClass == .compact }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: compact ? 4 : 6) {
             HStack(alignment: .top, spacing: 16) {
                 ZStack {
                     Theme.containerLow
@@ -174,7 +177,7 @@ struct LiveView: View {
                     }
                     if preview.loading { ProgressView() }
                 }
-                .frame(width: 250, height: 140)
+                .frame(width: compact ? 150 : 250, height: compact ? 84 : 140)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
                 .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(preview.channel != nil ? Theme.accent : .clear, lineWidth: 1.5))
                 .onTapGesture { if let channel = preview.channel ?? highlighted { openFullscreen(channel) } }
@@ -184,7 +187,7 @@ struct LiveView: View {
                         let current = guide.current(channel)
                         Text(current.map { "\(channel.name) · \(guideTimes($0))" } ?? channel.name)
                             .font(.callout.weight(.medium)).foregroundStyle(Theme.accent).lineLimit(1)
-                        Text(current?.title ?? "Keine Programmdaten").font(.title2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(current?.title ?? "Keine Programmdaten").font(compact ? .headline : .title2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
                         if let current, let start = current.start, let end = current.end, end > start {
                             let now = Date()
                             HStack(spacing: 8) {
@@ -192,21 +195,23 @@ struct LiveView: View {
                                 Text("noch \(Int((end.timeIntervalSince(now) + 59) / 60)) Min").font(.caption2).foregroundStyle(Theme.onSurfaceVariant)
                             }
                         }
-                        if let text = current?.description { Text(text).font(.caption).lineLimit(3) }
+                        if let text = current?.description { Text(text).font(.caption).lineLimit(compact ? 1 : 3) }
                         if current == nil, let status = guide.status {
                             Text("Programmdaten: \(status)").font(.caption2).foregroundStyle(Theme.onSurfaceVariant).lineLimit(2)
                         }
                         if let message = preview.message { Text(message).font(.caption).foregroundStyle(.orange) }
-                        Text(preview.channel == channel ? "Tippen auf das Bild oder noch einmal auf den Sender: Vollbild" : "Noch einmal tippen: abspielen")
-                            .font(.caption).foregroundStyle(Theme.onSurfaceVariant)
+                        if !compact {
+                            Text(preview.channel == channel ? "Tippen auf das Bild oder noch einmal auf den Sender: Vollbild" : "Noch einmal tippen: abspielen")
+                                .font(.caption).foregroundStyle(Theme.onSurfaceVariant)
+                        }
                     } else {
                         Text(category?.genre.name ?? "Live-TV").font(.callout.weight(.medium)).foregroundStyle(Theme.accent)
                         Text("Sender wählen").font(.title2.weight(.semibold))
                     }
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: 140, alignment: .leading)
-            .frame(height: 140)
+            .frame(maxWidth: .infinity, maxHeight: compact ? 84 : 140, alignment: .leading)
+            .frame(height: compact ? 84 : 140)
             .clipped()
 
             HStack(spacing: 8) {
@@ -237,7 +242,7 @@ struct LiveView: View {
                             }
                         }
                     }
-                    .frame(width: 240)
+                    .frame(width: compact ? 190 : 240)
                     .transition(.move(edge: .leading))
                 }
                 ScrollView {
@@ -246,7 +251,7 @@ struct LiveView: View {
                             Text(store.loading ? "Sender werden geladen …" : "Noch keine Sender geladen.").foregroundStyle(Theme.onSurfaceVariant).padding()
                         }
                         ForEach(category?.channels ?? []) { channel in
-                            GuideRow(channel: channel, highlighted: channel == highlighted, playing: channel == preview.channel,
+                            GuideRow(channel: channel, highlighted: channel == highlighted, playing: channel == preview.channel, compact: compact,
                                      current: guide.current(channel), next: guide.next(channel)) { tap(channel) }
                                 .task { if let portal = store.selectedPortal, let client = try? store.client(for: portal) { await guide.load(channel, client: client) } }
                         }
@@ -254,9 +259,9 @@ struct LiveView: View {
                 }
             }
         }
-        .simultaneousGesture(DragGesture(minimumDistance: 40).onEnded { value in
+        .simultaneousGesture(DragGesture(minimumDistance: 30).onEnded { value in
             // Like Android: swipe left = remote left opens the categories, swipe right closes them.
-            if abs(value.translation.width) > abs(value.translation.height) {
+            if abs(value.translation.width) > abs(value.translation.height) * 1.2 {
                 withAnimation { showCategories = value.translation.width < 0 }
             }
         })
@@ -379,6 +384,8 @@ struct GuideRow: View {
     let channel: Channel
     var highlighted = false
     var playing = false
+    /// iPhone in landscape: lower rows, without the "next" column.
+    var compact = false
     var current: Programme?
     var next: Programme?
     let onTap: () -> Void
@@ -401,14 +408,14 @@ struct GuideRow: View {
                 .background(highlighted ? Theme.accent.opacity(0.22) : Theme.containerHigh)
                 .overlay { if playing { RoundedRectangle(cornerRadius: 4).strokeBorder(Theme.accent, lineWidth: 1.5) } }
                 .clipShape(RoundedRectangle(cornerRadius: 4))
-                .frame(width: free * 0.40)
+                .frame(width: free * (compact ? 0.45 : 0.40))
                 // Programme cells: now (with progress) and next.
-                programmeCell(current, live: true).frame(width: free * 0.36)
-                programmeCell(next, live: false).frame(width: free * 0.24)
+                programmeCell(current, live: true).frame(width: free * (compact ? 0.55 : 0.36))
+                if !compact { programmeCell(next, live: false).frame(width: free * 0.24) }
             }
             }
             .frame(maxWidth: .infinity)
-            .frame(height: 42)
+            .frame(height: compact ? 36 : 42)
         }
         .buttonStyle(.plain)
         .foregroundStyle(Theme.onSurface)

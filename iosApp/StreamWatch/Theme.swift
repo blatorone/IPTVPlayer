@@ -55,13 +55,14 @@ private struct MenuButtonBody: View {
     let tint: Bool
     @State private var id = UUID()
     @ObservedObject private var focus = TouchFocus.shared
+    @Environment(\.verticalSizeClass) private var heightClass
 
     var body: some View {
         let framed = configuration.isPressed || focus.last == id
         configuration.label
             .foregroundStyle(selected && tint ? Theme.accent : Theme.onSurface)
-            .padding(.horizontal, 12).padding(.vertical, 6)
-            .frame(minHeight: 44)
+            .padding(.horizontal, heightClass == .compact ? 10 : 12).padding(.vertical, heightClass == .compact ? 3 : 6)
+            .frame(minHeight: heightClass == .compact ? 34 : 44)
             .background(
                 RoundedRectangle(cornerRadius: Theme.corner).fill(
                     configuration.isPressed ? Theme.containerHighest : (selected && !tint ? Theme.accent.opacity(0.18) : .clear))

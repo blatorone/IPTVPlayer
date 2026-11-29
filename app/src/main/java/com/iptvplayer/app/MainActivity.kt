@@ -5118,6 +5118,7 @@ private fun PlayerHome(
         // How far behind live this stream started (a smooth switch starts it in the recording on
         // purpose): only going further back than that is the viewer's own rewinding.
         var behindBase: Long? = null
+        val attemptStartedAt = timeshiftNow()
         LoopWatch.clear()
         fun fail(event: String, staleMs: Long = 0L) {
             AppDiagnostics.record(context, event)
@@ -5168,7 +5169,10 @@ private fun PlayerHome(
             if (behindBase == null && activePlayer.isPlaying) behindBase = behindLive
             val behind = behindLive - (behindBase ?: 0L)
             val wasRewound = rewound
-            if (now - playerPositionResetAt.get() < 5_000 || !activePlayer.playWhenReady) rewound = behind > 6_000
+            // Only after the viewer's own seek or pause in this stream (seen: a stream counted as
+            // rewound right at its start, and loops then went unnoticed).
+            val viewerMoved = Timeshift.userMovedAt >= attemptStartedAt
+            if (viewerMoved && (now - playerPositionResetAt.get() < 5_000 || !activePlayer.playWhenReady)) rewound = behind > 6_000
             else if (behind < 3_000) rewound = false
             if (rewound != wasRewound) AppDiagnostics.record(context, "playback_rewound ${if (rewound) "on" else "off"} behind_ms:$behind")
             LoopWatch.active = live && activePlayer.isPlaying && !rewound

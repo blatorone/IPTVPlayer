@@ -117,6 +117,8 @@ internal fun SmoothSwitchSettings() {
         enabled = !enabled
         setSmoothSwitchEnabled(context, enabled)
     }
+    Text(stringResource(R.string.smooth_switch_hint), style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (enabled) {
         var always by remember { mutableStateOf(smoothSwitchAlways(context)) }
         SettingRow(stringResource(R.string.smooth_switch_always_setting), selected = always) {
@@ -126,8 +128,6 @@ internal fun SmoothSwitchSettings() {
         Text(stringResource(R.string.smooth_switch_always_hint), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    Text(stringResource(R.string.smooth_switch_hint), style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (weak) Text(stringResource(R.string.smooth_switch_weak_device), style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.error)
 }

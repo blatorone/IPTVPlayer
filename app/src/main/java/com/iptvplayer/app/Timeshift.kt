@@ -335,6 +335,9 @@ internal object Timeshift {
     }
 
     /** The player for the controls: plain [player] without timeshift. */
+    /** Last seek or pause by the viewer (timeshiftNow); the app's own seeks do not count. */
+    @Volatile var userMovedAt = Long.MIN_VALUE / 2
+
     fun controls(player: ExoPlayer?): Player? {
         if (player == null) return null
         return object : ForwardingPlayer(player) {
@@ -367,7 +370,14 @@ internal object Timeshift {
                     .remove(Player.COMMAND_GET_TIMELINE)
                     .build()
             override fun isCommandAvailable(command: Int): Boolean = availableCommands.contains(command)
+            // The viewer's own seeks and pauses: only they make a stream count as rewound.
+            override fun pause() { userMovedAt = timeshiftNow(); super.pause() }
+            override fun setPlayWhenReady(playWhenReady: Boolean) {
+                if (!playWhenReady) userMovedAt = timeshiftNow()
+                super.setPlayWhenReady(playWhenReady)
+            }
             override fun seekTo(positionMs: Long) {
+                userMovedAt = timeshiftNow()
                 val active = recorder ?: return super.seekTo(positionMs)
                 jump(player, active.window().first + positionMs)
             }
@@ -375,8 +385,8 @@ internal object Timeshift {
                 if (!active()) return super.seekTo(mediaItemIndex, positionMs)
                 seekTo(positionMs)
             }
-            override fun seekBack() = if (active()) jump(player, nowPlaying() - seekBackIncrement) else super.seekBack()
-            override fun seekForward() = if (active()) jump(player, nowPlaying() + seekForwardIncrement) else super.seekForward()
+            override fun seekBack() { userMovedAt = timeshiftNow(); if (active()) jump(player, nowPlaying() - seekBackIncrement) else super.seekBack() }
+            override fun seekForward() { userMovedAt = timeshiftNow(); if (active()) jump(player, nowPlaying() + seekForwardIncrement) else super.seekForward() }
             override fun seekToDefaultPosition() = if (active()) jump(player, timeshiftNow()) else super.seekToDefaultPosition()
         }
     }

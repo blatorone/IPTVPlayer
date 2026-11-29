@@ -219,6 +219,8 @@ class MainActivity : ComponentActivity() {
         // Modal playback prompts own the remote while visible, before PlayerView or
         // Compose can route directional keys to the guide/list behind the prompt.
         if (promptInputAction?.invoke(event) == true) return true
+        // Learned keys of the remote (and "Taste lernen" itself).
+        if (KeyMap.dispatch(event)) return true
         if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0) playbackInputAction?.invoke()
         if (event.keyCode == android.view.KeyEvent.KEYCODE_BACK) {
             if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount > 0) {
@@ -1140,6 +1142,16 @@ private fun PlayerHome(
             }?.let { input to it }
         }.toTypedArray())
     }
+    // Films and series in fullscreen have their own assignments (until set: those of Live-TV, as before).
+    val vodControlBindings = remember(preferences) {
+        mutableStateMapOf(*GuideInput.entries.mapNotNull { input ->
+            ControlAction.entries.firstOrNull {
+                it.name == (preferences?.getString("control_vod_${input.name}", null)
+                    ?: preferences?.getString("control_${input.name}", null))
+            }?.let { input to it }
+        }.toTypedArray())
+    }
+    LaunchedEffect(preferences) { KeyMap.load(preferences) }
     val remotePinFailures = remember { java.util.concurrent.atomic.AtomicInteger() }
     var openedSeries by remember { mutableStateOf<PortalTitle?>(null) }
     var seasons by remember { mutableStateOf<List<PortalSeason>?>(null) }
@@ -5854,8 +5866,10 @@ private fun PlayerHome(
         if (fullscreen) startupInfoVisible = true
         return true
     }
-    fun runMappedControl(input: GuideInput): Boolean {
-        val action = controlBindings[input] ?: ControlAction.DEFAULT
+    /** The assignment of [input] where the viewer is: films and series in fullscreen, else Live-TV. */
+    fun bindingFor(input: GuideInput): ControlAction? =
+        (if (fullscreen && vodSection != null) vodControlBindings else controlBindings)[input]
+    fun runControlAction(action: ControlAction): Boolean {
         val panel = when (action) {
             ControlAction.CHANNELS -> GuidePanel.CHANNELS
             ControlAction.CATEGORIES -> GuidePanel.CATEGORIES
@@ -5889,8 +5903,19 @@ private fun PlayerHome(
             ControlAction.CONTROLS -> if (fullscreen) { playerControlsRequest++; true } else false
             ControlAction.NEXT_CHANNEL -> changeLiveChannel(1)
             ControlAction.PREVIOUS_CHANNEL -> changeLiveChannel(-1)
+            // 10 s back or ahead (also in the timeshift recording of Live-TV).
+            ControlAction.SEEK_BACK, ControlAction.SEEK_FORWARD -> Timeshift.controls(player)?.takeIf { playing != null }?.let {
+                it.seekTo((it.currentPosition + if (action == ControlAction.SEEK_BACK) -10_000L else 10_000L).coerceAtLeast(0L))
+                true
+            } ?: false
             else -> false
         }
+    }
+    fun runMappedControl(input: GuideInput): Boolean = runControlAction(bindingFor(input) ?: ControlAction.DEFAULT)
+    // Learned keys (Bedienung → Tasten lernen) work in fullscreen, in Live-TV or in films and series.
+    SideEffect {
+        KeyMap.context = if (!fullscreen || playing == null) null else if (vodSection == null) KeyContext.LIVE else KeyContext.VOD
+        KeyMap.handler = ::runControlAction
     }
     val longBack by rememberUpdatedState<() -> Boolean>({
         !ui.watchingPrompt && !playbackControlsVisible && !ui.controlSettingsOpen && !ui.touchSettingsOpen && ui.guideAppearancePage == null &&
@@ -6206,20 +6231,30 @@ private fun PlayerHome(
             it.save(preferences)
         }, onDismiss = { ui.guideAppearancePage = null })
     }
-    // Bedienung: the keys of the remote and, separately, touch (swiping and tapping).
+    // Bedienung: the keys of the remote and, separately, touch (swiping and tapping); each for
+    // Live-TV and for films and series in fullscreen. The keys page also has the long presses and
+    // the learned keys.
     val controlPage: @Composable (Boolean) -> Unit = { touch ->
         val inputs = GuideInput.entries.filter { it != GuideInput.BACK && it.touch == touch }
         ControlMappingDialog(
             title = stringResource(if (touch) R.string.control_touch else R.string.control_keys),
             inputs = inputs,
-            bindings = controlBindings,
-            onChange = { input, action ->
-                controlBindings[input] = action
-                preferences?.edit { putString("control_${input.name}", action.name) }
-            },
+            sections = listOf(
+                ControlSection(R.string.key_context_live, controlBindings, vod = false) { input, action ->
+                    controlBindings[input] = action
+                    preferences?.edit { putString("control_${input.name}", action.name) }
+                },
+                ControlSection(R.string.key_context_vod, vodControlBindings, vod = true) { input, action ->
+                    vodControlBindings[input] = action
+                    preferences?.edit { putString("control_vod_${input.name}", action.name) }
+                }
+            ),
             onReset = {
-                inputs.forEach { controlBindings.remove(it) }
-                preferences?.edit { inputs.forEach { remove("control_${it.name}") } }
+                inputs.forEach { controlBindings.remove(it); vodControlBindings[it] = ControlAction.DEFAULT }
+                preferences?.edit {
+                    inputs.forEach { remove("control_${it.name}"); putString("control_vod_${it.name}", ControlAction.DEFAULT.name) }
+                }
+                if (!touch) KeyMap.clear(preferences)
             },
             onDismiss = { ui.controlSettingsOpen = false; ui.touchSettingsOpen = false }
         ) {
@@ -6230,15 +6265,16 @@ private fun PlayerHome(
             // Long presses (OK held; on a touch screen a long touch) in the guide and on film and series cards.
             if (!touch) {
                 SettingsHeading(R.string.destination_guide)
-                ChoiceRow(stringResource(R.string.long_press_channel), ChannelLongPress.entries, ui.channelLongPress, { it.label }) {
+                ChoiceRow(stringResource(R.string.long_press_channel), ChannelLongPress.entries, ui.channelLongPress, { stringResource(it.label) }) {
                     ui.channelLongPress = it
                     preferences?.edit { putString("long_press_channel", it.name) }
                 }
                 SettingsHeading(R.string.control_section_titles)
-                ChoiceRow(stringResource(R.string.long_press_title), TitleLongPress.entries, ui.titleLongPress, { it.label }) {
+                ChoiceRow(stringResource(R.string.long_press_title), TitleLongPress.entries, ui.titleLongPress, { stringResource(it.label) }) {
                     ui.titleLongPress = it
                     preferences?.edit { putString("long_press_title", it.name) }
                 }
+                LearnedKeysSection(preferences)
             }
         }
     }
@@ -6555,6 +6591,14 @@ private fun PlayerHome(
                     val action = ControlAction.valueOf(value)
                     controlBindings[input] = action
                     preferences?.edit { putString("control_${input.name}", value) }
+                })
+                for (input in GuideInput.entries.filter { it != GuideInput.BACK }) add(RemoteEntry.Choice(
+                    "controlVod${input.name}", controls, text(R.string.key_context_vod) + ": " + text(input.label),
+                    sharedOptions(ControlAction.entries) { it.label },
+                    { (vodControlBindings[input] ?: ControlAction.DEFAULT).name }
+                ) { value ->
+                    vodControlBindings[input] = ControlAction.valueOf(value)
+                    preferences?.edit { putString("control_vod_${input.name}", value) }
                 })
                 add(RemoteEntry.Choice("longPressChannel", controls, text(R.string.long_press_channel),
                     options(ChannelLongPress.entries) { it.label }, { ui.channelLongPress.name }
@@ -7495,7 +7539,7 @@ private fun PlayerHome(
                 input in setOf(GuideInput.REMOTE_LEFT, GuideInput.REMOTE_RIGHT) &&
                 player?.isCurrentMediaItemSeekable == true
             ) return false
-            val custom = controlBindings[input]?.let { it != ControlAction.DEFAULT } == true
+            val custom = bindingFor(input)?.let { it != ControlAction.DEFAULT } == true
             if (input.vertical) return fullscreenGuidePanel == GuidePanel.GRID && (custom || live)
             return custom || seriesOverlay || live && (
                 fullscreenGuidePanel != GuidePanel.CHANNELS || !scheduleBesideList ||
@@ -7630,7 +7674,7 @@ private fun PlayerHome(
                     }
                 }
             }
-            if (controlBindings[GuideInput.TAP] == ControlAction.PLAY_PAUSE &&
+            if (bindingFor(GuideInput.TAP) == ControlAction.PLAY_PAUSE &&
                 fullscreenGuidePanel == GuidePanel.GRID && !playbackControlsVisible
             ) {
                 MenuButton(
@@ -9197,6 +9241,10 @@ private fun PlayerHome(
                                     ) {
                                         infoChannel?.let { channel ->
                                             val current = guideSelection(channel)
+                                            // Channel · time, title and the running time stay on the left; the description
+                                            // goes beside them, so it has room for more lines.
+                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (compactGuide) 8.dp else 16.dp)) {
+                                            Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(if (compactGuide) 1.dp else 5.dp)) {
                                             val time = listOfNotNull(current?.startSeconds, current?.endSeconds).joinToString(" – ") {
                                                 DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault())
                                                     .format(Instant.ofEpochSecond(it))
@@ -9231,11 +9279,13 @@ private fun PlayerHome(
                                                     )
                                                 }
                                             }
+                                            }
                                             current?.description?.let {
                                                 Text(
-                                                    it, style = MaterialTheme.typography.bodySmall,
-                                                    maxLines = if (compactGuide) 1 else 5, overflow = TextOverflow.Ellipsis
+                                                    it, Modifier.weight(1.3f), style = MaterialTheme.typography.bodySmall,
+                                                    maxLines = if (compactGuide) 3 else 8, overflow = TextOverflow.Ellipsis
                                                 )
+                                            }
                                             }
                                         }
                                     }
@@ -9547,7 +9597,17 @@ private fun PlayerHome(
                                 portalLabel = titlePortalChoices[titleKey(section, title)]
                                     ?.let { id -> savedSources.firstOrNull { it.identity == id } }
                                     ?.let { context.getString(R.string.title_portal_chosen, portalName(it)) },
-                                onPortal = { ui.portalPickerFor = section to title }.takeIf { titlePortals(section, title).size > 1 }
+                                onPortal = { ui.portalPickerFor = section to title }.takeIf { titlePortals(section, title).size > 1 },
+                                // Series: up from the buttons first shows the description again (the list scrolled
+                                // away from it), only the next press goes up to the categories.
+                                onUpFromActions = {
+                                    if (section == PortalSection.SERIES &&
+                                        (seriesDetailScroll.firstVisibleItemIndex > 0 || seriesDetailScroll.firstVisibleItemScrollOffset > 0)
+                                    ) {
+                                        scope.launch { seriesDetailScroll.animateScrollToItem(0) }
+                                        true
+                                    } else false
+                                }
                             )
                             }
                             if (section == PortalSection.SERIES) {
@@ -9698,7 +9758,8 @@ private fun PlayerHome(
                                             items(cards, key = { it.key }) { card ->
                                                 PosterShelfCard(
                                                     historyArtwork(section, card.title, card.refs), cardWidth, card.unseen,
-                                                    caption = card.caption
+                                                    caption = card.caption,
+                                                    saved = isTitleSaved(section, card.title)
                                                 ) { card.open() }
                                             }
                                         }
@@ -9715,7 +9776,7 @@ private fun PlayerHome(
                                 guideState.SaveableStateProvider("vod-${section.name}-${group.id}") {
                                     CatalogOverview(
                                     modifier = Modifier.weight(1f),
-                                        categoryTitle = group.name,
+                                        categoryTitle = "", // the category name stands above already
                                     catalog = if (uncategorizedSelected) baseCatalog else groupCatalog,
                                     loading = if (uncategorizedSelected) section in ui.catalogLoading else ui.groupLoading,
                                     failed = if (uncategorizedSelected) section in ui.catalogErrors else ui.groupError,
@@ -9830,12 +9891,8 @@ private fun PlayerHome(
                                     onLongPress = { ui.categoryMenu = section to group.id }
                                 ) { openVodCategory(group) }
                             } }
-                        MenuButton(
-                            stringResource(R.string.manage_categories),
-                            Modifier
-                        ) {
-                            ui.categoryMenu = section to null
-                        }
+                        // "Kategorien verwalten" is gone here: OK held on a category opens the same
+                        // menu (also with all categories). With every category hidden the list below keeps it.
                     }
                     if (restoring || connecting || ui.liveGroupsLoading || ui.traktBusy || ui.startupPortalRefresh != null || ui.startupPortalCheck != null ||
                         cataloguePlaybackView == VodLiveView.CORNER && playing != null
@@ -11589,7 +11646,8 @@ private fun CatalogOverview(
             .padding(6.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+        // The loading bar keeps its place, so the posters do not move down (and get cut off) while it shows.
+        Box(Modifier.fillMaxWidth().height(4.dp)) { if (loading) LinearProgressIndicator(Modifier.fillMaxWidth()) }
         if (failed) Text(
             stringResource(R.string.catalog_load_failed),
             color = MaterialTheme.colorScheme.error
@@ -11624,12 +11682,28 @@ private fun SettingsHeading(label: Int) {
     )
 }
 
+/** One area of the Bedienung page: its title and assignments. */
+private class ControlSection(
+    val title: Int,
+    val bindings: Map<GuideInput, ControlAction>,
+    val vod: Boolean,
+    val onChange: (GuideInput, ControlAction) -> Unit
+)
+
+/** What an input does in films and series in fullscreen without an own assignment. */
+private fun vodDefaultLabel(input: GuideInput): Int = when (input) {
+    GuideInput.REMOTE_LEFT, GuideInput.REMOTE_RIGHT -> R.string.control_default_seek
+    GuideInput.PLAY_PAUSE -> R.string.control_play_pause
+    GuideInput.TAP -> R.string.control_show_controls
+    GuideInput.LONG_BACK -> R.string.control_default_long_back
+    else -> R.string.control_default_player
+}
+
 @Composable
 private fun ControlMappingDialog(
     title: String,
     inputs: List<GuideInput>,
-    bindings: Map<GuideInput, ControlAction>,
-    onChange: (GuideInput, ControlAction) -> Unit,
+    sections: List<ControlSection>,
     onReset: () -> Unit,
     onDismiss: () -> Unit,
     below: @Composable () -> Unit = {}
@@ -11638,30 +11712,98 @@ private fun ControlMappingDialog(
         title, onDismiss,
         buttons = { SettingRow(stringResource(R.string.control_reset), onClick = onReset) }
     ) {
-        for (input in inputs) {
-            var expanded by remember(input) { mutableStateOf(false) }
-            // Without an own assignment the row shows what the input really does, not "Standard".
-            val assigned = bindings[input] ?: ControlAction.DEFAULT
-            Box {
-                SettingRow(
-                    stringResource(input.label) + ": " +
-                        stringResource(if (assigned == ControlAction.DEFAULT) input.defaultLabel else assigned.label)
-                ) { expanded = true }
-                DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
-                    for (action in ControlAction.entries) {
-                        DropdownMenuItem(text = {
-                            Text(if (action == ControlAction.DEFAULT) {
-                                stringResource(R.string.control_default_with, stringResource(input.defaultLabel))
-                            } else stringResource(action.label))
-                        }, onClick = {
-                            onChange(input, action)
-                            expanded = false
-                        })
+        for (section in sections) {
+            SettingsHeading(section.title)
+            for (input in inputs) {
+                var expanded by remember(section.title, input) { mutableStateOf(false) }
+                // Without an own assignment the row shows what the input really does, not "Standard".
+                val assigned = section.bindings[input] ?: ControlAction.DEFAULT
+                val standard = if (section.vod) stringResource(vodDefaultLabel(input)) else stringResource(input.defaultLabel)
+                Box {
+                    SettingRow(
+                        stringResource(input.label) + ": " +
+                            if (assigned == ControlAction.DEFAULT) standard else stringResource(assigned.label)
+                    ) { expanded = true }
+                    DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
+                        for (action in ControlAction.entries) {
+                            DropdownMenuItem(text = {
+                                Text(if (action == ControlAction.DEFAULT) {
+                                    stringResource(R.string.control_default_with, standard)
+                                } else stringResource(action.label))
+                            }, onClick = {
+                                section.onChange(input, action)
+                                expanded = false
+                            })
+                        }
                     }
                 }
             }
         }
         below()
+    }
+}
+
+private enum class PressKind(val label: Int) { SHORT(R.string.key_press_short), LONG(R.string.key_press_long) }
+
+/** The learned keys with their functions, and "Taste lernen". */
+@Composable
+private fun LearnedKeysSection(preferences: android.content.SharedPreferences?) {
+    val context = LocalContext.current
+    var learning by remember { mutableStateOf(false) }
+    SettingsHeading(R.string.key_learned_title)
+    for (key in KeyMap.keys.toList()) {
+        var expanded by remember(key) { mutableStateOf(false) }
+        Box {
+            SettingRow(stringResource(
+                R.string.key_learned_row, keyName(context, key.keyCode),
+                stringResource(if (key.long) R.string.key_press_long else R.string.key_press_short),
+                stringResource(key.context.label), stringResource(key.action.label)
+            )) { expanded = true }
+            DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.key_remove)) }, onClick = {
+                    KeyMap.remove(preferences, key)
+                    expanded = false
+                })
+            }
+        }
+    }
+    SettingRow(stringResource(R.string.key_learn)) { learning = true }
+    Text(stringResource(R.string.key_learn_reserved), style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (learning) LearnKeyDialog(preferences) { learning = false }
+}
+
+/** "Taste lernen": press a key, then choose where, how and what it does. */
+@Composable
+private fun LearnKeyDialog(preferences: android.content.SharedPreferences?, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    var code by remember { mutableStateOf<Int?>(null) }
+    var place by remember { mutableStateOf(KeyContext.LIVE) }
+    var press by remember { mutableStateOf(PressKind.SHORT) }
+    var action by remember { mutableStateOf(ControlAction.PLAY_PAUSE) }
+    // While no key is chosen, the next key press of the remote is taken (Back closes the dialog).
+    DisposableEffect(code) {
+        if (code == null) KeyMap.capture = { code = it }
+        onDispose { KeyMap.capture = null }
+    }
+    SettingsDialog(stringResource(R.string.key_learn), onDismiss) {
+        val chosen = code
+        if (chosen == null) {
+            Text(stringResource(R.string.key_learn_press), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.key_learn_reserved), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            Text(stringResource(R.string.key_learn_key, keyName(context, chosen)), style = MaterialTheme.typography.titleMedium)
+            ChoiceRow(stringResource(R.string.key_learn_where), KeyContext.entries, place, { stringResource(it.label) }) { place = it }
+            ChoiceRow(stringResource(R.string.key_learn_how), PressKind.entries, press, { stringResource(it.label) }) { press = it }
+            ChoiceRow(stringResource(R.string.key_learn_action), ControlAction.entries.filter { it != ControlAction.DEFAULT },
+                action, { stringResource(it.label) }) { action = it }
+            SettingRow(stringResource(R.string.key_learn_save)) {
+                KeyMap.put(preferences, LearnedKey(chosen, press == PressKind.LONG, place, action))
+                onDismiss()
+            }
+            SettingRow(stringResource(R.string.key_learn_other)) { code = null }
+        }
     }
 }
 
@@ -11714,13 +11856,13 @@ private fun TitleMenuDialog(name: String, saved: Boolean, onWatchlist: () -> Uni
 
 /** "Label: current choice", opens the choices. */
 @Composable
-private fun <T : Enum<T>> ChoiceRow(label: String, options: List<T>, current: T, text: (T) -> Int, onChoose: (T) -> Unit) {
+private fun <T : Enum<T>> ChoiceRow(label: String, options: List<T>, current: T, text: @Composable (T) -> String, onChoose: (T) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        SettingRow("$label: " + stringResource(text(current))) { expanded = true }
+        SettingRow("$label: " + text(current)) { expanded = true }
         DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
             for (option in options) DropdownMenuItem(
-                text = { Text(stringResource(text(option))) },
+                text = { Text(text(option)) },
                 onClick = { onChoose(option); expanded = false }
             )
         }

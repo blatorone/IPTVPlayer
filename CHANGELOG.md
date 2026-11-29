@@ -2,6 +2,12 @@
 
 ## 2.0.4
 
+- Bedienung → Tasten belegen: Pfeiltasten, Wiedergabetaste, lange Zurück-Taste sowie Wischen und Tippen sind jetzt getrennt für „Live-TV im Vollbild“ und „Filme und Serien im Vollbild“ einstellbar. Neue Funktionen: „10 Sekunden zurück“ und „10 Sekunden vor“.
+- „Taste lernen“: Eine beliebige Taste der Fernbedienung drücken (z. B. Rot, Info, Kanal +), dann wählen, wo sie wirkt (Live-TV oder Filme und Serien im Vollbild), ob kurz oder lang gedrückt, und welche Funktion sie hat. Gelernte Tasten stehen in der Liste und lassen sich entfernen. OK, Zurück, Pfeiltasten, Home, Lautstärke und die Wiedergabetaste werden nicht gelernt.
+- Merkliste: Titel auf der Merkliste haben oben rechts ein kleines Lesezeichen in der App-Farbe – in den Listen und in „Mein Bereich“.
+- Filme und Serien: Die beiden großen Vorschläge stehen jetzt unter den Titeln, mit der Überschrift „Beliebt“. Der Kategoriename steht nur noch einmal oben. Die Ladeleiste verschiebt die Titel nicht mehr nach unten. „Kategorien verwalten“ ist aus der Kategorienleiste entfernt – dafür OK lange auf eine Kategorie drücken (sind alle ausgeblendet, bleibt der Knopf).
+- Serien: Von den Knöpfen (Fortsetzen, Abspielen …) führt Hoch zuerst zur Beschreibung zurück, erst der nächste Druck zu den Kategorien.
+- Programmführer: Die Sendungsbeschreibung steht neben Sender/Uhrzeit, Sendung und Restzeit (mehr Platz, bis zu 8 Zeilen); alles andere bleibt an seinem Platz.
 - Filme und Serien: OK lange drücken (oder lange tippen) auf einen Titel öffnet ein Menü mit „Zur Merkliste hinzufügen“ bzw. „Von der Merkliste entfernen“ und „Details öffnen“.
 - Bedienung → Tasten belegen: neu „OK lange drücken auf einen Sender“ (Programmführer: Sender-Menü, EPG aktualisieren, Vormerken, Im Vollbild abspielen) und „OK lange drücken auf einen Titel“ (Filme und Serien: Menü, Merkliste, Details). Auch auf der Handy-Seite einstellbar.
 - Intelligenter Wechsel: Die Pause nach drei Fehlversuchen gilt jetzt nur für den betroffenen Sender (bis zum Neustart der App oder 6 Stunden). Andere Sender behalten den intelligenten Wechsel.

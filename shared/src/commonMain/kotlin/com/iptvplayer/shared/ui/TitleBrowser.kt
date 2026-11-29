@@ -2,6 +2,12 @@ package com.iptvplayer.shared.ui
 
 import com.iptvplayer.shared.data.*
 import com.iptvplayer.shared.resources.*
+import androidx.compose.foundation.border
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.shadow
 
 
 import androidx.compose.foundation.horizontalScroll
@@ -173,31 +179,12 @@ fun ColumnScope.TitleGrid(
         val cardWidth = if (compact) 112.dp else 150.dp
         val popular = sorted.filter { it.popularity != null }.sortedByDescending { it.popularity }
             .ifEmpty { sorted }.take(2)
+        val heroHeight = (maxHeight * if (compact) 0.30f else 0.36f).coerceIn(150.dp, 300.dp)
+        val heroWidth = maxWidth * 0.86f
         LazyColumn(
             Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 18.dp)
         ) {
-            if (popular.isNotEmpty()) item(key = "hero-popular") {
-                LazyRow(
-                    Modifier.fillMaxWidth().height((maxHeight * if (compact) 0.30f else 0.36f).coerceIn(150.dp, 300.dp)),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    itemsIndexed(popular, key = { _, title -> "hero-${posterShelfKey(title)}" }) { index, title ->
-                        val restoreHere = lastShelf == "hero" && returnTitle != null && title == returnTitle
-                        if (restoreHere) LaunchedEffect(title) {
-                            if (requestFocusSoon(returnFocus)) onTitleFocusRestored()
-                        }
-                        FeaturedTitle(
-                            title = title,
-                            height = (maxHeight * if (compact) 0.30f else 0.36f).coerceIn(150.dp, 300.dp),
-                            modifier = Modifier.width(maxWidth * 0.86f)
-                                .then(if (restoreHere) Modifier.focusRequester(returnFocus) else Modifier),
-                            onSelect = { lastShelf = "hero"; onSelect(title) },
-                            onLongPress = onLongPress?.let { press -> { press(title) } }
-                        )
-                    }
-                }
-            }
             if (matches.isEmpty()) item { Text(stringResource(Res.string.no_matching_titles)) }
             if (sorted.isNotEmpty()) item(key = "shelf-all") {
                 TitleShelf(
@@ -206,6 +193,7 @@ fun ColumnScope.TitleGrid(
                     focusIndex = returnIndex.takeIf { it >= 0 && lastShelf == "all" } ?: if (focusFirstTitle) 0 else -1,
                     focusRequester = returnFocus,
                     newEpisodes = newEpisodes, onFocusRestored = onTitleFocusRestored,
+                    isSaved = isSaved,
                     onLongPress = onLongPress,
                     onSelect = { lastShelf = "all"; onSelect(it) }
                 )
@@ -218,9 +206,36 @@ fun ColumnScope.TitleGrid(
                     focusIndex = if (lastShelf == "new" && returnTitle != null) withNewEpisodes.indexOf(returnTitle) else -1,
                     focusRequester = returnFocus,
                     newEpisodes = newEpisodes, onFocusRestored = onTitleFocusRestored,
+                    isSaved = isSaved,
                     onLongPress = onLongPress,
                     onSelect = { lastShelf = "new"; onSelect(it) }
                 )
+            }
+            if (popular.isNotEmpty()) item(key = "hero-popular") {
+                // Below the titles, with its heading, so it is clear what the two big cards are.
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text(stringResource(Res.string.vod_category_popular), style = MaterialTheme.typography.titleMedium)
+                LazyRow(
+                    Modifier.fillMaxWidth().height(heroHeight),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    itemsIndexed(popular, key = { _, title -> "hero-${posterShelfKey(title)}" }) { index, title ->
+                        val restoreHere = lastShelf == "hero" && returnTitle != null && title == returnTitle
+                        if (restoreHere) LaunchedEffect(title) {
+                            if (requestFocusSoon(returnFocus)) onTitleFocusRestored()
+                        }
+                        FeaturedTitle(
+                            title = title,
+                            height = heroHeight,
+                            modifier = Modifier.width(heroWidth)
+                                .then(if (restoreHere) Modifier.focusRequester(returnFocus) else Modifier),
+                            onSelect = { lastShelf = "hero"; onSelect(title) },
+                            saved = isSaved(title),
+                            onLongPress = onLongPress?.let { press -> { press(title) } }
+                        )
+                    }
+                }
+                }
             }
         }
     }
@@ -231,6 +246,7 @@ private fun FeaturedTitle(
     title: PortalTitle,
     height: androidx.compose.ui.unit.Dp,
     modifier: Modifier = Modifier,
+    saved: Boolean = false,
     onSelect: () -> Unit,
     onLongPress: (() -> Unit)? = null
 ) {
@@ -255,6 +271,7 @@ private fun FeaturedTitle(
                     )
                 )
             )
+            if (saved) WatchlistMark(Modifier.align(Alignment.TopEnd).padding(10.dp))
             Column(
                 Modifier.align(Alignment.BottomStart).fillMaxWidth(0.78f).padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -282,11 +299,12 @@ private fun TitleShelf(
     focusRequester: FocusRequester? = null,
     newEpisodes: (PortalTitle) -> Int,
     onFocusRestored: () -> Unit = {},
+    isSaved: (PortalTitle) -> Boolean = { false },
     onLongPress: ((PortalTitle) -> Unit)? = null,
     onSelect: (PortalTitle) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        Text(title, style = MaterialTheme.typography.titleMedium)
+        if (title.isNotBlank()) Text(title, style = MaterialTheme.typography.titleMedium)
         LazyRow(
             Modifier.fillMaxWidth().height(cardWidth * 1.67f + 48.dp),
             state = state,
@@ -302,6 +320,7 @@ private fun TitleShelf(
                     modifier = if (shouldRestore) Modifier.focusRequester(focusRequester) else Modifier,
                     onFocused = if (shouldRestore) onFocusRestored else null,
                     onLongPress = onLongPress?.let { press -> { press(item) } },
+                    saved = isSaved(item),
                     onSelect = { onSelect(item) }
                 )
             }
@@ -334,6 +353,8 @@ fun PosterShelfCard(
     onFocused: (() -> Unit)? = null,
     caption: String? = null,
     onLongPress: (() -> Unit)? = null,
+    /** On the watchlist: a small mark in the top right corner. */
+    saved: Boolean = false,
     onSelect: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -361,6 +382,7 @@ fun PosterShelfCard(
                     color = MaterialTheme.colorScheme.primary, shape = RoundedCornerShape(6.dp)
                 ) { Text(stringResource(Res.string.new_episode_count, unseen), Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary, maxLines = 1) }
+                if (saved) WatchlistMark(Modifier.align(Alignment.TopEnd).padding(6.dp))
             }
             Text(
                 displayVodTitle(title), Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 6.dp),
@@ -416,7 +438,9 @@ fun TitleDetails(
     onCast: (() -> Unit)? = null,
     /** Opens the choice of the portal to play from (shown when the title is on several portals). */
     portalLabel: String? = null,
-    onPortal: (() -> Unit)? = null
+    onPortal: (() -> Unit)? = null,
+    /** Up from the buttons: true when it was used (e.g. to scroll the description back into view first). */
+    onUpFromActions: (() -> Boolean)? = null
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Poster(title, Modifier.width(if (compact) 72.dp else 116.dp).clip(MaterialTheme.shapes.medium))
@@ -452,7 +476,10 @@ fun TitleDetails(
                     if (primaryFocus.requestFocus()) onPrimaryFocused()
                 }
             }
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.onPreviewKeyEvent { event ->
+                event.type == androidx.compose.ui.input.key.KeyEventType.KeyDown &&
+                    event.key == androidx.compose.ui.input.key.Key.DirectionUp && onUpFromActions?.invoke() == true
+            }.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (primaryAction != null) MenuButton(
                     when {
                         onResume != null -> stringResource(Res.string.resume_playback) +
@@ -625,4 +652,24 @@ private fun seasonLabel(season: PortalSeason, series: PortalTitle): String = whe
     season.number != null -> stringResource(Res.string.season_number, season.number!!)
     season.title.name != series.name -> season.title.name
     else -> stringResource(Res.string.unnumbered_season)
+}
+
+/** The watchlist mark of a card: a bookmark on a small circle in the accent colour, top right. */
+@Composable
+fun WatchlistMark(modifier: Modifier = Modifier) {
+    Box(
+        modifier.size(26.dp)
+            .shadow(4.dp, androidx.compose.foundation.shape.CircleShape)
+            .clip(androidx.compose.foundation.shape.CircleShape)
+            .background(accentBrush())
+            .border(1.dp, Color.White.copy(alpha = 0.35f), androidx.compose.foundation.shape.CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        androidx.compose.material3.Icon(
+            org.jetbrains.compose.resources.painterResource(Res.drawable.ic_watchlist_mark),
+            contentDescription = stringResource(Res.string.watchlist),
+            tint = Color.White,
+            modifier = Modifier.size(14.dp)
+        )
+    }
 }

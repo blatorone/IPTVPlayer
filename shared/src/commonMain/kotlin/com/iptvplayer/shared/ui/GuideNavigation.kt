@@ -68,7 +68,8 @@ enum class ControlAction(val label: org.jetbrains.compose.resources.StringResour
     PLAY_PAUSE(Res.string.control_play_pause),
     STOP(Res.string.stop_playback),
     CONTROLS(Res.string.control_show_controls),
-    NEXT_CHANNEL(Res.string.control_next_channel), PREVIOUS_CHANNEL(Res.string.control_previous_channel)
+    NEXT_CHANNEL(Res.string.control_next_channel), PREVIOUS_CHANNEL(Res.string.control_previous_channel),
+    SEEK_BACK(Res.string.control_seek_back), SEEK_FORWARD(Res.string.control_seek_forward)
 }
 
 @Composable

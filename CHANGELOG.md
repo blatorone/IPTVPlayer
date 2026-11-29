@@ -2,6 +2,7 @@
 
 ## 2.0.4
 
+- Trakt: Nach einer Änderung an der Merkliste blieb der Abgleich lange bei „Lade Merkliste: Seite 1 von 1“ stehen – jeder Favorit, der nicht in den geladenen Katalogen stand, wurde bei jedem Abgleich in allen Portalen gesucht. Jetzt werden die Favoriten wie der Gesehen-Status von Filmen und Serien nur mit den geladenen Katalogen abgeglichen und der Abgleich ist nach Sekunden fertig. Start und Dauer des Abgleichs stehen im Diagnosebericht.
 - Live-TV: Startet StreamWatch, während das Gerät noch aufwacht (oder nach einem Abstecher zum Home-Bildschirm), läuft der Sender jetzt von selbst weiter – vorher blieb er pausiert bei 00:00, bis man OK drückte. Ohne Timeshift geht es an der Live-Stelle weiter, mit Timeshift dort, wo pausiert wurde.
 - Trakt: Die Merkliste wird nicht mehr bei jeder Änderung komplett übertragen (jede Änderung geht ja schon einzeln sofort raus), nur noch beim ersten Abgleich oder nach einer fehlgeschlagenen Übertragung. Danach zeigt der Abgleich „Prüfe, ob neue Trakt-Daten vorliegen …“ statt bei „Übertrage Merkliste“ stehen zu bleiben.
 - Bedienung: Neue Funktion „Intelligenten Wechsel ein/aus“ für jede Taste (auch gelernte). Beim Drücken erscheint „Intelligenter Wechsel an“ bzw. „aus“, auch im Vollbild.

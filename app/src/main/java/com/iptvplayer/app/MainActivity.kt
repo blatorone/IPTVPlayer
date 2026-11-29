@@ -1481,6 +1481,8 @@ private fun PlayerHome(
             titleIdentity(title) ?: importedTitleKey(PortalSection.SERIES, title)
                 fun traktLibraryKey(media: TraktMedia): String =
                     "trakt:${media.section.name}:${media.traktId ?: media.imdbId ?: media.tmdbId ?: normalizedLabel(media.name)}"
+        val syncStarted = SystemClock.elapsedRealtime()
+        AppDiagnostics.record(context, "trakt_sync_start force:$forceSeriesHistory")
         scope.launch {
             try {
                 val enabledSavedSources = savedSources.filter { it.enabled }
@@ -1670,11 +1672,12 @@ private fun PlayerHome(
                 }
                 // Resolve all watchlist entries concurrently; portal searches stay limited by
                 // portalSearchLimiter, the loop below then reads the cached matches.
-                coroutineScope {
-                    library.watchlist.map { media -> async { localMatches(media, searchPortalIfMissing = true) } }.awaitAll()
-                }
+                // Like the watched status of films and series: the favourites are matched with the loaded
+                // catalogues only (no search in every portal, which took minutes per sync). A title that is
+                // in no catalogue stays on the Merkliste as its Trakt entry.
+                ui.traktStatus = context.getString(R.string.trakt_import_watchlist)
                 for ((index, media) in library.watchlist.withIndex()) {
-                    val entries = localMatches(media, searchPortalIfMissing = true)
+                    val entries = localMatches(media, searchPortalIfMissing = false)
                     matched++
                     val title = entries.firstOrNull()?.value ?: media.asTitle()
                     val key = entries.firstOrNull()?.let { importedTitleKey(media.section, title) } ?: traktLibraryKey(media)
@@ -1943,6 +1946,11 @@ private fun PlayerHome(
                         }
                     }
                 }
+                AppDiagnostics.record(
+                    context,
+                    "trakt_sync_done ms:${SystemClock.elapsedRealtime() - syncStarted} fav:${library.watchlist.size} " +
+                        "watched:${library.watched.size}"
+                )
                 ui.traktStatus = context.getString(R.string.trakt_sync_complete, matched)
                 ui.traktPlaybackNotice = context.getString(R.string.trakt_sync_complete, matched)
             } catch (error: CancellationException) {

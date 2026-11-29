@@ -1,3 +1,4 @@
+import Shared
 import SwiftUI
 
 /// The look of the current Android app (MainActivity.kt / BrandLogo.kt): near-black surfaces,
@@ -12,14 +13,19 @@ enum Theme {
     static let onSurface = Color(hex: 0xF5F5F5)
     static let onSurfaceVariant = Color(hex: 0xB3B3B3)
     static let outline = Color(hex: 0x383838)
-    /// The chosen accent gradient (Einstellungen → Darstellung; default: the one of the app icon).
-    static var current: AccentGradient {
-        let id = UserDefaults.standard.string(forKey: "accent") ?? "BETA_IOS"
-        return AccentGradient.all.first { $0.id == id } ?? AccentGradient.all.first { $0.id == "BETA_IOS" }!
+    /// The chosen accent ("accent": gradient name or "color:<NAME>"), its colours from the shared code
+    /// (shared/ui/Accent.kt), so iOS and Android have the same 40 colours and 80 gradients.
+    static var accentKey: String { UserDefaults.standard.string(forKey: "accent") ?? "BETA_IOS" }
+    static var argb: [UInt32] { IosScreensKt.accentArgb(accentKey: accentKey).map { UInt32(truncatingIfNeeded: $0.int64Value) & 0xFFFFFF } }
+    /// Text and thin lines: the middle colour (three colours: the middle one, two: halfway), like Android.
+    static var accent: Color {
+        let c = argb
+        if c.count == 3 { return Color(hex: c[1]) }
+        guard let a = c.first, let b = c.last else { return Color(hex: 0xA855F7) }
+        func mix(_ shift: UInt32) -> UInt32 { (((a >> shift) & 0xFF) + ((b >> shift) & 0xFF)) / 2 }
+        return Color(hex: (mix(16) << 16) | (mix(8) << 8) | mix(0))
     }
-    /// Text and thin lines: the middle colour of the gradient (like Android).
-    static var accent: Color { current.middle }
-    static var gradientColors: [Color] { current.colors.map { Color(hex: $0) } }
+    static var gradientColors: [Color] { argb.count == 1 ? [Color(hex: argb[0]), Color(hex: argb[0])] : argb.map { Color(hex: $0) } }
     static var gradient: LinearGradient { LinearGradient(colors: gradientColors, startPoint: .topLeading, endPoint: .bottomTrailing) }
     static let logoGradient = LinearGradient(colors: [Color(hex: 0xA855F7), Color(hex: 0xFF4D8D)], startPoint: .leading, endPoint: .trailing)
     static let corner: CGFloat = 12
@@ -193,48 +199,13 @@ struct Panel<Content: View>: View {
     }
 }
 
-extension AccentGradient {
-    /// The middle colour (three colours: the middle one, two: halfway), like `color` on Android.
-    var middle: Color {
-        if colors.count == 3 { return Color(hex: colors[1]) }
-        let a = colors[0], b = colors[colors.count - 1]
-        func mix(_ shift: UInt32) -> UInt32 { (((a >> shift) & 0xFF) + ((b >> shift) & 0xFF)) / 2 }
-        return Color(hex: (mix(16) << 16) | (mix(8) << 8) | mix(0))
-    }
-
-    var threeColours: Bool { colors.count == 3 }
-    var swatch: LinearGradient { LinearGradient(colors: colors.map { Color(hex: $0) }, startPoint: .topLeading, endPoint: .bottomTrailing) }
-}
-
-/// Einstellungen → Darstellung: the 80 gradients of the Android app (two-colour, then three-colour).
-struct AccentPicker: View {
-    @AppStorage("accent") private var accent = "BETA_IOS"
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Zweifarbig").font(.subheadline.weight(.semibold))
-            grid(AccentGradient.all.filter { !$0.threeColours })
-            Text("Dreifarbig").font(.subheadline.weight(.semibold))
-            grid(AccentGradient.all.filter(\.threeColours))
-            Text(AccentGradient.all.first { $0.id == accent }?.name ?? "").font(.caption).foregroundStyle(Theme.onSurfaceVariant)
+/// Einstellungen → Darstellung: the colour palette of the Android app (shared Compose screen).
+struct SharedAccentPalette: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> UIViewController {
+        IosScreensKt.AccentPaletteController(accentKey: Theme.accentKey) { key in
+            UserDefaults.standard.set(key, forKey: "accent")
         }
     }
 
-    private func grid(_ list: [AccentGradient]) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 10)], spacing: 10) {
-            ForEach(list) { gradient in
-                Button { accent = gradient.id } label: {
-                    Circle().fill(gradient.swatch).frame(width: 40, height: 40)
-                        .overlay {
-                            if gradient.id == accent { Image(systemName: "checkmark").font(.headline).foregroundStyle(.white) }
-                            else if gradient.apple { Image(systemName: "apple.logo").font(.caption).foregroundStyle(.white) }
-                        }
-                        .padding(3)
-                        .overlay(Circle().strokeBorder(gradient.id == accent ? Color(hex: 0x9E9E9E) : .clear, lineWidth: 3))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(gradient.name)
-            }
-        }
-    }
+    func updateUIViewController(_ controller: UIViewController, context: Context) {}
 }

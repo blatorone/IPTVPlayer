@@ -50,6 +50,12 @@ val appStrings = tasks.register<Sync>("syncAppStrings") {
         include("values*/strings.xml")
         exclude("values-b+sr+Latn/**")
     }
+    // Vector symbols (Android vector XML, which Compose Multiplatform reads as well).
+    from(rootProject.file("app/src/main/res/drawable")) {
+        include("*.xml")
+        eachFile { if (!file.readText().contains("<vector")) exclude() }
+        into("drawable")
+    }
     into(layout.buildDirectory.dir("appStrings"))
 }
 

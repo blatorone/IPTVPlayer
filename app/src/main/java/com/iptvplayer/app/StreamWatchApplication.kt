@@ -1,5 +1,7 @@
 package com.iptvplayer.app
 
+import com.iptvplayer.shared.ui.*
+
 import android.app.Application
 
 class StreamWatchApplication : Application() {

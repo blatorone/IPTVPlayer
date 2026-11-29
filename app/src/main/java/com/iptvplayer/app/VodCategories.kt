@@ -1,5 +1,7 @@
 package com.iptvplayer.app
 
+import com.iptvplayer.shared.ui.*
+
 internal enum class VodCategory(val label: Int, terms: String) {
     ALL(R.string.all_titles, ""),
     RECENT(R.string.vod_category_recent, "neu|new|recent|latest|premieren"),

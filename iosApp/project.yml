@@ -12,7 +12,7 @@ packages:
     exactVersion: 3.6.0
 settings:
   base:
-    MARKETING_VERSION: "0.6.0"
+    MARKETING_VERSION: "0.6.1"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "5.0"
 targets:
@@ -21,6 +21,10 @@ targets:
     platform: iOS
     sources:
       - StreamWatch
+      # Texts and symbols of the shared screens (copied from shared/ by the build, see ios.yml).
+      - path: compose-resources
+        type: folder
+        buildPhase: resources
     dependencies:
       # Logic shared with Android (Kotlin Multiplatform), built by ./gradlew :shared:assembleSharedReleaseXCFramework
       - framework: ../shared/build/XCFrameworks/release/Shared.xcframework
@@ -48,6 +52,8 @@ targets:
           - UIInterfaceOrientationLandscapeRight
           - UIInterfaceOrientationLandscapeLeft
         UIRequiresFullScreen: true
+        # Required by Compose Multiplatform (the shared screens) for smooth frames on ProMotion.
+        CADisableMinimumFrameDurationOnPhone: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.blatorone.streamwatch

@@ -1,5 +1,6 @@
-package com.iptvplayer.app
+package com.iptvplayer.shared.ui
 
+import com.iptvplayer.shared.resources.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -34,9 +35,9 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
+import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.contentDescription
@@ -47,7 +48,7 @@ import androidx.compose.ui.semantics.semantics
  * bar (or after a page closes) returns there; the first time it is the top row. Reset whenever
  * the settings are opened anew.
  */
-internal class SettingsFocusMemory {
+class SettingsFocusMemory {
     /** The section whose rows are shown. */
     var section: Any? = null
     /** While a settings page is open its rows are not remembered: closing it returns to the row that opened it. */
@@ -62,14 +63,14 @@ internal class SettingsFocusMemory {
     fun reset() { lastRow.clear() }
 }
 
-internal val LocalSettingsFocusMemory = staticCompositionLocalOf<SettingsFocusMemory?> { null }
+val LocalSettingsFocusMemory = staticCompositionLocalOf<SettingsFocusMemory?> { null }
 
 /**
  * One line of a settings page. With [selected] it is an on/off switch; otherwise it opens or
  * cycles something, and a "Name: Wert" label shows its value on the right.
  */
 @Composable
-internal fun SettingRow(
+fun SettingRow(
     label: String,
     modifier: Modifier = Modifier,
     selected: Boolean? = null,
@@ -120,8 +121,8 @@ internal fun SettingRow(
             )
             when {
                 selected != null && eye -> androidx.compose.material3.Icon(
-                    androidx.compose.ui.res.painterResource(if (selected) R.drawable.ic_eye else R.drawable.ic_eye_off),
-                    contentDescription = stringResource(if (selected) R.string.show_categories else R.string.hide_categories),
+                    org.jetbrains.compose.resources.painterResource(if (selected) Res.drawable.ic_eye else Res.drawable.ic_eye_off),
+                    contentDescription = stringResource(if (selected) Res.string.show_categories else Res.string.hide_categories),
                     tint = if (selected) colors.primary else colors.onSurfaceVariant
                 )
                 selected != null -> SettingSwitch(selected)
@@ -140,7 +141,7 @@ internal fun SettingRow(
  * (e.g. a portal: the row opens it, the switch turns it on or off).
  */
 @Composable
-internal fun SettingToggleButton(on: Boolean, label: String, enabled: Boolean = true, onClick: () -> Unit) {
+fun SettingToggleButton(on: Boolean, label: String, enabled: Boolean = true, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
     Surface(
@@ -175,9 +176,9 @@ private fun SettingSwitch(on: Boolean) {
 
 /** Entry of the settings navigation on the left. */
 @Composable
-internal fun SettingsNavItem(
+fun SettingsNavItem(
     label: String,
-    icon: Int,
+    icon: org.jetbrains.compose.resources.DrawableResource,
     selected: Boolean,
     badge: Int?,
     modifier: Modifier,
@@ -223,19 +224,19 @@ internal fun SettingsNavItem(
 
 /** Card holding the rows of one settings page. */
 @Composable
-internal fun SettingsPage(content: @Composable () -> Unit) {
+fun SettingsPage(content: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) { content() }
 }
 
 /** True inside the right-hand settings panel: settings pages render there instead of as a popup. */
-internal val LocalSettingsInline = androidx.compose.runtime.staticCompositionLocalOf { false }
+val LocalSettingsInline = androidx.compose.runtime.staticCompositionLocalOf { false }
 
 /**
  * A settings page. In the settings panel it replaces the rows of the section (title, rows,
  * buttons below; "Zurück" returns to the section); elsewhere it is a dialog.
  */
 @Composable
-internal fun SettingsDialog(
+fun SettingsDialog(
     title: String,
     onDismiss: () -> Unit,
     buttons: @Composable () -> Unit = {},
@@ -270,7 +271,7 @@ internal fun SettingsDialog(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 buttons()
                 androidx.compose.material3.TextButton(onClick = onDismiss) {
-                    Text(stringResource(android.R.string.ok))
+                    Text(stringResource(Res.string.dialog_ok))
                 }
             }
         }

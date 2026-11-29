@@ -532,8 +532,7 @@ struct SettingsView: View {
                             }
                         }
                     case "Darstellung":
-                        Text("Akzentfarbe").font(.subheadline).foregroundStyle(Theme.onSurfaceVariant)
-                        AccentPicker()
+                        SharedAccentPalette().frame(height: 640)
                     case "Bedienung":
                         Text("Touch (Wischen und Tippen)").font(.subheadline).foregroundStyle(Theme.onSurfaceVariant)
                         SettingRow(title: "Nach links wischen (Live-TV): Kategorien öffnen") {}

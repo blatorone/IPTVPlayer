@@ -189,6 +189,8 @@ enum class AccentGradient(val label: StringResource, val start: Color, val end: 
     /** Middle colour: text, thin lines and everything that cannot show a gradient. */
     /** Three colours (start, middle, end) instead of two. */
     val threeColours: Boolean get() = middle != null
+    /** All colours of the gradient (two or three), for platforms that draw it themselves. */
+    val colors: List<Color> get() = listOfNotNull(start, middle, end)
     val color: Color get() = middle ?: lerp(start, end, 0.5f)
     val brush: Brush get() = Brush.linearGradient(listOfNotNull(start, middle, end))
     val onColor: Color get() = if (color.luminance() > 0.45f) Color(0xFF111111) else Color.White

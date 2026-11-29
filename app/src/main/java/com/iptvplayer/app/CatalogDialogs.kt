@@ -1,5 +1,7 @@
 package com.iptvplayer.app
 
+import com.iptvplayer.shared.ui.*
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -110,19 +112,6 @@ internal fun CategoryDialog(
     )
 }
 
-@Composable
-internal fun HiddenCategoryIcon() {
-    val color = MaterialTheme.colorScheme.onSurfaceVariant
-    Canvas(Modifier.size(18.dp)) {
-        drawOval(
-            color = color, topLeft = Offset(size.width * 0.08f, size.height * 0.25f),
-            size = Size(size.width * 0.84f, size.height * 0.5f), style = Stroke(1.5.dp.toPx())
-        )
-        drawCircle(color, radius = size.width * 0.11f)
-        drawLine(color, Offset(size.width * 0.15f, size.height * 0.84f),
-            Offset(size.width * 0.85f, size.height * 0.16f), strokeWidth = 2.dp.toPx())
-    }
-}
 
 @Composable
 internal fun CountryDialog(

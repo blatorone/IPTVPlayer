@@ -1,5 +1,7 @@
 package com.iptvplayer.app
 
+import com.iptvplayer.shared.ui.*
+
 import java.util.Locale
 
 private val descriptionWords = Regex("[\\p{L}]+")

@@ -1,5 +1,8 @@
 package com.iptvplayer.app
 
+import com.iptvplayer.shared.ui.*
+import com.iptvplayer.shared.resources.*
+
 import com.iptvplayer.shared.normalizedLabel
 
 import androidx.core.content.edit
@@ -295,7 +298,11 @@ class MainActivity : ComponentActivity() {
                 AccentGradient.saved(getSharedPreferences("catalog_visibility", Context.MODE_PRIVATE), kidsAccount)
             }
             MaterialTheme(colorScheme = accentGradient?.let(::playerColors) ?: playerColors(accentChoice)) {
-            androidx.compose.runtime.CompositionLocalProvider(LocalAccentGradient provides accentGradient) {
+            androidx.compose.runtime.CompositionLocalProvider(
+                LocalAccentGradient provides accentGradient,
+                // The shared menu buttons draw channel logos with the app's image loader.
+                LocalChannelLogo provides { address, modifier -> ChannelLogo(address, modifier) }
+            ) {
                 // New installs: language first, then the terms in that language.
                 if (!termsAccepted && !firstLanguageChosen(this@MainActivity)) FirstLanguageScreen(
                     onChosen = { tag, mirror ->
@@ -600,19 +607,19 @@ private class MyAreaCard(
     val open: () -> Unit
 )
 private data class PortalContentCounts(val tv: Int, val movies: Int, val series: Int)
-private enum class SettingsSection(val label: Int, val icon: Int) {
-    GENERAL(R.string.settings_general, R.drawable.settings_general),
-    SOURCES(R.string.settings_library, R.drawable.settings_library),
-    GUIDE(R.string.destination_guide, R.drawable.settings_guide),
-    APPEARANCE(R.string.settings_appearance, R.drawable.settings_appearance),
-    PLAYBACK(R.string.settings_playback, R.drawable.settings_playback),
-    CONTROLS(R.string.settings_controls, R.drawable.settings_controls),
-    SYNC(R.string.settings_sync, R.drawable.settings_sync),
-    SMART_HOME(R.string.settings_smart_home, R.drawable.settings_smart_home),
-    PARENTAL(R.string.settings_locks, R.drawable.settings_parental),
-    UPDATES(R.string.settings_updates, R.drawable.settings_updates),
-    DIAGNOSTICS(R.string.settings_diagnostics, R.drawable.settings_diagnostics),
-    ABOUT(R.string.settings_about, R.drawable.settings_about)
+private enum class SettingsSection(val label: Int, val icon: org.jetbrains.compose.resources.DrawableResource) {
+    GENERAL(R.string.settings_general, Res.drawable.settings_general),
+    SOURCES(R.string.settings_library, Res.drawable.settings_library),
+    GUIDE(R.string.destination_guide, Res.drawable.settings_guide),
+    APPEARANCE(R.string.settings_appearance, Res.drawable.settings_appearance),
+    PLAYBACK(R.string.settings_playback, Res.drawable.settings_playback),
+    CONTROLS(R.string.settings_controls, Res.drawable.settings_controls),
+    SYNC(R.string.settings_sync, Res.drawable.settings_sync),
+    SMART_HOME(R.string.settings_smart_home, Res.drawable.settings_smart_home),
+    PARENTAL(R.string.settings_locks, Res.drawable.settings_parental),
+    UPDATES(R.string.settings_updates, Res.drawable.settings_updates),
+    DIAGNOSTICS(R.string.settings_diagnostics, Res.drawable.settings_diagnostics),
+    ABOUT(R.string.settings_about, Res.drawable.settings_about)
 }
 
 private fun liveSelection(channel: StalkerChannel, group: LiveChannelGroup, combine: Boolean): PlaybackSelection {
@@ -7537,7 +7544,7 @@ private fun PlayerHome(
                                     items(visibleDestinations) { destination ->
                                         MenuButton(
                                             stringResource(destination.label), Modifier.fillMaxWidth(),
-                                            leadingIcon = destination.icon.takeUnless { mainMenuStyle == MainMenuStyle.TEXT },
+                                            leadingIcon = destination.icon.takeUnless { mainMenuStyle == MainMenuStyle.TEXT }?.let { painterResource(it) },
                                             badge = 1.takeIf { destination == Destination.SETTINGS && appUpdates.available },
                                             iconOnly = mainMenuStyle == MainMenuStyle.ICONS
                                         ) {
@@ -8112,7 +8119,7 @@ private fun PlayerHome(
                     val nextItem = visibleDestinations.getOrNull(position + 1) ?: item
                     MenuButton(
                         label = stringResource(item.label),
-                        leadingIcon = item.icon.takeUnless { mainMenuStyle == MainMenuStyle.TEXT },
+                        leadingIcon = item.icon.takeUnless { mainMenuStyle == MainMenuStyle.TEXT }?.let { painterResource(it) },
                         badge = 1.takeIf { item == Destination.SETTINGS && appUpdates.available },
                         iconOnly = mainMenuStyle == MainMenuStyle.ICONS,
                         tintSelection = true,
@@ -8169,7 +8176,7 @@ private fun PlayerHome(
                                         left = destinationFocusRequesters.getValue(previous)
                                         right = destinationFocusRequesters.getValue(next)
                                     },
-                                leadingIcon = item.icon.takeUnless { mainMenuStyle == MainMenuStyle.TEXT },
+                                leadingIcon = item.icon.takeUnless { mainMenuStyle == MainMenuStyle.TEXT }?.let { painterResource(it) },
                                 badge = 1.takeIf { item == Destination.SETTINGS && appUpdates.available },
                                 iconOnly = mainMenuStyle == MainMenuStyle.ICONS,
                                 tintSelection = true,
@@ -9566,7 +9573,7 @@ private fun PlayerHome(
                         // Continue watching, watchlist, upcoming episodes and history in one place.
                         MenuButton(
                             stringResource(R.string.my_area), Modifier,
-                            leadingIcon = R.drawable.ic_menu_my_area,
+                            leadingIcon = painterResource(R.drawable.ic_menu_my_area),
                             selected = myAreaSection == section,
                             // New episodes of followed series: a number in a circle, like at "Einstellungen".
                             badge = if (section == PortalSection.SERIES) {
@@ -9587,9 +9594,9 @@ private fun PlayerHome(
                                     providerMark = providerCategoryMark(group.name).takeIf {
                                         providerCategoryStyle != ProviderCategoryStyle.LABELS && providerCategoryIcon(group.name) == null
                                     },
-                                    providerIcon = providerCategoryIcon(group.name)?.takeIf {
+                                    providerIcon = (providerCategoryIcon(group.name)?.takeIf {
                                         providerCategoryStyle != ProviderCategoryStyle.LABELS
-                                    } ?: genreCategoryIcon(group),
+                                    } ?: genreCategoryIcon(group))?.let { painterResource(it) },
                                     // "Symbol only" applies to provider categories; genres keep their name.
                                     providerMarkOnly = providerCategoryStyle == ProviderCategoryStyle.SYMBOLS &&
                                         serviceCategory(group.name) != null,
@@ -11433,165 +11440,6 @@ private fun ControlMappingDialog(
     }
 }
 
-@Composable
-internal fun MenuButton(
-    label: String,
-    modifier: Modifier,
-    selected: Boolean = false,
-    logo: String? = null,
-    count: Int? = null,
-    /** Small marker at the top right of the label (e.g. an update at "Einstellungen"). */
-    badge: Int? = null,
-    hiddenIndicator: Boolean = false,
-    leadingIcon: Int? = null,
-    providerMark: String? = null,
-    providerIcon: Int? = null,
-    providerMarkOnly: Boolean = false,
-    iconOnly: Boolean = false,
-    /** Selection shown in the accent colour (symbol, or the text without symbol) instead of a stripe. */
-    tintSelection: Boolean = false,
-    enabled: Boolean = true,
-    onFocused: (() -> Unit)? = null,
-    onLongPress: (() -> Unit)? = null,
-    onClick: () -> Unit
-) {
-    var focused by remember { mutableStateOf(false) }
-    val interactions = remember { MutableInteractionSource() }
-    val hovered by interactions.collectIsHoveredAsState()
-    val highlighted = focused || hovered
-    val colors = MaterialTheme.colorScheme
-    // Same look as the settings rows: the focused entry gets a brighter surface and an accent
-    // border; the selected one is written in the accent colour (symbol and text).
-    val container = when {
-        enabled && highlighted -> colors.surfaceContainerHighest
-        // The selected entry (e.g. the open category): a light accent tint, the text stays white.
-        selected && !tintSelection -> colors.primary.copy(alpha = 0.18f)
-        else -> Color.Transparent
-    }
-    Surface(
-        modifier = modifier
-            .then(if (enabled) Modifier.hoverable(interactions) else Modifier)
-            .onFocusChanged {
-                if (it.isFocused && !focused) onFocused?.invoke()
-                focused = it.isFocused
-            }
-            .focusProperties { canFocus = enabled || focused }
-            // The press and focus effect stays inside the rounded shape (no square corners).
-            .clip(RoundedCornerShape(12.dp))
-            // Disabled entries ignore clicks but keep their focus (see SettingRow).
-            .combinedClickable(
-                onClick = { if (enabled) onClick() },
-                onLongClick = onLongPress?.let { longPress -> { if (enabled) longPress() } }
-            ),
-        color = container,
-        contentColor = when {
-            !enabled -> colors.onSurface.copy(alpha = 0.38f)
-            else -> colors.onSurface
-        },
-        shape = RoundedCornerShape(12.dp),
-        border = when {
-            enabled && highlighted -> BorderStroke(2.dp, accentBrush())
-            else -> null
-        }
-    ) {
-        Row(
-            modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            ChannelLogo(logo, Modifier.padding(end = 8.dp))
-            providerIcon?.let { icon ->
-                Icon(
-                    painterResource(icon), contentDescription = null,
-                    modifier = Modifier.padding(end = if (providerMarkOnly) 0.dp else 8.dp).size(24.dp),
-                    tint = Color.Unspecified
-                )
-            }
-            providerMark?.let { mark ->
-                Surface(
-                    color = when (mark) {
-                        "N" -> Color(0xFFE50914)
-                        "prime video" -> Color(0xFF1689D4)
-                        "tv+" -> Color(0xFF30343B)
-                        "D+" -> Color(0xFF132A75)
-                        "MAX" -> Color(0xFF4A248A)
-                        "P+" -> Color(0xFF0756A8)
-                        "sky" -> Color(0xFF0072C6)
-                        else -> colors.primaryContainer
-                    },
-                    contentColor = Color.White,
-                    shape = RoundedCornerShape(6.dp),
-                    modifier = Modifier.padding(end = if (providerMarkOnly) 0.dp else 8.dp)
-                ) {
-                    Text(
-                        mark,
-                        Modifier.padding(horizontal = if (mark.length > 1) 6.dp else 8.dp, vertical = 3.dp),
-                        style = MaterialTheme.typography.labelMedium
-                    )
-                }
-            }
-            leadingIcon?.let { icon ->
-                Icon(
-                    painterResource(icon),
-                    contentDescription = label.takeIf { iconOnly },
-                    modifier = Modifier.size(20.dp),
-                    tint = if (selected) colors.primary else LocalContentColor.current
-                )
-                if (!iconOnly) Box(Modifier.width(9.dp))
-            }
-            if (hiddenIndicator) {
-                HiddenCategoryIcon()
-                Box(Modifier.width(8.dp))
-            }
-            if ((!iconOnly || leadingIcon == null) && !providerMarkOnly) Text(
-                label,
-                modifier = if (count == null) Modifier else Modifier.weight(1f),
-                // The top bar without symbols marks the text; elsewhere the tint and symbol do it.
-                color = if (selected && tintSelection && leadingIcon == null) colors.primary else Color.Unspecified,
-                style = MaterialTheme.typography.labelLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (count != null) {
-                Text(count.toString(), Modifier.padding(start = 8.dp), style = MaterialTheme.typography.labelSmall)
-            }
-            if (badge != null) Box(
-                Modifier.align(Alignment.Top).padding(start = 4.dp)
-                    .background(MaterialTheme.colorScheme.primary, androidx.compose.foundation.shape.CircleShape).padding(horizontal = 6.dp, vertical = 1.dp)
-            ) {
-                Text(badge.toString(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary)
-            }
-        }
-    }
-}
-
-@Composable
-internal fun TextButton(
-    onClick: () -> Unit,
-    enabled: Boolean = true,
-    content: @Composable RowScope.() -> Unit
-) {
-    val interactions = remember { MutableInteractionSource() }
-    val hovered by interactions.collectIsHoveredAsState()
-    var focused by remember { mutableStateOf(false) }
-    val colors = MaterialTheme.colorScheme
-    val highlighted = enabled && (focused || hovered)
-    MaterialTextButton(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = Modifier.heightIn(min = 48.dp).hoverable(interactions, enabled).onFocusChanged { focused = it.isFocused },
-        interactionSource = interactions,
-        shape = RoundedCornerShape(12.dp),
-        border = if (highlighted) BorderStroke(2.dp, accentBrush()) else null,
-        // Small cards like the settings rows: brighter with an accent border when focused.
-        colors = ButtonDefaults.textButtonColors(
-            // One step lighter than the dialog (which has surfaceContainerHigh), lighter still when focused.
-            containerColor = if (highlighted) colors.onSurface.copy(alpha = 0.14f).compositeOver(colors.surfaceContainerHighest)
-                else colors.surfaceContainerHighest,
-            contentColor = colors.onSurface
-        ),
-        content = content
-    )
-}
 
 @Preview(name = "Fernseher", widthDp = 960, heightDp = 540)
 @Preview(name = "Handy im Querformat", widthDp = 852, heightDp = 393)

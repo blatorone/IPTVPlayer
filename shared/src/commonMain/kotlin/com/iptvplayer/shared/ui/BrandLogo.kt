@@ -1,5 +1,6 @@
-package com.iptvplayer.app
+package com.iptvplayer.shared.ui
 
+import com.iptvplayer.shared.resources.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -36,7 +37,7 @@ private val LogoPink = Color(0xFFFF4D8D)
  * drawn after Extern/streamwatch-modern-tv-banner.svg so it scales sharply to any height.
  */
 @Composable
-internal fun StreamWatchLogo(modifier: Modifier = Modifier, height: Dp = 30.dp) {
+fun StreamWatchLogo(modifier: Modifier = Modifier, height: Dp = 30.dp) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(height * 0.28f)) {
         StreamWatchMark(Modifier.size(height))
         val textSize = (height.value * 0.78f).sp
@@ -53,7 +54,7 @@ internal fun StreamWatchLogo(modifier: Modifier = Modifier, height: Dp = 30.dp) 
 
 /** Play triangle with rounded corners and two cut-out stripes (SVG viewBox 150..410 × 124..388). */
 @Composable
-internal fun StreamWatchMark(modifier: Modifier) {
+fun StreamWatchMark(modifier: Modifier) {
     Canvas(modifier) {
         // Source geometry: triangle (196,146) (196,366) (376,256), stroke 44, inside 150..398 × 124..388.
         val minX = 160f

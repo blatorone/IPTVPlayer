@@ -40,6 +40,14 @@ jobs:
       - name: Shared framework
         run: bash gradlew --no-daemon :shared:assembleSharedReleaseXCFramework --no-configuration-cache
 
+      # Texts and symbols of the shared Compose screens: the iOS app reads them from compose-resources/.
+      - name: Shared resources
+        run: |
+          rm -rf iosApp/compose-resources
+          mkdir -p iosApp/compose-resources/composeResources
+          cp -R shared/build/generated/compose/resourceGenerator/preparedResources/commonMain/composeResources iosApp/compose-resources/composeResources/com.iptvplayer.shared.resources
+          ls iosApp/compose-resources/composeResources/com.iptvplayer.shared.resources
+
       - name: Xcode project
         run: |
           brew install xcodegen

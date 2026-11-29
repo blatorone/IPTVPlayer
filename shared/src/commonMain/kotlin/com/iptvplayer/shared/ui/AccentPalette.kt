@@ -1,5 +1,7 @@
-package com.iptvplayer.app
+package com.iptvplayer.shared.ui
 
+import com.iptvplayer.shared.resources.*
+import com.iptvplayer.shared.ui.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,7 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -45,7 +47,7 @@ import androidx.compose.ui.unit.dp
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-internal fun AccentPalette(
+fun AccentPalette(
     current: AccentChoice, currentGradient: AccentGradient?,
     onChoose: (AccentChoice) -> Unit, onChooseGradient: (AccentGradient) -> Unit
 ) {
@@ -55,12 +57,12 @@ internal fun AccentPalette(
     var preview by remember { mutableStateOf(current) }
     var previewGradient by remember { mutableStateOf(currentGradient ?: AccentGradient.entries.first()) }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        MenuButton(stringResource(R.string.accent_palette_plain), Modifier, selected = mode == 0) { mode = 0 }
-        MenuButton(stringResource(R.string.accent_palette_gradients_two), Modifier, selected = mode == 1) {
+        MenuButton(stringResource(Res.string.accent_palette_plain), Modifier, selected = mode == 0) { mode = 0 }
+        MenuButton(stringResource(Res.string.accent_palette_gradients_two), Modifier, selected = mode == 1) {
             mode = 1
             if (previewGradient.threeColours) previewGradient = AccentGradient.entries.first { !it.threeColours }
         }
-        MenuButton(stringResource(R.string.accent_palette_gradients_three), Modifier, selected = mode == 2) {
+        MenuButton(stringResource(Res.string.accent_palette_gradients_three), Modifier, selected = mode == 2) {
             mode = 2
             if (!previewGradient.threeColours) previewGradient = AccentGradient.entries.first { it.threeColours }
         }
@@ -72,7 +74,7 @@ internal fun AccentPalette(
         withFrameNanos { }
         runCatching { currentFocus.requestFocus() }
     }
-    Text(stringResource(R.string.accent_palette_hint), style = MaterialTheme.typography.bodySmall)
+    Text(stringResource(Res.string.accent_palette_hint), style = MaterialTheme.typography.bodySmall)
     @Composable
     fun swatch(choice: AccentChoice) = AccentSwatch(
         choice, selected = currentGradient == null && choice == current, onFocus = { preview = choice },
@@ -99,7 +101,7 @@ internal fun AccentPalette(
     }
     Text(
         org.jetbrains.compose.resources.stringResource(preview.label) +
-            if (preview == current && currentGradient == null) " · " + stringResource(R.string.accent_palette_active) else "",
+            if (preview == current && currentGradient == null) " · " + stringResource(Res.string.accent_palette_active) else "",
         style = MaterialTheme.typography.titleSmall
     )
 }
@@ -146,12 +148,12 @@ private fun AccentPreview(modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
     Surface(modifier, shape = RoundedCornerShape(16.dp), color = Color(0xFF0B0B0D)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(stringResource(R.string.accent_palette_example), style = MaterialTheme.typography.labelSmall, color = colors.primary)
+            Text(stringResource(Res.string.accent_palette_example), style = MaterialTheme.typography.labelSmall, color = colors.primary)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 StreamWatchLogo(height = 18.dp)
                 Box(Modifier.width(3.dp).height(18.dp).background(colors.primary, RoundedCornerShape(2.dp)))
-                PreviewPill(stringResource(R.string.destination_live), active = true)
-                PreviewPill(stringResource(R.string.destination_movies), active = false)
+                PreviewPill(stringResource(Res.string.destination_live), active = true)
+                PreviewPill(stringResource(Res.string.destination_movies), active = false)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -159,7 +161,7 @@ private fun AccentPreview(modifier: Modifier) {
                     contentAlignment = Alignment.Center
                 ) { Text("▶", color = colors.onPrimaryContainer) }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(stringResource(R.string.accent_palette_example_channel), style = MaterialTheme.typography.titleSmall, color = Color.White)
+                    Text(stringResource(Res.string.accent_palette_example_channel), style = MaterialTheme.typography.titleSmall, color = Color.White)
                     LinearProgressIndicator(
                         progress = { 0.62f }, modifier = Modifier.fillMaxWidth(),
                         color = colors.primary, trackColor = Color(0xFF2C2C33)
@@ -169,10 +171,10 @@ private fun AccentPreview(modifier: Modifier) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier.clip(RoundedCornerShape(10.dp)).background(accentBrush()).padding(horizontal = 14.dp, vertical = 7.dp)
-                ) { Text(stringResource(R.string.play_movie), color = colors.onPrimary, style = MaterialTheme.typography.labelLarge) }
+                ) { Text(stringResource(Res.string.play_movie), color = colors.onPrimary, style = MaterialTheme.typography.labelLarge) }
                 Box(
                     Modifier.border(2.dp, colors.primary, RoundedCornerShape(10.dp)).padding(horizontal = 14.dp, vertical = 7.dp)
-                ) { Text(stringResource(R.string.watchlist), color = Color.White, style = MaterialTheme.typography.labelLarge) }
+                ) { Text(stringResource(Res.string.watchlist), color = Color.White, style = MaterialTheme.typography.labelLarge) }
                 Box(
                     Modifier.size(40.dp, 22.dp).clip(CircleShape).background(accentBrush()).padding(3.dp),
                     contentAlignment = Alignment.CenterEnd
@@ -233,7 +235,7 @@ private fun GradientPalette(
         shown.drop(besidePreview.size).forEach { swatch(it) }
     }
     Text(
-        org.jetbrains.compose.resources.stringResource(preview.label) + if (preview == current) " · " + stringResource(R.string.accent_palette_active) else "",
+        org.jetbrains.compose.resources.stringResource(preview.label) + if (preview == current) " · " + stringResource(Res.string.accent_palette_active) else "",
         style = MaterialTheme.typography.titleSmall
     )
 }
@@ -259,7 +261,7 @@ private fun GradientSwatch(
         if (selected) Text("✓", color = choice.onColor, style = MaterialTheme.typography.titleMedium)
         // The gradient of the iOS app carries a small apple.
         else if (choice == AccentGradient.BETA_IOS) androidx.compose.material3.Icon(
-            androidx.compose.ui.res.painterResource(R.drawable.ic_apple_mark), contentDescription = null,
+            org.jetbrains.compose.resources.painterResource(Res.drawable.ic_apple_mark), contentDescription = null,
             tint = choice.onColor, modifier = Modifier.size(18.dp)
         )
     }

@@ -1,5 +1,7 @@
 package com.iptvplayer.app
 
+import com.iptvplayer.shared.ui.*
+
 import com.iptvplayer.shared.matchesSearch
 import com.iptvplayer.shared.portalSearchTerm
 
@@ -226,7 +228,7 @@ internal fun ColumnScope.PortalSearch(
                 itemsIndexed(history.entries, key = { _, entry -> entry }) { index, entry ->
                     MenuButton(
                         entry, Modifier.fillMaxWidth().then(if (index == 0) Modifier.focusRequester(firstHistory).focusProperties { up = clearHistory } else Modifier),
-                        leadingIcon = R.drawable.ic_menu_search,
+                        leadingIcon = androidx.compose.ui.res.painterResource(R.drawable.ic_menu_search),
                         onLongPress = { history.remove(entry) }
                     ) {
                         onQueryChange(entry)

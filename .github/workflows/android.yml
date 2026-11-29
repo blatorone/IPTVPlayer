@@ -80,3 +80,16 @@ jobs:
           grep -q '[^[:space:]]' release-notes.md
           gh release create "$GITHUB_REF_NAME" "$apk" "$apk.sha256" "$legacy" "$legacy.sha256" "${prerelease[@]}" \
             --repo blatorone/IPTVPlayer-Releases --title "StreamWatch $version" --notes-file release-notes.md
+
+          # With a release (not a beta): the newest three releases stay, of the betas only the newest one.
+          if [[ ${#prerelease[@]} -eq 0 ]]; then
+            releases=$(gh release list --repo blatorone/IPTVPlayer-Releases --limit 300 --json tagName,isPrerelease,createdAt)
+            {
+              jq -r '[.[] | select(.isPrerelease | not)] | sort_by(.createdAt) | reverse | .[3:][] | .tagName' <<< "$releases"
+              jq -r '[.[] | select(.isPrerelease)] | sort_by(.createdAt) | reverse | .[1:][] | .tagName' <<< "$releases"
+            } | while read -r old; do
+              [[ -n "$old" && "$old" != "$GITHUB_REF_NAME" ]] || continue
+              echo "Entferne $old"
+              gh release delete "$old" --repo blatorone/IPTVPlayer-Releases --yes --cleanup-tag
+            done
+          fi

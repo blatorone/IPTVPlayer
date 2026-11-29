@@ -53,35 +53,48 @@ internal object SmoothSwitch {
     /** The second portal runs along all the time; otherwise only from the first sign of trouble. */
     @Volatile var always = false
 
-    /** Paused after repeated misses until this moment (timeshiftNow) or the next app start. */
-    @Volatile var pausedUntil = Long.MIN_VALUE / 2
-        private set
-    /** Switched on and not paused: the stand-in and the exact switch are used. */
-    val active: Boolean get() = enabled && timeshiftNow() >= pausedUntil
-    val paused: Boolean get() = enabled && timeshiftNow() < pausedUntil
-    private val misses = ArrayDeque<Long>()
+    // Paused per channel after repeated misses, until the time ran out or the app starts again:
+    // another channel may run better, so it keeps the smart switch.
+    private val pausedUntil = HashMap<String, Long>()
+    private val misses = HashMap<String, ArrayDeque<Long>>()
+
+    /** On for [channel] and not paused there: the stand-in and the exact switch are used. */
+    fun activeFor(channel: String?, now: Long = timeshiftNow()): Boolean = enabled && !pausedFor(channel, now)
+
+    fun pausedFor(channel: String?, now: Long = timeshiftNow()): Boolean = synchronized(pausedUntil) {
+        enabled && channel != null && (pausedUntil[channel] ?: Long.MIN_VALUE) > now
+    }
+
+    /** How many channels are paused right now, and until when the last pause runs (timeshiftNow). */
+    fun pauses(now: Long = timeshiftNow()): Pair<Int, Long>? = synchronized(pausedUntil) {
+        val running = pausedUntil.values.filter { it > now }
+        if (running.isEmpty()) null else running.size to running.max()
+    }
 
     /**
-     * One switch with the smooth switch on; [missed]: it could not continue at the right spot (no
-     * stand-in ready or no distance known). After [MISSES_TO_PAUSE] misses within [MISS_WINDOW_MS]
-     * it pauses for [PAUSE_MS] and the switches are hard again. Returns true when it paused now.
+     * One switch on [channel] with the smart switch on; [missed]: it could not continue at the right
+     * spot (no stand-in ready or no distance known). After [MISSES_TO_PAUSE] misses within
+     * [MISS_WINDOW_MS] it pauses on this channel for [PAUSE_MS]. Returns true when it paused now.
      */
-    fun noteSwitch(missed: Boolean, now: Long = timeshiftNow()): Boolean = synchronized(misses) {
+    fun noteSwitch(channel: String?, missed: Boolean, now: Long = timeshiftNow()): Boolean = synchronized(pausedUntil) {
+        if (channel == null) return false
+        val list = misses.getOrPut(channel) { ArrayDeque() }
         if (!missed) {
-            misses.clear()
+            list.clear()
             return false
         }
-        misses.addLast(now)
-        while (misses.isNotEmpty() && now - misses.first() > MISS_WINDOW_MS) misses.removeFirst()
-        if (misses.size < MISSES_TO_PAUSE) return false
-        misses.clear()
-        pausedUntil = now + PAUSE_MS
+        list.addLast(now)
+        while (list.isNotEmpty() && now - list.first() > MISS_WINDOW_MS) list.removeFirst()
+        if (list.size < MISSES_TO_PAUSE) return false
+        list.clear()
+        pausedUntil[channel] = now + PAUSE_MS
         true
     }
 
-    /** Ends a pause (tests; a new app start does the same). */
-    fun resume() {
-        pausedUntil = Long.MIN_VALUE / 2
+    /** Ends all pauses (tests; a new app start does the same). */
+    fun resume() = synchronized(pausedUntil) {
+        pausedUntil.clear()
+        misses.clear()
     }
     private val times = LongArray(HISTORY)
     private val values = DoubleArray(HISTORY)
@@ -185,7 +198,7 @@ internal object SmoothSwitch {
 
     /** A switch from portal [from] to [to] on [channel]; the new stream starts after [waitMs]. */
     fun markSwitch(from: String?, to: String?, waitMs: Long, channel: String?) {
-        if (!active) return
+        if (!enabled) return
         switchChannel = channel
         switchFrom = from
         switchTo = to
@@ -254,7 +267,7 @@ internal object SmoothSwitch {
      * Main thread (the listening player lives there).
      */
     fun startStandby(context: Context, variant: Any, sourceId: String, url: String) {
-        if (!active || standby?.variant === variant) return
+        if (!enabled || standby?.variant === variant) return
         stopStandby()
         val directory = java.io.File(context.cacheDir, "standby-${System.currentTimeMillis()}-${standbyCount++}")
         val recorder = TimeshiftRecorder(directory, url, STANDBY_WINDOW_MS).also { it.start() }

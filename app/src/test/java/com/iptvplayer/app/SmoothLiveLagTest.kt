@@ -57,27 +57,35 @@ class SmoothLiveLagTest {
 
 class SmoothPauseTest {
     @Test
-    fun threeMissesSoonAfterEachOtherPauseForSixHours() {
+    fun threeMissesOnAChannelPauseOnlyThatChannelForSixHours() {
         SmoothSwitch.resume()
+        SmoothSwitch.enabled = true
         val start = 10_000_000L
-        assertEquals(false, SmoothSwitch.noteSwitch(true, start))
-        assertEquals(false, SmoothSwitch.noteSwitch(true, start + 60_000))
-        assertEquals(true, SmoothSwitch.noteSwitch(true, start + 120_000))
-        assertEquals(start + 120_000 + PAUSE_MS, SmoothSwitch.pausedUntil)
+        assertEquals(false, SmoothSwitch.noteSwitch("pro7fun", true, start))
+        assertEquals(false, SmoothSwitch.noteSwitch("pro7fun", true, start + 60_000))
+        assertEquals(true, SmoothSwitch.noteSwitch("pro7fun", true, start + 120_000))
+        // Back on the same channel later: still paused; another channel keeps the smart switch.
+        assertEquals(true, SmoothSwitch.pausedFor("pro7fun", start + 3_600_000))
+        assertEquals(true, SmoothSwitch.activeFor("zdf", start + 3_600_000))
+        assertEquals(false, SmoothSwitch.pausedFor("pro7fun", start + 120_000 + PAUSE_MS))
+        assertEquals(1 to start + 120_000 + PAUSE_MS, SmoothSwitch.pauses(start + 200_000))
         SmoothSwitch.resume()
+        SmoothSwitch.enabled = false
     }
 
     @Test
-    fun aGoodSwitchOrALongGapStartsCountingAgain() {
+    fun missesOnDifferentChannelsDoNotAddUp() {
         SmoothSwitch.resume()
+        SmoothSwitch.enabled = true
         val start = 20_000_000L
-        SmoothSwitch.noteSwitch(true, start)
-        SmoothSwitch.noteSwitch(true, start + 1_000)
-        assertEquals(false, SmoothSwitch.noteSwitch(false, start + 2_000))
-        assertEquals(false, SmoothSwitch.noteSwitch(true, start + 3_000))
-        // Misses more than 15 minutes apart do not add up.
-        assertEquals(false, SmoothSwitch.noteSwitch(true, start + 3_000 + MISS_WINDOW_MS + 1))
-        assertEquals(false, SmoothSwitch.noteSwitch(true, start + 3_000 + 2 * MISS_WINDOW_MS + 2))
+        SmoothSwitch.noteSwitch("a", true, start)
+        SmoothSwitch.noteSwitch("b", true, start + 1_000)
+        assertEquals(false, SmoothSwitch.noteSwitch("c", true, start + 2_000))
+        // A good switch starts counting again; misses more than 15 minutes apart do not add up.
+        SmoothSwitch.noteSwitch("a", false, start + 3_000)
+        assertEquals(false, SmoothSwitch.noteSwitch("a", true, start + 4_000))
+        assertEquals(false, SmoothSwitch.noteSwitch("a", true, start + 4_000 + MISS_WINDOW_MS + 1))
         SmoothSwitch.resume()
+        SmoothSwitch.enabled = false
     }
 }

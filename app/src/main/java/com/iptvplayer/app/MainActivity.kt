@@ -543,6 +543,17 @@ private data class PlaybackVariant(
     val resolve: suspend () -> String
 )
 
+/** What OK held (or a long touch) on a channel in the programme guide does (Bedienung). */
+internal enum class ChannelLongPress(val label: Int) {
+    MENU(R.string.long_press_channel_menu), EPG(R.string.channel_epg_refresh),
+    PIN(R.string.long_press_pin), PLAY(R.string.long_press_fullscreen)
+}
+
+/** What OK held (or a long touch) on a film or series title does (Bedienung). */
+internal enum class TitleLongPress(val label: Int) {
+    MENU(R.string.long_press_title_menu), WATCHLIST(R.string.long_press_watchlist), DETAILS(R.string.long_press_details)
+}
+
 /** How an automatic Live-TV switch went, shown under the new source: only "smart" is green. */
 internal enum class SwitchMode(val text: Int, val smart: Boolean) {
     SMART(R.string.switch_smart_used, true),
@@ -662,6 +673,10 @@ private fun EpisodeTimingAdjustment(
  * reference instead of a MutableState each (ART on Android 11 rejects lambdas with >255 captures).
  */
 private class PlayerHomeFlags {
+    var channelLongPress by mutableStateOf(ChannelLongPress.MENU)
+    var titleLongPress by mutableStateOf(TitleLongPress.MENU)
+    /** The menu of a film or series title (OK held on its card). */
+    var titleMenu by mutableStateOf<Pair<PortalSection, PortalTitle>?>(null)
     /** Live-TV without the automatic switch: the channel waits for the stream to be chosen. */
     var streamChoice by mutableStateOf<PlaybackAttempt?>(null)
     var streamChoiceFailed by mutableStateOf(false)
@@ -807,6 +822,12 @@ private fun PlayerHome(
     val preview = LocalInspectionMode.current
     val preferences = remember(context, preview) {
         if (preview) null else context.getSharedPreferences("catalog_visibility", Context.MODE_PRIVATE)
+    }
+    LaunchedEffect(preferences) {
+        ui.channelLongPress = ChannelLongPress.entries.firstOrNull { it.name == preferences?.getString("long_press_channel", null) }
+            ?: ChannelLongPress.MENU
+        ui.titleLongPress = TitleLongPress.entries.firstOrNull { it.name == preferences?.getString("long_press_title", null) }
+            ?: TitleLongPress.MENU
     }
     /** The page the app opens with (Live-TV, Filme or Serien). */
     var startDestination by remember(preferences) { mutableStateOf(savedStartDestination(preferences)) }
@@ -3387,10 +3408,10 @@ private fun PlayerHome(
         // ran in the background, it starts in its recording where the old stream was last seen
         // (also when its portal is ahead). Otherwise, when the new portal is known to run behind,
         // the last picture is held that long. Every switch is measured to learn the distance.
-        if (attempt.selection.section == PortalSection.LIVE && !stillStarting && !SmoothSwitch.active) {
-            ui.pendingSwitchMode = (if (SmoothSwitch.paused) SwitchMode.PAUSED else SwitchMode.OFF) to SystemClock.elapsedRealtime()
+        if (attempt.selection.section == PortalSection.LIVE && !stillStarting && !SmoothSwitch.activeFor(attempt.liveRestoreKey)) {
+            ui.pendingSwitchMode = (if (SmoothSwitch.pausedFor(attempt.liveRestoreKey)) SwitchMode.PAUSED else SwitchMode.OFF) to SystemClock.elapsedRealtime()
         }
-        if (attempt.selection.section == PortalSection.LIVE && SmoothSwitch.active) {
+        if (attempt.selection.section == PortalSection.LIVE && SmoothSwitch.activeFor(attempt.liveRestoreKey)) {
             val from = attempt.variants[attempt.index].sourceId
             val to = next.variants[next.index].sourceId
             val channelKey = attempt.liveRestoreKey
@@ -3402,7 +3423,7 @@ private fun PlayerHome(
             val standby = SmoothSwitch.standby?.takeIf { it.variant === next.variants[next.index] && it.recorder.healthy }
             // Could not continue at the right spot: three of these soon after each other pause the
             // smooth switch (hard switches until the app restarts or for 6 hours).
-            if (!stillStarting && SmoothSwitch.noteSwitch(missed = standby == null || lag == null)) {
+            if (!stillStarting && SmoothSwitch.noteSwitch(channelKey, missed = standby == null || lag == null)) {
                 AppDiagnostics.record(context, "smooth_paused")
             }
             if (!stillStarting) ui.pendingSwitchMode =
@@ -4009,6 +4030,23 @@ private fun PlayerHome(
         details = section to title
         if (section == PortalSection.SERIES && isTitleSaved(section, title) && trackedSeries(title) == null) {
             updateTrackedSeries(title, saved = true)
+        }
+    }
+    fun toggleWatchlistWithNote(section: PortalSection, title: PortalTitle) {
+        toggleSavedTitle(section, title, false)
+        val text = if (isTitleSaved(section, title)) R.string.watchlist_added else R.string.watchlist_removed
+        android.widget.Toast.makeText(context, context.getString(text, displayVodTitle(title)), android.widget.Toast.LENGTH_SHORT).show()
+    }
+    // OK held on a film or series card: what it does is chosen under Bedienung (default: a menu).
+    fun titleLongPress(section: PortalSection, title: PortalTitle) {
+        when (ui.titleLongPress) {
+            TitleLongPress.MENU -> ui.titleMenu = section to title
+            TitleLongPress.WATCHLIST -> toggleWatchlistWithNote(section, title)
+            TitleLongPress.DETAILS -> {
+                ui.catalogueReturnTitle = title
+                searchedVariants = emptyMap()
+                showTitle(section, title)
+            }
         }
     }
 
@@ -5109,7 +5147,7 @@ private fun PlayerHome(
         // Smooth switch: a stand-in from another portal (another account) is recorded in the
         // background while the running stream has trouble, so the switch can be seamless.
         val standbySource = next.sourceId?.takeIf {
-            (trouble || keep) && SmoothSwitch.active && it != attempt.variants[attempt.index].sourceId
+            (trouble || keep) && SmoothSwitch.activeFor(attempt.liveRestoreKey) && it != attempt.variants[attempt.index].sourceId
         }
         if (standbySource != null) {
             if (SmoothSwitch.standby?.variant === next || SmoothSwitch.standbyPending === next) return
@@ -5178,7 +5216,7 @@ private fun PlayerHome(
             // The stand-in keeps running in the background (smooth switch) unless it broke down or
             // repeats itself as well; then it is tried again a little later.
             // Paused after repeated misses: the stand-in is not needed.
-            if (SmoothSwitch.paused && SmoothSwitch.standby != null) SmoothSwitch.stopStandby()
+            if (SmoothSwitch.pausedFor(attempt.liveRestoreKey) && SmoothSwitch.standby != null) SmoothSwitch.stopStandby()
             SmoothSwitch.standby?.let { current ->
                 val broken = !current.recorder.healthy && timeshiftNow() - current.recorder.startedAt > 15_000
                 if (broken || SmoothSwitch.standbyUseless) {
@@ -5264,7 +5302,7 @@ private fun PlayerHome(
                 // Smooth switch: the next portal runs along in the background (all the time when
                 // chosen, otherwise from the first sign of trouble), and every 5 s its distance to
                 // this stream is measured by the sound from before the trouble.
-                if (SmoothSwitch.active) {
+                if (SmoothSwitch.activeFor(attempt.liveRestoreKey)) {
                     if (SmoothSwitch.always && playedMs >= 10_000 && SmoothSwitch.standby == null && SmoothSwitch.standbyPending == null && now >= standbyRetryAt) {
                         standbyRetryAt = now + 20_000
                         prepareNextLiveVariant(attempt, keep = true)
@@ -5985,6 +6023,19 @@ private fun PlayerHome(
             }
         }.awaitAll().flatten()
     }
+    ui.titleMenu?.let { (section, title) ->
+        TitleMenuDialog(
+            displayVodTitle(title), saved = isTitleSaved(section, title),
+            onWatchlist = { ui.titleMenu = null; toggleWatchlistWithNote(section, title) },
+            onDetails = {
+                ui.titleMenu = null
+                ui.catalogueReturnTitle = title
+                searchedVariants = emptyMap()
+                showTitle(section, title)
+            },
+            onDismiss = { ui.titleMenu = null }
+        )
+    }
     ChannelEdits.menu?.let { channel ->
         val category = allLiveCategories.entries.firstOrNull { channel in it.value }
         ChannelMenuDialog(
@@ -6175,6 +6226,19 @@ private fun PlayerHome(
             if (touch) SettingRow(stringResource(R.string.show_touch_back_button), Modifier, selected = showSettingsBackButton) {
                 showSettingsBackButton = !showSettingsBackButton
                 preferences?.edit { putBoolean("show_settings_back_button", showSettingsBackButton) }
+            }
+            // Long presses (OK held; on a touch screen a long touch) in the guide and on film and series cards.
+            if (!touch) {
+                SettingsHeading(R.string.destination_guide)
+                ChoiceRow(stringResource(R.string.long_press_channel), ChannelLongPress.entries, ui.channelLongPress, { it.label }) {
+                    ui.channelLongPress = it
+                    preferences?.edit { putString("long_press_channel", it.name) }
+                }
+                SettingsHeading(R.string.control_section_titles)
+                ChoiceRow(stringResource(R.string.long_press_title), TitleLongPress.entries, ui.titleLongPress, { it.label }) {
+                    ui.titleLongPress = it
+                    preferences?.edit { putString("long_press_title", it.name) }
+                }
             }
         }
     }
@@ -6491,6 +6555,18 @@ private fun PlayerHome(
                     val action = ControlAction.valueOf(value)
                     controlBindings[input] = action
                     preferences?.edit { putString("control_${input.name}", value) }
+                })
+                add(RemoteEntry.Choice("longPressChannel", controls, text(R.string.long_press_channel),
+                    options(ChannelLongPress.entries) { it.label }, { ui.channelLongPress.name }
+                ) { value ->
+                    ui.channelLongPress = ChannelLongPress.valueOf(value)
+                    preferences?.edit { putString("long_press_channel", value) }
+                })
+                add(RemoteEntry.Choice("longPressTitle", controls, text(R.string.long_press_title),
+                    options(TitleLongPress.entries) { it.label }, { ui.titleLongPress.name }
+                ) { value ->
+                    ui.titleLongPress = TitleLongPress.valueOf(value)
+                    preferences?.edit { putString("long_press_title", value) }
                 })
                 val updates = text(R.string.settings_updates)
                 add(RemoteEntry.Toggle("updateAuto", updates, text(R.string.update_auto), { appUpdates.automatic }) {
@@ -9199,9 +9275,18 @@ private fun PlayerHome(
                                 onPlay = { channel -> playChannel(channel, openFullscreenOnStart = false) },
                                 onTogglePin = ::toggleProgrammeChannel,
                                 onChannelMenu = { channel ->
-                                    if (parental.needsSettingsPin(parental.lockCategories)) {
-                                        withSettingsPin(true, unlock = false) { ChannelEdits.menu = channel }
-                                    } else ChannelEdits.menu = channel
+                                    // What a long press does is chosen under Bedienung (default: the channel menu).
+                                    when (ui.channelLongPress) {
+                                        ChannelLongPress.MENU -> if (parental.needsSettingsPin(parental.lockCategories)) {
+                                            withSettingsPin(true, unlock = false) { ChannelEdits.menu = channel }
+                                        } else ChannelEdits.menu = channel
+                                        ChannelLongPress.EPG -> {
+                                            epgRefreshRequest++
+                                            android.widget.Toast.makeText(context, R.string.channel_epg_refreshing, android.widget.Toast.LENGTH_SHORT).show()
+                                        }
+                                        ChannelLongPress.PIN -> toggleProgrammeChannel(channel)
+                                        ChannelLongPress.PLAY -> playChannel(channel, openFullscreenOnStart = true)
+                                    }
                                 },
                                 onChannelMove = ::moveChannel
                                 )
@@ -9659,7 +9744,8 @@ private fun PlayerHome(
                                         ui.catalogueReturnTitle = it
                                         searchedVariants = emptyMap()
                                         showTitle(section, it)
-                                    }
+                                    },
+                                    onLongPress = { titleLongPress(section, it) }
                                 )
                                 }
                             } else {
@@ -11494,7 +11580,8 @@ private fun CatalogOverview(
     focusFirstTitle: Boolean,
     onTitleFocusRestored: () -> Unit,
     newEpisodes: (PortalTitle) -> Int,
-    onSelect: (PortalTitle) -> Unit
+    onSelect: (PortalTitle) -> Unit,
+    onLongPress: ((PortalTitle) -> Unit)? = null
 ) {
     Column(
         modifier = modifier.fillMaxWidth()
@@ -11519,7 +11606,7 @@ private fun CatalogOverview(
         }
         TitleGrid(
             catalog.titles, categoryTitle, isFavorite, isSaved, preferPopularity, newEpisodes,
-            returnTitle, focusFirstTitle, onTitleFocusRestored, onSelect
+            returnTitle, focusFirstTitle, onTitleFocusRestored, onSelect, onLongPress
         )
         if (catalog.nextPage != null && !loading && canLoadMore) {
             MenuButton(stringResource(R.string.catalog_load_more), Modifier, onClick = onLoadMore)
@@ -11613,5 +11700,29 @@ private fun SourceBadge(label: String, mode: SwitchMode?, modifier: Modifier) {
             color = if (mode.smart) Color(0xFF4CD964) else Color(0xFFFF5A5A),
             style = MaterialTheme.typography.labelSmall
         )
+    }
+}
+
+/** OK held on a film or series card: watchlist and details. */
+@Composable
+private fun TitleMenuDialog(name: String, saved: Boolean, onWatchlist: () -> Unit, onDetails: () -> Unit, onDismiss: () -> Unit) {
+    SettingsDialog(name, onDismiss) {
+        SettingRow(stringResource(if (saved) R.string.title_menu_remove else R.string.title_menu_add)) { onWatchlist() }
+        SettingRow(stringResource(R.string.long_press_details)) { onDetails() }
+    }
+}
+
+/** "Label: current choice", opens the choices. */
+@Composable
+private fun <T : Enum<T>> ChoiceRow(label: String, options: List<T>, current: T, text: (T) -> Int, onChoose: (T) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        SettingRow("$label: " + stringResource(text(current))) { expanded = true }
+        DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
+            for (option in options) DropdownMenuItem(
+                text = { Text(stringResource(text(option))) },
+                onClick = { onChoose(option); expanded = false }
+            )
+        }
     }
 }

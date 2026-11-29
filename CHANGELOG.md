@@ -2,6 +2,9 @@
 
 ## 2.0.4
 
+- Filme und Serien: OK lange drücken (oder lange tippen) auf einen Titel öffnet ein Menü mit „Zur Merkliste hinzufügen“ bzw. „Von der Merkliste entfernen“ und „Details öffnen“.
+- Bedienung → Tasten belegen: neu „OK lange drücken auf einen Sender“ (Programmführer: Sender-Menü, EPG aktualisieren, Vormerken, Im Vollbild abspielen) und „OK lange drücken auf einen Titel“ (Filme und Serien: Menü, Merkliste, Details). Auch auf der Handy-Seite einstellbar.
+- Intelligenter Wechsel: Die Pause nach drei Fehlversuchen gilt jetzt nur für den betroffenen Sender (bis zum Neustart der App oder 6 Stunden). Andere Sender behalten den intelligenten Wechsel.
 - Nach einem automatischen Senderwechsel steht unter „Quelle: …“, wie gewechselt wurde: grün „Intelligenter Wechsel“ (an derselben Stelle weiter), rot „Hart gewechselt – intelligenter Wechsel ist an“, „Intelligenter Wechsel pausiert“ oder „Intelligenter Wechsel aus“.
 - Sender-Menü (lange OK drücken): neuer Punkt „EPG aktualisieren“ – wie „Jetzt aktualisieren“ in den Einstellungen.
 - Programm (EPG): „EPG beim Start aktualisieren“ lädt das Programm jetzt wirklich neu – vorher galt das gespeicherte Programm als frisch, solange es jünger als das eingestellte Intervall war, und es wurde nichts geholt. Nach der Rückkehr in die App wird sofort geprüft, ob das Programm älter als das Intervall ist (vorher erst bis zu 15 Minuten später). Und das Alter zählt ab dem Abruf beim Portal: Eine Zeile, die ein schon 5 Stunden altes Programm übernahm, galt sonst als neu und wurde erst ein ganzes Intervall später erneuert.

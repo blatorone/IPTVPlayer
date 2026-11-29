@@ -1,0 +1,58 @@
+# Builds the Media3 FFmpeg audio decoder (LGPL build of FFmpeg, no --enable-gpl) as an AAR, so
+# that devices without their own DTS/TrueHD decoder still play the sound. Run by hand when Media3
+# or the decoder list changes; the resulting AAR is committed to app/libs.
+name: FFmpeg-Decoder
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  MEDIA3_VERSION: "1.11.1"
+  FFMPEG_BRANCH: "release/6.0"
+  NDK_VERSION: "26.1.10909125"
+  ANDROID_ABI: "21"
+  DECODERS: "ac3 eac3 dca truehd mlp"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: NDK
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;${NDK_VERSION}" > /dev/null
+
+      - name: Sources
+        run: |
+          git clone --depth 1 --branch "${MEDIA3_VERSION}" https://github.com/androidx/media.git media
+          git clone --depth 1 --branch "${FFMPEG_BRANCH}" https://github.com/FFmpeg/FFmpeg.git media/libraries/decoder_ffmpeg/src/main/jni/ffmpeg
+          git -C media/libraries/decoder_ffmpeg/src/main/jni/ffmpeg log -1 --format='FFmpeg %H %cd' > ffmpeg-source.txt
+
+      - name: FFmpeg
+        working-directory: media/libraries/decoder_ffmpeg/src/main/jni
+        run: |
+          MODULE="$GITHUB_WORKSPACE/media/libraries/decoder_ffmpeg/src/main"
+          ./build_ffmpeg.sh "$MODULE" "$ANDROID_HOME/ndk/${NDK_VERSION}" linux-x86_64 "${ANDROID_ABI}" ${DECODERS}
+
+      - name: AAR
+        working-directory: media
+        run: ./gradlew --no-daemon :lib-decoder-ffmpeg:assembleRelease
+
+      - name: Collect
+        run: |
+          mkdir out
+          find media/libraries/decoder_ffmpeg -name '*release*.aar' -exec cp {} out/media3-decoder-ffmpeg.aar \;
+          cp ffmpeg-source.txt out/
+          echo "Media3 ${MEDIA3_VERSION}, decoders: ${DECODERS}, LGPL (no --enable-gpl)" >> out/ffmpeg-source.txt
+          ls -l out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: media3-decoder-ffmpeg
+          path: out/

@@ -33,19 +33,26 @@ import kotlin.coroutines.resume
  */
 
 private const val CACHE_SIZE = 200
-private val cache = object : LinkedHashMap<String, ImageBitmap>(64, 0.75f, true) {
-    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ImageBitmap>?): Boolean = size > CACHE_SIZE
-}
+// Insertion order: a used entry is put back at the end, the oldest at the front goes first.
+private val cache = LinkedHashMap<String, ImageBitmap>()
 private val cacheLock = platform.Foundation.NSRecursiveLock()
 
 private fun cached(key: String): ImageBitmap? {
     cacheLock.lock()
-    try { return cache[key] } finally { cacheLock.unlock() }
+    try {
+        val image = cache.remove(key) ?: return null
+        cache[key] = image
+        return image
+    } finally { cacheLock.unlock() }
 }
 
 private fun storeImage(key: String, image: ImageBitmap) {
     cacheLock.lock()
-    try { cache[key] = image } finally { cacheLock.unlock() }
+    try {
+        cache.remove(key)
+        cache[key] = image
+        while (cache.size > CACHE_SIZE) cache.remove(cache.keys.first())
+    } finally { cacheLock.unlock() }
 }
 
 @OptIn(ExperimentalForeignApi::class)

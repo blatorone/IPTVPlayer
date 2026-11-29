@@ -98,7 +98,7 @@ internal fun AccentPalette(
         AccentChoice.entries.drop(besidePreview.size).forEach { swatch(it) }
     }
     Text(
-        stringResource(preview.label) +
+        org.jetbrains.compose.resources.stringResource(preview.label) +
             if (preview == current && currentGradient == null) " · " + stringResource(R.string.accent_palette_active) else "",
         style = MaterialTheme.typography.titleSmall
     )
@@ -109,7 +109,7 @@ private fun AccentSwatch(
     choice: AccentChoice, selected: Boolean, onFocus: () -> Unit, modifier: Modifier = Modifier, onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
-    val name = stringResource(choice.label)
+    val name = org.jetbrains.compose.resources.stringResource(choice.label)
     Box(
         Modifier.size(50.dp)
             .border(
@@ -233,7 +233,7 @@ private fun GradientPalette(
         shown.drop(besidePreview.size).forEach { swatch(it) }
     }
     Text(
-        stringResource(preview.label) + if (preview == current) " · " + stringResource(R.string.accent_palette_active) else "",
+        org.jetbrains.compose.resources.stringResource(preview.label) + if (preview == current) " · " + stringResource(R.string.accent_palette_active) else "",
         style = MaterialTheme.typography.titleSmall
     )
 }
@@ -242,7 +242,7 @@ private fun GradientPalette(
 private fun GradientSwatch(
     choice: AccentGradient, selected: Boolean, onFocus: () -> Unit, modifier: Modifier = Modifier, onClick: () -> Unit
 ) {
-    val description = stringResource(choice.label)
+    val description = org.jetbrains.compose.resources.stringResource(choice.label)
     var focused by remember { mutableStateOf(false) }
     Box(
         modifier

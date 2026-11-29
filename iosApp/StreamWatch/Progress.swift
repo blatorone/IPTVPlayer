@@ -72,22 +72,6 @@ extension WatchProgress {
     }
 }
 
-/// Favourite Live-TV channels, by name (the same channel at every portal).
-enum Favorites {
-    private static let key = "favorites|live"
-
-    static func names() -> [String] { UserDefaults.standard.stringArray(forKey: key) ?? [] }
-
-    static func contains(_ channel: Channel) -> Bool { names().contains(Store.label(channel.name)) }
-
-    static func toggle(_ channel: Channel) {
-        var list = names()
-        let name = Store.label(channel.name)
-        if let index = list.firstIndex(of: name) { list.remove(at: index) } else { list.append(name) }
-        UserDefaults.standard.set(list, forKey: key)
-    }
-}
-
 /// "Merkliste" per portal and section (films or series).
 enum Watchlist {
     private static func key(_ section: VodSection, _ portalId: String) -> String { "watchlist|\(portalId)|\(section.rawValue)" }

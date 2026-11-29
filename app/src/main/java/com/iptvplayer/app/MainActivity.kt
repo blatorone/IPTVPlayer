@@ -467,57 +467,6 @@ private enum class VodLiveView(val label: Int) {
     HIDDEN(R.string.vod_live_hidden)
 }
 
-/** Accent colours, saved by name (new colours may be added in any order). */
-internal enum class AccentChoice(val label: Int, val color: Color) {
-    RED(R.string.accent_red, Color(0xFFE50914)),
-    WINE(R.string.accent_wine, Color(0xFFB0123A)),
-    CORAL(R.string.accent_coral, Color(0xFFFF5A4E)),
-    PINK(R.string.accent_pink, Color(0xFFFF4D8D)),
-    MAGENTA(R.string.accent_magenta, Color(0xFFD63AF9)),
-    PURPLE(R.string.accent_purple, Color(0xFF9B59D0)),
-    VIOLET(R.string.accent_violet, Color(0xFF7C4DFF)),
-    INDIGO(R.string.accent_indigo, Color(0xFF5C6BC0)),
-    BLUE(R.string.accent_blue, Color(0xFF1689D4)),
-    SKY(R.string.accent_sky, Color(0xFF29B6F6)),
-    CYAN(R.string.accent_cyan, Color(0xFF00BCD4)),
-    TEAL(R.string.accent_teal, Color(0xFF14A89A)),
-    GREEN(R.string.accent_green, Color(0xFF2EAD68)),
-    LIME(R.string.accent_lime, Color(0xFF8BC34A)),
-    YELLOW(R.string.accent_yellow, Color(0xFFF5C518)),
-    AMBER(R.string.accent_amber, Color(0xFFFFB300)),
-    ORANGE(R.string.accent_orange, Color(0xFFFF8A24)),
-    BRONZE(R.string.accent_bronze, Color(0xFFC8783C)),
-    BROWN(R.string.accent_brown, Color(0xFF8D6E63)),
-    GREY(R.string.accent_grey, Color(0xFF90A4AE)),
-    // Added in 1.0.93, below the first 20 so the palette keeps its width.
-    CRIMSON(R.string.accent_crimson, Color(0xFFC62828)),
-    RASPBERRY(R.string.accent_raspberry, Color(0xFFD81B60)),
-    SALMON(R.string.accent_salmon, Color(0xFFFF8A80)),
-    ROSE(R.string.accent_rose, Color(0xFFF48FB1)),
-    ORCHID(R.string.accent_orchid, Color(0xFFBA68C8)),
-    LAVENDER(R.string.accent_lavender, Color(0xFFB39DDB)),
-    NAVY(R.string.accent_navy, Color(0xFF3949AB)),
-    ROYAL(R.string.accent_royal, Color(0xFF2962FF)),
-    ICE(R.string.accent_ice, Color(0xFF81D4FA)),
-    TURQUOISE(R.string.accent_turquoise, Color(0xFF1DE9B6)),
-    PETROL(R.string.accent_petrol, Color(0xFF00796B)),
-    MINT(R.string.accent_mint, Color(0xFF69F0AE)),
-    EMERALD(R.string.accent_emerald, Color(0xFF00C853)),
-    OLIVE(R.string.accent_olive, Color(0xFF9E9D24)),
-    CHARTREUSE(R.string.accent_chartreuse, Color(0xFFC6FF00)),
-    LEMON(R.string.accent_lemon, Color(0xFFFFEB3B)),
-    GOLD(R.string.accent_gold, Color(0xFFD4A017)),
-    APRICOT(R.string.accent_apricot, Color(0xFFFFAB76)),
-    RUST(R.string.accent_rust, Color(0xFFD84315)),
-    SAND(R.string.accent_sand, Color(0xFFBCAAA4));
-
-    /** Darker shade for filled areas such as the selected row. */
-    val container: Color get() = androidx.compose.ui.graphics.lerp(color, Color.Black, 0.35f)
-    /** Text colour on the accent: black on light colours, white otherwise. */
-    val onColor: Color get() = if (color.luminance() > 0.45f) Color(0xFF111111) else Color.White
-    /** "#RRGGBB" for the phone page. */
-    val hex: String get() = "#%06X".format(color.toArgb() and 0xFFFFFF)
-}
 
 /** Pages the app can open with. */
 private val START_DESTINATIONS = listOf(Destination.LIVE, Destination.MOVIES, Destination.SERIES)
@@ -561,31 +510,6 @@ internal fun liveStreamPosition(player: Player): Long {
     return window.positionInFirstPeriodMs + player.currentPosition
 }
 
-internal fun playerColors(accent: AccentChoice) = playerColors(accent.color, accent.onColor, accent.container)
-
-internal fun playerColors(color: Color, onColor: Color, container: Color) = darkColorScheme(
-    primary = color,
-    onPrimary = onColor,
-    primaryContainer = container,
-    onPrimaryContainer = Color(0xFFFFDADB),
-    secondary = Color(0xFFF5C451),
-    onSecondary = Color(0xFF241900),
-    secondaryContainer = Color(0xFF302818),
-    onSecondaryContainer = Color(0xFFFFEFC4),
-    tertiary = color,
-    surface = Color(0xFF080808),
-    surfaceContainerLowest = Color(0xFF050505),
-    surfaceContainerLow = Color(0xFF0D0D0D),
-    surfaceContainer = Color(0xFF141414),
-    surfaceContainerHigh = Color(0xFF1E1E1E),
-    surfaceContainerHighest = Color(0xFF292929),
-    onSurface = Color(0xFFF5F5F5),
-    onSurfaceVariant = Color(0xFFB3B3B3),
-    outline = Color(0xFF646464),
-    outlineVariant = Color(0xFF383838),
-    tertiaryContainer = container,
-    onTertiaryContainer = Color(0xFFFFFFFF)
-)
 
 private data class PlaybackSelection(
     val source: String,
@@ -6106,6 +6030,7 @@ private fun PlayerHome(
     // Remote settings from a phone: reads and changes the same states as the settings on the device.
     val remoteHandlerNow = object : RemoteHandler {
         fun text(id: Int) = context.getString(id)
+        fun text(res: org.jetbrains.compose.resources.StringResource) = context.sharedString(res)
         /** Label of a "Name: value" string without its value. */
         fun name(id: Int) = context.getString(id, "").trimEnd(' ', ':')
         fun <T : Enum<T>> options(values: List<T>, label: (T) -> Int) =
@@ -8612,7 +8537,7 @@ private fun PlayerHome(
                                     SettingRow(stringResource(R.string.epg_settings), Modifier) { openSettingsPage { ui.epgSettingsOpen = true } }
                                 SettingsSection.APPEARANCE -> {
                                     SettingRow(
-                                stringResource(R.string.accent_color_setting, stringResource(accentGradient?.label ?: accentChoice.label)),
+                                stringResource(R.string.accent_color_setting, org.jetbrains.compose.resources.stringResource(accentGradient?.label ?: accentChoice.label)),
                                 Modifier
                             ) { openSettingsPage { ui.accentPaletteOpen = true } }
                             SettingRow(

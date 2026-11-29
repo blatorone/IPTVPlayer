@@ -167,8 +167,6 @@ struct LiveView: View {
     @State private var highlighted: Channel?
     @State private var fullscreen: Channel?
     @State private var showCategories = false
-    /// Changes when a favourite is added or removed (the categories are built again).
-    @State private var favoritesVersion = 0
     private var compact: Bool { metrics.compact }
 
     var body: some View {
@@ -258,18 +256,7 @@ struct LiveView: View {
                         }
                         ForEach(category?.channels ?? []) { channel in
                             GuideRow(channel: channel, highlighted: channel == highlighted, playing: channel == preview.channel, compact: compact,
-                                     favorite: Favorites.contains(channel),
                                      current: guide.current(channel), next: guide.next(channel)) { tap(channel) }
-                                .contextMenu {
-                                    Button {
-                                        Favorites.toggle(channel)
-                                        favoritesVersion += 1
-                                    } label: {
-                                        Favorites.contains(channel)
-                                            ? Label("Aus Favoriten entfernen", systemImage: "star.slash")
-                                            : Label("Zu Favoriten", systemImage: "star")
-                                    }
-                                }
                                 .task { if let portal = store.selectedPortal, let client = try? store.client(for: portal) { await guide.load(channel, client: client) } }
                         }
                     }
@@ -330,10 +317,6 @@ struct LiveView: View {
         guard !store.channels.isEmpty else { return [] }
         let byGenre = Dictionary(grouping: store.channels) { $0.genreId ?? "" }
         var list = [CategoryEntry(genre: Genre(id: "*", name: "Alle Sender"), channels: store.channels)]
-        // Favourites right after "Alle Sender", like Android.
-        _ = favoritesVersion
-        let favorites = store.channels.filter(Favorites.contains)
-        if !favorites.isEmpty { list.append(CategoryEntry(genre: Genre(id: "fav", name: "Favoriten"), channels: favorites)) }
         list += store.genres.compactMap { genre in byGenre[genre.id].map { CategoryEntry(genre: genre, channels: $0) } }
         let known = Set(store.genres.map(\.id))
         let rest = store.channels.filter { !known.contains($0.genreId ?? "") }
@@ -418,7 +401,6 @@ struct GuideRow: View {
     var playing = false
     /// iPhone in landscape: lower rows, without the "next" column.
     var compact = false
-    var favorite = false
     var current: Programme?
     var next: Programme?
     let onTap: () -> Void
@@ -434,7 +416,6 @@ struct GuideRow: View {
                     AsyncImage(url: channel.logo.flatMap(URL.init(string:))) { image in image.resizable().scaledToFit() } placeholder: { Color.clear }
                         .frame(width: 28, height: 24)
                     Text(channel.name).font(.callout.weight(.medium)).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
-                    if favorite { Image(systemName: "star.fill").font(.caption2).foregroundStyle(Theme.accent) }
                     if playing { Image(systemName: "play.fill").font(.caption2) }
                 }
                 .padding(.horizontal, 6)

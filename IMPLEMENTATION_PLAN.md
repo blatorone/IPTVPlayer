@@ -95,3 +95,14 @@ Abnahme aus `PROJECT_SPEC.md` mit Touch und TV-Fernbedienung durchführen; unter
 Aus der Sichtung der TV-Referenz folgen weitere Funktionspakete für Aufnahmen, Anbieterarchive, Erinnerungen, Kindersicherung (Grundfunktion seit 1.0.85 umgesetzt, siehe ARCHITECTURE.md), Datensicherung, erweiterte Fernbedienungsbelegung und gerätespezifische Wiedergabe. Für Aufnahmen und Archiv sind getrennte Abnahmekriterien zu Speicherziel, Gerät und unterstützter Quelle erforderlich.
 
 Konkrete SDK-/Gerätematrix und Versionen; belastbare Länder-Metadaten; Hintergrundverhalten außerhalb der App; Cloud-Anbieter, Datenumfang, KDF-Parameter und Konflikt-UX; automatische nächste Episode. Keine dieser Optionen als fertige Implementierung ausgeben.
+
+## iOS als Duplikat über gemeinsamen Code (ab 29.11.2026)
+
+Siehe ARCHITECTURE.md, Abschnitt „Gemeinsamer Code für Android und iOS“. Jede Etappe endet mit grünem Android-Build, unveränderter Android-Bedienung und einem iOS-Build über GitHub; Uploads je Plattform erst als Beta.
+
+1. **Fundament:** Compose Multiplatform in `shared/`, Texte-Kopierschritt, Theme (Farben, 80 Verläufe, Logo, MenuButton, SettingRow, Schalter) in commonMain; Android nutzt diese Teile; iOS zeigt eine erste gemeinsame Compose-Seite.
+2. **Daten:** Einstellungsspeicher, Portal-Modelle und -Speicher, Stalker-Client (Ktor statt HttpURLConnection/org.json), Zusammenführung mehrerer Portale, EPG (Portal + XMLTV), Fortschritt, Favoriten, Sender-Bearbeitung.
+3. **Oberfläche:** Startseite mit Navigation, Live-TV (Vorschau, Guide, Kategorien, Senderliste im Vollbild), Filme/Serien (Regale, Details, Staffeln/Folgen), Suche, Einstellungen – Datei für Datei aus `app/` nach `shared/`.
+4. **Wiedergabe:** Player-Schnittstelle; Android wie bisher, iOS mit AVPlayer/VLCKit; Zeitversatz, Nächste Folge, Intro/Abspann, Senderwechsel, Ton-/Untertitelwahl.
+5. **Dienste:** Trakt, TMDB, Kindersicherung, Profile, Sicherung (SWB1/SWB2), Diagnose, Fernverwaltung; Android-only bleiben Autostart, APK-Updates, Smart Home (iOS später prüfen).
+6. **Abschluss:** SwiftUI-Fassung entfernen, iOS-Rahmen auf `ComposeUIViewController` reduzieren, Dokumente nachziehen.

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- These texts are read by the shared code (shared/, Compose resources copied from this app) and by
+     Context.sharedString(); Android lint cannot see that use. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@string/accent_*,@string/gradient_*" />

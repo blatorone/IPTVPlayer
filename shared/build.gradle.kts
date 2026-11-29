@@ -58,6 +58,8 @@ val appStrings = tasks.register<Sync>("syncAppStrings") {
     from(rootProject.file("app/src/main/res/drawable")) {
         include("*.xml")
         eachFile { if (!file.readText().contains("<vector")) exclude() }
+        // Compose Multiplatform reads only literal colours, not Android colour references.
+        filter { line -> line.replace("\"@android:color/white\"", "\"#FFFFFFFF\"").replace("\"@android:color/black\"", "\"#FF000000\"") }
         into("drawable")
     }
     into(layout.buildDirectory.dir("appStrings"))

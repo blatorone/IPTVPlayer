@@ -1,5 +1,9 @@
 # Änderungen
 
+## 2.0.4
+
+- Umbau für die iOS-App: Portal-Anbindung, Senderlisten, Zusammenführung der Portale, Länder-Erkennung, Programm-Guide, Senderliste im Vollbild, Guide-Steuerung, Farben, Knöpfe und Einstellungszeilen liegen jetzt in einem gemeinsamen Teil, den StreamWatch für Android und iOS gleichermaßen nutzt. Bedienung und Aussehen bleiben unverändert; Einstellungen und gespeicherte Daten bleiben erhalten.
+
 ## 2.0.3
 
 - Ton: DTS, DTS-HD (Kern), Dolby TrueHD und Dolby Digital (Plus) laufen jetzt auch auf Geräten ohne eigenen Decoder (z. B. Fire TV Stick). Dafür bringt die App einen eigenen FFmpeg-Tondecoder (LGPL) mit; die Decoder des Geräts und das Durchreichen an Fernseher oder Receiver haben weiterhin Vorrang. Kann ein Tonformat trotzdem nicht abgespielt werden, bricht der Film nicht mehr mit „über keine Quelle abspielbar“ ab: Das Bild läuft weiter, ein Hinweis nennt das Format, die Diagnose vermerkt es.

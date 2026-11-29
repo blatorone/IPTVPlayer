@@ -47,6 +47,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -71,6 +72,10 @@ enum class TitleFilter(val label: org.jetbrains.compose.resources.StringResource
     ALL(Res.string.all_titles),
     WATCHLIST(Res.string.watchlist)
 }
+
+// Saved by name: iOS can only keep simple values in saved state; an enum itself crashes there.
+val TitleSortSaver = Saver<TitleSort, String>({ it.name }, { TitleSort.valueOf(it) })
+val TitleFilterSaver = Saver<TitleFilter, String>({ it.name }, { TitleFilter.valueOf(it) })
 
 /** Sorting shared by catalogue lists and a person's filmography. */
 fun <T> sortTitles(items: List<T>, sort: TitleSort, title: (T) -> PortalTitle): List<T> {
@@ -126,10 +131,10 @@ fun ColumnScope.TitleGrid(
     onTitleFocusRestored: () -> Unit,
     onSelect: (PortalTitle) -> Unit
 ) {
-    var sort by rememberSaveable(preferPopularity) {
+    var sort by rememberSaveable(preferPopularity, stateSaver = TitleSortSaver) {
         mutableStateOf(if (preferPopularity) TitleSort.POPULARITY else TitleSort.NAME)
     }
-    var filter by rememberSaveable { mutableStateOf(TitleFilter.ALL) }
+    var filter by rememberSaveable(stateSaver = TitleFilterSaver) { mutableStateOf(TitleFilter.ALL) }
     var yearFrom by rememberSaveable { mutableStateOf<Int?>(null) }
     var yearTo by rememberSaveable { mutableStateOf<Int?>(null) }
     val yearSpan = yearFrom?.let { from -> YearSpan(from, yearTo ?: from) }

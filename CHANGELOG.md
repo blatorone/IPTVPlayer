@@ -2,6 +2,8 @@
 
 ## 2.0.4
 
+- Trakt: Die Merkliste der App wird jetzt mit den Trakt-**Favoriten** abgeglichen (vorher mit der Trakt-Watchlist) – getrennt nach Filmen und Serien. Beim ersten Abgleich wird alles neu geladen und die Merkliste der App zu den Favoriten übertragen.
+- Trakt: Von der Merkliste entfernte Titel werden jetzt auch auf Trakt entfernt (vorher kamen sie beim nächsten Abgleich zurück). Änderungen an der Liste auf Trakt werden auch ohne kompletten Abgleich erkannt.
 - Trakt: Merkliste hinzufügen/entfernen, „gesehen“/„ungesehen“ markieren und Stopp (Filme und Serien) gleichen jetzt sofort mit Trakt ab – kurz danach erscheint wie gewohnt „Trakt-Synchronisierung abgeschlossen“.
 - Serien: Jede Folge ist jetzt eine Kachel – Bild, Titel, Beschreibung und Fortschritt gehören sichtbar zusammen. Nicht angefangene Folgen startest du mit OK auf die Kachel; bei angefangenen gibt es „Fortsetzen“ und „Von vorne“. Die Größen bleiben wie bisher.
 - Merkliste: Auch auf der Detailseite eines Titels steht das Lesezeichen oben rechts auf dem Poster.

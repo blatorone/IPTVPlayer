@@ -469,12 +469,12 @@ internal class TraktApi(
         val (watchlist, watchedData, playback) = coroutineScope {
                 val watchlistMovies = async {
                     if (delta.full || delta.watchlistMovies) limited {
-                        loadItems("/sync/watchlist/movies", PortalSection.MOVIES, accessToken, onProgress)
+                        loadItems("/sync/favorites/movies", PortalSection.MOVIES, accessToken, onProgress)
                     } else emptyList()
                 }
                 val watchlistShows = async {
                     if (delta.full || delta.watchlistShows) limited {
-                        loadItems("/sync/watchlist/shows", PortalSection.SERIES, accessToken, onProgress)
+                        loadItems("/sync/favorites/shows", PortalSection.SERIES, accessToken, onProgress)
                     } else emptyList()
                 }
                 val watchedMovies = async {
@@ -540,8 +540,11 @@ internal class TraktApi(
                 after.optJSONObject(section)?.optString(field).orEmpty()
         return TraktActivityDelta(
             full = false,
-            watchlistMovies = changed("watchlist", "movies"),
-            watchlistShows = changed("watchlist", "shows"),
+            // The app's Merkliste is the Trakt favourites (the Trakt watchlist is not used). Their change
+            // times are "favorited_at" of films and shows; "watchlist" has no "movies"/"shows" field, so
+            // before a change was only noticed with a full sync.
+            watchlistMovies = changed("movies", "favorited_at") || changed("favorites", "updated_at"),
+            watchlistShows = changed("shows", "favorited_at") || changed("favorites", "updated_at"),
             watchedMovies = changed("movies", "watched_at"),
             watchedEpisodes = changed("episodes", "watched_at") || changed("shows", "watched_at"),
             playbackMovies = changed("movies", "paused_at"),
@@ -613,7 +616,8 @@ internal class TraktApi(
             JSONArray().put(JSONObject().put("ids", item.ids()))
         )
         request(
-            if (saved) "/sync/watchlist/add" else "/sync/watchlist/remove",
+            // The Merkliste of the app is kept as the Trakt favourites.
+            if (saved) "/sync/favorites" else "/sync/favorites/remove",
             "POST", collection, accessToken
         )
     }
@@ -652,7 +656,7 @@ internal class TraktApi(
             val array = response.jsonArray()
             pageCount = response.pageCount ?: pageCount
             val label = when (path) {
-                "/sync/watchlist/movies", "/sync/watchlist/shows" -> strings.get(R.string.trakt_label_watchlist)
+                "/sync/favorites/movies", "/sync/favorites/shows" -> strings.get(R.string.trakt_label_watchlist)
                 "/sync/watched/movies", "/sync/watched/shows" -> strings.get(R.string.trakt_label_watched)
                 else -> strings.get(R.string.trakt_label_data)
             }

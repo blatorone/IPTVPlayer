@@ -1498,8 +1498,12 @@ private fun PlayerHome(
                     val activityKey = "trakt_last_activities:${session.username.lowercase()}"
                     val dirtyKey = "trakt_watchlist_dirty:${session.username.lowercase()}"
                     val activities = api.loadLastActivities(session.accessToken)
-                    val cachedActivities = preferences?.getString(activityKey, null)
-                    val watchlistDirty = preferences?.getBoolean(dirtyKey, true) ?: true
+                    // Once after the switch from the Trakt watchlist to the favourites: everything is loaded
+                    // again and the Merkliste of the app is sent to the favourites.
+                    val favoritesKey = "trakt_favorites_merkliste:${session.username.lowercase()}"
+                    val firstFavorites = preferences?.getBoolean(favoritesKey, false) != true
+                    val cachedActivities = if (firstFavorites) null else preferences?.getString(activityKey, null)
+                    val watchlistDirty = firstFavorites || (preferences?.getBoolean(dirtyKey, true) ?: true)
                     val historyReconcileKey = "trakt_series_history_reconciled:${session.username.lowercase()}"
                     val reconcileSeriesHistory = forceSeriesHistory ||
                         preferences?.getBoolean(historyReconcileKey, false) != true
@@ -1932,6 +1936,7 @@ private fun PlayerHome(
                         preferences?.edit {
                             putString("trakt_last_activities:$username", activities)
                             putBoolean("trakt_watchlist_dirty:$username", false)
+                            putBoolean("trakt_favorites_merkliste:$username", true)
                             if (remoteSeriesKeys != null) putBoolean("trakt_series_history_reconciled:$username", true)
                         }
                     }
@@ -2541,8 +2546,19 @@ private fun PlayerHome(
             preferences?.edit { putStringSet(userDataKey("watchlist"), watchlist) }
             traktSession?.username?.lowercase()?.let { username ->
                 preferences?.edit { putBoolean("trakt_watchlist_dirty:$username", true) }
-                // Added to or removed from the watchlist: synchronised right after.
-                ui.traktSyncRequested = true
+                // Added to or removed from the Merkliste: sent to the Trakt favourites right away (a removal
+                // was never sent before, so the title came back with the next sync), then synchronised.
+                val media = TraktMedia(section, displayVodTitle(title), title.year, title.imdbId, title.tmdbId, null)
+                scope.launch {
+                    try {
+                        withTraktSession { api, session -> api.setWatchlistItem(session.accessToken, media, saved) }
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Exception) {
+                        // Without Trakt ids nothing can be sent; the sync still runs.
+                    }
+                    ui.traktSyncRequested = true
+                }
             }
             if (section == PortalSection.SERIES) updateTrackedSeries(title, saved = saved)
             else if (section == PortalSection.MOVIES) {

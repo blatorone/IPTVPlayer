@@ -15,6 +15,9 @@ class IosLiveChannel(val name: String, val logo: String?, val number: Long?, val
 
 class IosLiveCategory(val name: String, val channels: List<IosLiveChannel>)
 
+/** A country found in the channel lists (code as on Android, name in German). */
+class IosLiveCountry(val code: String, val name: String)
+
 /**
  * Live-TV for the iOS app with the rules of the Android app (LiveChannelCatalogue): the same
  * channel of several portals becomes one entry with all its streams, and with more than one
@@ -22,11 +25,11 @@ class IosLiveCategory(val name: String, val channels: List<IosLiveChannel>)
  */
 object IosLiveCatalog {
     @Throws(Exception::class)
-    suspend fun build(sources: List<IosLiveSource>): List<IosLiveCategory> = withContext(Dispatchers.Default) {
+    suspend fun build(sources: List<IosLiveSource>, countries: Set<String>): List<IosLiveCategory> = withContext(Dispatchers.Default) {
         val saved = sources.map { SavedPortal(it.address, it.mac, it.channels, it.genres, emptyMap()) }
         // Like Android with several portals switched on: merged and sorted into the shared categories.
         val combine = saved.size > 1
-        val groups = buildLiveChannelGroups(saved, combine, mergeWithinSource = true)
+        val groups = buildLiveChannelGroups(saved, combine, mergeWithinSource = true, countries = countries)
         val sourceIndex = saved.withIndex().associate { (index, source) -> source.identity to index }
         fun channelOf(group: LiveChannelGroup): IosLiveChannel {
             val first = group.variants.first().item.value
@@ -49,5 +52,15 @@ object IosLiveCatalog {
         }
         listOf(IosLiveCategory("Alle Sender", groups.map(::channelOf))) +
             categories.map { (name, members) -> IosLiveCategory(name, members.map(::channelOf)) }
+    }
+
+    /** The countries of all channels (like the country choice of the Android app), sorted by name. */
+    @Throws(Exception::class)
+    suspend fun countries(sources: List<IosLiveSource>): List<IosLiveCountry> = withContext(Dispatchers.Default) {
+        sources.flatMap { source ->
+            source.channels.map { channel -> categoryCountry(channel.name, channel.genreName ?: source.genres[channel.genreId]) }
+        }.toSet().map { code ->
+            IosLiveCountry(code, if (code == UNKNOWN_COUNTRY) "Ohne Länderangabe" else runCatching { countryLabel(code) }.getOrDefault(code))
+        }.sortedWith(compareBy({ it.code == UNKNOWN_COUNTRY }, { it.name }))
     }
 }

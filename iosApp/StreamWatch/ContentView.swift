@@ -275,6 +275,7 @@ struct LiveView: View {
             await merge.rebuild(store: store)
         }
         .onChange(of: store.otherChannels.count) { _ in Task { await merge.rebuild(store: store) } }
+        .onChange(of: store.liveCountries) { _ in Task { await merge.rebuild(store: store) } }
         .onChange(of: merge.categories.count) { _ in if category == nil || !categories.contains(where: { $0.id == category?.id }) { category = categories.first } }
         .onAppear { guide.reset(for: store.selectedPortal) }
         .onChange(of: store.selectedPortalId) { _ in guide.reset(for: store.selectedPortal) }
@@ -531,7 +532,8 @@ struct SettingsView: View {
     @SceneStorage("settingsSection") private var section = "Quellen"
     @State private var sources = false
     @State private var importing = false
-    private let sections = ["Quellen", "Darstellung", "Bedienung", "Sicherung", "Über"]
+    @State private var countries: [IosLiveCountry] = []
+    private let sections = ["Quellen", "Länder", "Darstellung", "Bedienung", "Sicherung", "Über"]
 
     var body: some View {
         HStack(alignment: .top, spacing: metrics.s(20)) {
@@ -552,6 +554,19 @@ struct SettingsView: View {
                             SettingRow(title: portal.label, value: portal.id == store.selectedPortalId ? "aktiv" : (portal.enabled ? nil : "aus")) {
                                 store.select(portal)
                             }
+                        }
+                    case "Länder":
+                        Text("Live-TV zeigt nur die Sender der gewählten Länder. Keine Auswahl: alle Länder.")
+                            .font(.caption).foregroundStyle(Theme.onSurfaceVariant)
+                        if countries.isEmpty { Text("Länder werden ermittelt …").foregroundStyle(Theme.onSurfaceVariant) }
+                        ForEach(countries, id: .code) { country in
+                            let on = store.liveCountries.contains(country.code)
+                            SettingRow(title: country.name, value: on ? "an" : nil) {
+                                if on { store.liveCountries.removeAll { $0 == country.code } } else { store.liveCountries.append(country.code) }
+                            }
+                        }
+                        if !store.liveCountries.isEmpty {
+                            SettingRow(title: "Alle Länder zeigen") { store.liveCountries = [] }
                         }
                     case "Darstellung":
                         SharedAccentPalette().frame(height: 640)
@@ -580,6 +595,7 @@ struct SettingsView: View {
             }
         }
         .sheet(isPresented: $sources) { SourcesView(store: store) }
+        .task(id: section) { if section == "Länder" && countries.isEmpty { countries = await LiveMerge.countries(store: store) } }
         .modifier(BackupImporter(store: store, isPresented: $importing))
     }
 }

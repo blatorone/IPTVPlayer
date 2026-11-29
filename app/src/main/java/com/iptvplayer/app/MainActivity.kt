@@ -1,6 +1,7 @@
 package com.iptvplayer.app
 
 import com.iptvplayer.shared.data.*
+import kotlinx.datetime.toJavaLocalDate
 
 import com.iptvplayer.shared.ui.*
 import com.iptvplayer.shared.resources.*
@@ -1965,7 +1966,7 @@ private fun PlayerHome(
     }
     val fallbackGroup = stringResource(R.string.uncategorized_channels)
     val uncategorized = stringResource(R.string.uncategorized_channels)
-    val categoryNames = LiveCategory.entries.associateWith { stringResource(it.label) }
+    val categoryNames = LiveCategory.entries.associateWith { org.jetbrains.compose.resources.stringResource(it.label) }
     val displayChannels = remember(combine, mergePortalChannels) { mutableMapOf<StalkerChannel, StalkerChannel>() }
     var liveGroups: Map<StalkerChannel, LiveChannelGroup> by remember {
         mutableStateOf(emptyMap())
@@ -4467,7 +4468,7 @@ private fun PlayerHome(
                 enteredAddress, enteredMac, refreshedChannels, refreshedGenres,
                 refreshedCatalogs,
                 savedSources.firstOrNull { it.identity == previous?.identity }?.epgChannelIds.orEmpty(),
-                previous?.subscriptionExpiry ?: source.loadSubscriptionExpiryDate(token),
+                previous?.subscriptionExpiry ?: source.loadSubscriptionExpiry(token),
                 enabled = keepEnabled,
                 reachable = true,
                 autoDisabled = false
@@ -6464,7 +6465,7 @@ private fun PlayerHome(
                     RemotePortal(
                         source.identity, context.getString(R.string.remote_portal_label, index + 1, host), source.address, source.mac,
                         source.enabled, source.reachable,
-                        source.subscriptionExpiry?.format(DateTimeFormatter.ofPattern("dd.MM.uuuu")),
+                        source.subscriptionExpiry?.toJavaLocalDate()?.format(DateTimeFormatter.ofPattern("dd.MM.uuuu")),
                         source.identity == storedSource?.identity,
                         preferred = source.identity == preferredPortal
                     )
@@ -8786,7 +8787,7 @@ private fun PlayerHome(
                             }
                             val isActive = source.identity == storedSource?.identity
                             // Portals that run out soon (amber) or did (red) are marked, with a note.
-                            val expiry = expiryState(source.subscriptionExpiry, java.time.LocalDate.now(), expiryLead)
+                            val expiry = expiryState(source.subscriptionExpiry?.toJavaLocalDate(), java.time.LocalDate.now(), expiryLead)
                             val expiryColor = when (expiry) {
                                 ExpiryState.SOON -> Color(0xFFFFB300)
                                 ExpiryState.EXPIRED -> Color(0xFFE53935)
@@ -8820,7 +8821,7 @@ private fun PlayerHome(
                             ) {
                             Column {
                             if (expiry != null && expiryColor != null) {
-                                val days = java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.now(), source.subscriptionExpiry)
+                                val days = java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.now(), source.subscriptionExpiry?.toJavaLocalDate())
                                 Text(
                                     when {
                                         expiry == ExpiryState.EXPIRED -> stringResource(R.string.portal_expired_badge)
@@ -8838,7 +8839,7 @@ private fun PlayerHome(
                                         if (!mergeSources && isActive) R.string.active_portal_label else R.string.saved_portal_label,
                                         index + 1, host
                                     ),
-                                    source.subscriptionExpiry?.let { date ->
+                                    source.subscriptionExpiry?.toJavaLocalDate()?.let { date ->
                                         stringResource(R.string.portal_expiry, date.format(
                                             DateTimeFormatter.ofPattern("dd.MM.uuuu")
                                         ))

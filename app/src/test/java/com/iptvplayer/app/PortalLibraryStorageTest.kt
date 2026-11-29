@@ -78,7 +78,7 @@ class PortalLibraryStorageTest {
                         120, 3, listOf(PortalGroup("9", "DE | Anime", "DE"))
                     )
                 ),
-                setOf("11"), java.time.LocalDate.of(2027, 1, 31), enabled = false, reachable = true, autoDisabled = true
+                setOf("11"), kotlinx.datetime.LocalDate(2027, 1, 31), enabled = false, reachable = true, autoDisabled = true
             )
         ),
         "active"

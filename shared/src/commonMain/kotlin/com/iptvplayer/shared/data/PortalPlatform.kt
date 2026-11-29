@@ -73,6 +73,9 @@ expect class JSONArray {
 /** The JSON null value (JSONObject.NULL on Android). */
 expect val JSON_NULL: Any
 
+/** SHA-256 of [bytes] as lower-case hex (MessageDigest on Android, CommonCrypto on iOS). */
+expect fun sha256Hex(bytes: ByteArray): String
+
 /** Milliseconds since 1970 (System.currentTimeMillis on Android). */
 expect fun currentTimeMillis(): Long
 
@@ -91,4 +94,31 @@ fun formEncode(value: String): String = buildString {
             }
         }
     }
+}
+
+/** A reference that does not keep [value] alive (java.lang.ref.WeakReference on Android). */
+expect class WeakRef<T : Any>(value: T) {
+    fun get(): T?
+}
+
+/** [block] under the lock of [lock] (synchronized on Android). */
+expect fun <R> synchronizedBlock(lock: Any, block: () -> R): R
+
+/** The two-letter ISO country codes the platform knows (java.util.Locale.getISOCountries on Android). */
+expect fun isoCountryCodes(): Set<String>
+
+/** The three-letter code of a country, or null. */
+expect fun iso3CountryCode(code: String): String?
+
+/** The name of country [code] in language [languageTag] (e.g. "de"); the code itself when unknown. */
+expect fun countryDisplayName(code: String, languageTag: String): String
+
+/** Unicode NFD (letters and their accents apart). */
+expect fun normalizeDecomposed(text: String): String
+
+/** Like java.util.Map.putIfAbsent: puts [value] only when [key] is missing; returns the old value. */
+fun <K, V> MutableMap<K, V>.putIfAbsent(key: K, value: V): V? {
+    val old = get(key)
+    if (old == null) put(key, value)
+    return old
 }

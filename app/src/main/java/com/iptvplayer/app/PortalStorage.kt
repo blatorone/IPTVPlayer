@@ -30,24 +30,6 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
-internal class SavedPortal(
-    val address: String,
-    val mac: String,
-    val channels: List<StalkerChannel>,
-    val genres: Map<String, String>,
-    val catalogs: Map<PortalSection, PortalCatalog>,
-    val epgChannelIds: Set<String> = emptySet(),
-    val subscriptionExpiry: java.time.LocalDate? = null,
-    val enabled: Boolean = true,
-    val reachable: Boolean? = null,
-    /** True only when the app disabled the source after an unsuccessful check. */
-    val autoDisabled: Boolean = false
-) {
-    val identity: String by lazy {
-        val input = "$address\n${normalizePortalMac(mac)}".encodeToByteArray()
-        MessageDigest.getInstance("SHA-256").digest(input).joinToString("") { "%02x".format(it) }
-    }
-}
 
 internal data class SavedPortals(val sources: List<SavedPortal>, val activeId: String)
 internal data class CachedProgramme(val fetchedAt: Long, val programmes: List<PortalProgramme>)
@@ -453,7 +435,7 @@ internal class PortalStorage(context: Context) {
         return SavedPortal(
             data.getString("address"), data.getString("mac"), channels, genres, catalogs,
             if (epgIds == null) emptySet() else List(epgIds.length()) { epgIds.getString(it) }.toSet(),
-            parsePortalExpiry(data.optString("subscriptionExpiry")),
+            com.iptvplayer.shared.data.parsePortalExpiry(data.optString("subscriptionExpiry")),
             data.optBoolean("enabled", true),
             if (data.has("reachable") && !data.isNull("reachable")) data.optBoolean("reachable") else null,
             data.optBoolean("autoDisabled", false)

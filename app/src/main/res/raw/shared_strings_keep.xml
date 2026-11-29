@@ -2,4 +2,4 @@
 <!-- These texts and symbols are read by the shared code (shared/, Compose resources copied from this app) and by
      Context.sharedString(); Android lint cannot see that use. -->
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@string/accent_*,@string/gradient_*,@string/dialog_ok,@drawable/*" />
+    tools:keep="@string/accent_*,@string/gradient_*,@string/live_category_*,@string/dialog_ok,@drawable/*" />

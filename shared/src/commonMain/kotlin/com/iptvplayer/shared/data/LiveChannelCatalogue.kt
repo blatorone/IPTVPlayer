@@ -1,38 +1,40 @@
-package com.iptvplayer.app
+package com.iptvplayer.shared.data
 
-import com.iptvplayer.shared.data.*
+import com.iptvplayer.shared.normalizeCompatibility
+import com.iptvplayer.shared.resources.*
+import kotlin.concurrent.Volatile
+import org.jetbrains.compose.resources.StringResource
 
-import com.iptvplayer.shared.ui.*
+
 
 import com.iptvplayer.shared.normalizedLabel
 
-import java.text.Normalizer
 
-internal enum class LiveCategory(val label: Int, val terms: String) {
-    GENERAL(R.string.live_category_general, "allgemein(?:es)?|general|entertainment|unterhaltung|hauptsender"),
-    NEWS(R.string.live_category_news, "news|nachrichten|nachrichtensender|information|info"),
-    DAZN(R.string.live_category_dazn, "dazn"),
-    MAGENTA(R.string.live_category_magenta, "magenta[ -]?sport"),
-    TENNIS(R.string.live_category_tennis, "tennis|wimbledon|atp|wta|roland garros"),
-    RACING(R.string.live_category_racing, "motorsport|formula 1|formel 1|f1|motogp|nascar"),
-    BASKETBALL(R.string.live_category_basketball, "basketball|nba|wnba|euroleague"),
-    HOCKEY(R.string.live_category_hockey, "eishockey|ice hockey|nhl"),
-    AMERICAN_FOOTBALL(R.string.live_category_american_football, "american football|nfl"),
-    FOOTBALL(R.string.live_category_football, "fußball|fussball|football|soccer|bundesliga|champions league|premier league|la liga"),
-    SPORTS(R.string.live_category_sports, "sport|sports|sportkanäle"),
-    MOVIES(R.string.live_category_movies, "filme?|movies?|kino|cinema|serien|series|sky atlantic"),
-    KIDS(R.string.live_category_kids, "kinder|kids|cartoons?|children|jugend"),
-    DOCUMENTARY(R.string.live_category_documentary, "doku|dokus|dokumentation(?:en)?|documentar(?:y|ies)|wissen|sky nature"),
-    MUSIC(R.string.live_category_music, "musik|music|radio"),
-    REGIONAL(R.string.live_category_regional, "regional|lokal|local"),
-    SHOPPING(R.string.live_category_shopping, "shopping|teleshopping"),
-    RELIGION(R.string.live_category_religion, "religion|religious|kirche"),
-    SKY(R.string.live_category_sky, "sky");
+enum class LiveCategory(val label: StringResource, val terms: String) {
+    GENERAL(Res.string.live_category_general, "allgemein(?:es)?|general|entertainment|unterhaltung|hauptsender"),
+    NEWS(Res.string.live_category_news, "news|nachrichten|nachrichtensender|information|info"),
+    DAZN(Res.string.live_category_dazn, "dazn"),
+    MAGENTA(Res.string.live_category_magenta, "magenta[ -]?sport"),
+    TENNIS(Res.string.live_category_tennis, "tennis|wimbledon|atp|wta|roland garros"),
+    RACING(Res.string.live_category_racing, "motorsport|formula 1|formel 1|f1|motogp|nascar"),
+    BASKETBALL(Res.string.live_category_basketball, "basketball|nba|wnba|euroleague"),
+    HOCKEY(Res.string.live_category_hockey, "eishockey|ice hockey|nhl"),
+    AMERICAN_FOOTBALL(Res.string.live_category_american_football, "american football|nfl"),
+    FOOTBALL(Res.string.live_category_football, "fußball|fussball|football|soccer|bundesliga|champions league|premier league|la liga"),
+    SPORTS(Res.string.live_category_sports, "sport|sports|sportkanäle"),
+    MOVIES(Res.string.live_category_movies, "filme?|movies?|kino|cinema|serien|series|sky atlantic"),
+    KIDS(Res.string.live_category_kids, "kinder|kids|cartoons?|children|jugend"),
+    DOCUMENTARY(Res.string.live_category_documentary, "doku|dokus|dokumentation(?:en)?|documentar(?:y|ies)|wissen|sky nature"),
+    MUSIC(Res.string.live_category_music, "musik|music|radio"),
+    REGIONAL(Res.string.live_category_regional, "regional|lokal|local"),
+    SHOPPING(Res.string.live_category_shopping, "shopping|teleshopping"),
+    RELIGION(Res.string.live_category_religion, "religion|religious|kirche"),
+    SKY(Res.string.live_category_sky, "sky");
 
     val words = Regex("(?:^|[^\\p{L}\\p{N}])(?:$terms)(?=$|[^\\p{L}\\p{N}])", RegexOption.IGNORE_CASE)
 }
 
-internal data class ChannelDescription(
+data class ChannelDescription(
     val name: String,
     val country: String,
     val category: LiveCategory,
@@ -42,12 +44,12 @@ internal data class ChannelDescription(
     val normalizedName: String by lazy(LazyThreadSafetyMode.PUBLICATION) { normalizedLabel(name) }
 }
 
-internal data class LiveStreamVariant(
+data class LiveStreamVariant(
     val item: SourceItem<StalkerChannel>,
     val description: ChannelDescription
 )
 
-internal data class LiveChannelGroup(val variants: List<LiveStreamVariant>) {
+data class LiveChannelGroup(val variants: List<LiveStreamVariant>) {
     // The guide reads description and identity for every channel on each pass (categories,
     // last channel, EPG keys); both depend only on the fixed variants and are kept.
     val description: ChannelDescription by lazy(LazyThreadSafetyMode.PUBLICATION) {
@@ -97,15 +99,17 @@ private val generalStation = Regex(
 // across portals and every regrouping (country selection, refresh) would parse them again.
 // Portals with ~60 000 channels are common, so the limit lies well above that.
 private const val DESCRIPTION_CACHE_LIMIT = 250_000
-private val descriptionCache = java.util.concurrent.ConcurrentHashMap<String, ChannelDescription>()
+private val descriptionCache = HashMap<String, ChannelDescription>()
 @Volatile private var descriptionCacheDirty = false
 
-internal fun describeChannel(channel: StalkerChannel, providerCategory: String?): ChannelDescription {
+fun describeChannel(channel: StalkerChannel, providerCategory: String?): ChannelDescription {
     val key = channel.name + '\u0000' + providerCategory.orEmpty()
-    descriptionCache[key]?.let { return it }
+    synchronizedBlock(descriptionCache) { descriptionCache[key] }?.let { return it }
     val description = parseChannelDescription(channel, providerCategory)
-    if (descriptionCache.size > DESCRIPTION_CACHE_LIMIT) descriptionCache.clear()
-    descriptionCache[key] = description
+    synchronizedBlock(descriptionCache) {
+        if (descriptionCache.size > DESCRIPTION_CACHE_LIMIT) descriptionCache.clear()
+        descriptionCache[key] = description
+    }
     descriptionCacheDirty = true
     return description
 }
@@ -119,59 +123,51 @@ internal fun describeChannel(channel: StalkerChannel, providerCategory: String?)
 private const val DESCRIPTION_FILE_FORMAT = "channel-descriptions 1"
 
 /** Raise when parseChannelDescription changes its results: saved descriptions are then rebuilt. */
-internal const val CHANNEL_DESCRIPTION_RULES = "1"
+const val CHANNEL_DESCRIPTION_RULES = "1"
 
-internal fun loadChannelDescriptions(file: java.io.File, version: String) {
-    if (descriptionCache.isNotEmpty() || !file.exists()) return
-    runCatching {
-        file.bufferedReader(Charsets.UTF_8).useLines { lines ->
-            val rows = lines.iterator()
-            if (!rows.hasNext() || rows.next() != "$DESCRIPTION_FILE_FORMAT $version") return@useLines
-            val categories = LiveCategory.entries.associateBy { it.name }
-            for (line in rows) {
-                val parts = line.split('\t')
-                if (parts.size != 6) continue
-                val category = categories[parts[4]] ?: continue
-                descriptionCache.putIfAbsent(
-                    parts[0] + '\u0000' + parts[1],
-                    ChannelDescription(parts[2], parts[3], category, if (parts[5].isEmpty()) emptyList() else parts[5].split(','))
-                )
-            }
-        }
+/** Whether descriptions were added since the last export. */
+fun channelDescriptionsChanged(): Boolean = descriptionCacheDirty
+
+/** Reads saved descriptions (lines of [exportChannelDescriptions]); only into an empty cache. */
+fun importChannelDescriptions(lines: Sequence<String>, version: String) {
+    if (synchronizedBlock(descriptionCache) { descriptionCache.isNotEmpty() }) return
+    val rows = lines.iterator()
+    if (!rows.hasNext() || rows.next() != "$DESCRIPTION_FILE_FORMAT $version") return
+    val categories = LiveCategory.entries.associateBy { it.name }
+    for (line in rows) {
+        val parts = line.split('\t')
+        if (parts.size != 6) continue
+        val category = categories[parts[4]] ?: continue
+        val key = parts[0] + '\u0000' + parts[1]
+        val description = ChannelDescription(parts[2], parts[3], category, if (parts[5].isEmpty()) emptyList() else parts[5].split(','))
+        synchronizedBlock(descriptionCache) { if (key !in descriptionCache) descriptionCache[key] = description }
     }
 }
 
-internal fun saveChannelDescriptions(file: java.io.File, version: String) {
-    if (!descriptionCacheDirty) return
+/** The descriptions as text lines (header first), and marks them as saved. */
+fun exportChannelDescriptions(version: String): List<String> {
     descriptionCacheDirty = false
-    runCatching {
-        val temporary = java.io.File(file.path + ".tmp")
-        temporary.bufferedWriter(Charsets.UTF_8).use { writer ->
-            writer.write("$DESCRIPTION_FILE_FORMAT $version\n")
-            for ((key, description) in descriptionCache) {
-                val split = key.indexOf('\u0000')
-                if (split < 0) continue
-                val values = listOf(
-                    key.substring(0, split), key.substring(split + 1), description.name, description.country,
-                    description.category.name, description.qualities.joinToString(",")
-                )
-                if (values.any { value -> value.any { it == '\t' || it == '\n' || it == '\r' } } ||
-                    description.qualities.any { ',' in it }
-                ) continue
-                writer.write(values.joinToString("\t"))
-                writer.write("\n")
-            }
-        }
-        if (!temporary.renameTo(file)) {
-            file.delete()
-            temporary.renameTo(file)
+    val entries = synchronizedBlock(descriptionCache) { descriptionCache.entries.map { it.key to it.value } }
+    return buildList {
+        add("$DESCRIPTION_FILE_FORMAT $version")
+        for ((key, description) in entries) {
+            val split = key.indexOf('\u0000')
+            if (split < 0) continue
+            val values = listOf(
+                key.substring(0, split), key.substring(split + 1), description.name, description.country,
+                description.category.name, description.qualities.joinToString(",")
+            )
+            if (values.any { value -> value.any { it == '\t' || it == '\n' || it == '\r' } } ||
+                description.qualities.any { ',' in it }
+            ) continue
+            add(values.joinToString("\t"))
         }
     }
 }
 
 /** Only for tests: start without remembered descriptions. */
-internal fun clearChannelDescriptions() {
-    descriptionCache.clear()
+fun clearChannelDescriptions() {
+    synchronizedBlock(descriptionCache) { descriptionCache.clear() }
     descriptionCacheDirty = false
 }
 
@@ -179,8 +175,8 @@ private fun parseChannelDescription(channel: StalkerChannel, providerCategory: S
     val providerLabel = providerCategory.orEmpty()
     val countryInName = categoryCountry(channel.name)
     val country = if (countryInName == UNKNOWN_COUNTRY) categoryCountry(providerLabel) else countryInName
-    val fullName = Normalizer.normalize(channel.name, Normalizer.Form.NFKC)
-    val normalizedProvider = Normalizer.normalize(providerLabel, Normalizer.Form.NFKC).trim()
+    val fullName = normalizeCompatibility(channel.name)
+    val normalizedProvider = normalizeCompatibility(providerLabel).trim()
     val input = if (normalizedProvider.isNotBlank() &&
         fullName.startsWith(normalizedProvider, ignoreCase = true) &&
         fullName.getOrNull(normalizedProvider.length)?.let { it.isWhitespace() || it in trimSeparators } == true
@@ -200,7 +196,7 @@ private fun parseChannelDescription(channel: StalkerChannel, providerCategory: S
         val right = rightMarker.find(trimmed)?.takeIf { isCountryMarker(it.groupValues[1], country) }
         val code = leadingCode.find(trimmed)?.takeIf {
             val marker = it.groupValues[1]
-            (marker == marker.uppercase(java.util.Locale.ROOT) || it.value.any { character ->
+            (marker == marker.uppercase() || it.value.any { character ->
                 character in "-_:·/"
             }) && isCountryMarker(marker, country)
         }
@@ -238,7 +234,7 @@ private fun isCountryMarker(value: String, country: String): Boolean =
     country != UNKNOWN_COUNTRY && categoryCountry(value) == country
 
 private fun qualityName(value: String): String {
-    val token = value.uppercase(java.util.Locale.ROOT).filter { it.isLetterOrDigit() || it == '+' }
+    val token = value.uppercase().filter { it.isLetterOrDigit() || it == '+' }
     return when (token) {
         "FULLHD", "FHD+", "1080P", "1080I" -> "FHD"
         "HDPLUS" -> "HD+"
@@ -253,7 +249,7 @@ private fun comparisonName(description: ChannelDescription): String? =
     description.normalizedName.takeIf { it.isNotEmpty() && description.country != UNKNOWN_COUNTRY }
         ?.let { "station:${description.country}:$it" }
 
-internal fun buildLiveChannelGroups(
+fun buildLiveChannelGroups(
     sources: List<SavedPortal>,
     combine: Boolean,
     mergeWithinSource: Boolean = true,

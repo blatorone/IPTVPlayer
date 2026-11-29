@@ -160,3 +160,22 @@ actual typealias JSONObject = org.json.JSONObject
 actual typealias JSONArray = org.json.JSONArray
 actual val JSON_NULL: Any get() = org.json.JSONObject.NULL
 actual fun currentTimeMillis(): Long = System.currentTimeMillis()
+actual fun sha256Hex(bytes: ByteArray): String =
+    java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+actual class WeakRef<T : Any> actual constructor(value: T) {
+    private val reference = java.lang.ref.WeakReference(value)
+    actual fun get(): T? = reference.get()
+}
+
+actual fun <R> synchronizedBlock(lock: Any, block: () -> R): R = synchronized(lock, block)
+
+actual fun isoCountryCodes(): Set<String> = java.util.Locale.getISOCountries().toSet()
+
+actual fun iso3CountryCode(code: String): String? =
+    runCatching { java.util.Locale.Builder().setRegion(code).build().isO3Country }.getOrNull()?.takeIf { it.isNotEmpty() }
+
+actual fun countryDisplayName(code: String, languageTag: String): String =
+    java.util.Locale.Builder().setRegion(code).build().getDisplayCountry(java.util.Locale.forLanguageTag(languageTag))
+
+actual fun normalizeDecomposed(text: String): String = java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD)

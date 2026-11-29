@@ -101,7 +101,7 @@ internal suspend fun restoreBackup(context: Context, storage: PortalStorage, doc
                     if (!address.startsWith("http://") && !address.startsWith("https://") || mac.isBlank()) return@mapNotNull null
                     SavedPortal(
                         address, mac, emptyList(), emptyMap(), emptyMap(),
-                        subscriptionExpiry = portal.text("expiry")?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() },
+                        subscriptionExpiry = portal.text("expiry")?.let { runCatching { kotlinx.datetime.LocalDate.parse(it) }.getOrNull() },
                         enabled = portal.get("enabled")?.asBoolean ?: true
                     )
                 }.orEmpty().filter { candidate -> current.none { it.identity == candidate.identity } }

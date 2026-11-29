@@ -6,6 +6,8 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.cinterop.ObjCSignatureOverride
 import kotlinx.cinterop.readBytes
+import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.suspendCancellableCoroutine
 import platform.Foundation.NSData
 import platform.Foundation.NSDate
@@ -23,6 +25,7 @@ import platform.Foundation.NSURLResponse
 import platform.Foundation.dataTaskWithRequest
 import platform.Foundation.setValue
 import platform.Foundation.timeIntervalSince1970
+import platform.Foundation.decomposedStringWithCanonicalMapping
 import platform.darwin.NSObject
 
 // iOS: the building blocks of the portal code with Apple's classes; they behave like the Android
@@ -162,6 +165,21 @@ private object JsonNullValue {
 actual val JSON_NULL: Any get() = JsonNullValue
 
 actual fun currentTimeMillis(): Long = (NSDate().timeIntervalSince1970 * 1000).toLong()
+
+actual fun sha256Hex(bytes: ByteArray): String {
+    val digest = UByteArray(platform.CoreCrypto.CC_SHA256_DIGEST_LENGTH)
+    kotlinx.cinterop.memScoped {
+        val input = bytes.toUByteArray()
+        input.usePinned { pinnedInput ->
+            digest.usePinned { pinnedDigest ->
+                platform.CoreCrypto.CC_SHA256(
+                    if (input.isEmpty()) null else pinnedInput.addressOf(0), input.size.toUInt(), pinnedDigest.addressOf(0)
+                )
+            }
+        }
+    }
+    return digest.joinToString("") { it.toString(16).padStart(2, '0') }
+}
 
 class JSONException(message: String) : RuntimeException(message)
 
@@ -356,3 +374,71 @@ private class JsonParser(private val text: String) {
         return literal.toDoubleOrNull() ?: throw JSONException("Bad number $literal")
     }
 }
+
+@OptIn(kotlin.experimental.ExperimentalNativeApi::class)
+actual class WeakRef<T : Any> actual constructor(value: T) {
+    private val reference = kotlin.native.ref.WeakReference(value)
+    actual fun get(): T? = reference.get()
+}
+
+/** One lock for all shared blocks on iOS (they are short; the app works mostly on the main thread). */
+private val sharedLock = platform.Foundation.NSRecursiveLock()
+
+actual fun <R> synchronizedBlock(lock: Any, block: () -> R): R {
+    sharedLock.lock()
+    try {
+        return block()
+    } finally {
+        sharedLock.unlock()
+    }
+}
+
+actual fun isoCountryCodes(): Set<String> = platform.Foundation.NSLocale.ISOCountryCodes.filterIsInstance<String>().toSet()
+
+/** ISO 3166 alpha-2 to alpha-3 (generated from java.util.Locale, the codes the Android app knows). */
+private val iso3Codes = mapOf(
+    "AD" to "AND", "AE" to "ARE", "AF" to "AFG", "AG" to "ATG", "AI" to "AIA", "AL" to "ALB", "AM" to "ARM", "AO" 
+    to "AGO", "AQ" to "ATA", "AR" to "ARG", "AS" to "ASM", "AT" to "AUT", "AU" to "AUS", "AW" to "ABW", "AX" to 
+    "ALA", "AZ" to "AZE", "BA" to "BIH", "BB" to "BRB", "BD" to "BGD", "BE" to "BEL", "BF" to "BFA", "BG" to 
+    "BGR", "BH" to "BHR", "BI" to "BDI", "BJ" to "BEN", "BL" to "BLM", "BM" to "BMU", "BN" to "BRN", "BO" to 
+    "BOL", "BQ" to "BES", "BR" to "BRA", "BS" to "BHS", "BT" to "BTN", "BV" to "BVT", "BW" to "BWA", "BY" to 
+    "BLR", "BZ" to "BLZ", "CA" to "CAN", "CC" to "CCK", "CD" to "COD", "CF" to "CAF", "CG" to "COG", "CH" to 
+    "CHE", "CI" to "CIV", "CK" to "COK", "CL" to "CHL", "CM" to "CMR", "CN" to "CHN", "CO" to "COL", "CR" to 
+    "CRI", "CU" to "CUB", "CV" to "CPV", "CW" to "CUW", "CX" to "CXR", "CY" to "CYP", "CZ" to "CZE", "DE" to 
+    "DEU", "DJ" to "DJI", "DK" to "DNK", "DM" to "DMA", "DO" to "DOM", "DZ" to "DZA", "EC" to "ECU", "EE" to 
+    "EST", "EG" to "EGY", "EH" to "ESH", "ER" to "ERI", "ES" to "ESP", "ET" to "ETH", "FI" to "FIN", "FJ" to 
+    "FJI", "FK" to "FLK", "FM" to "FSM", "FO" to "FRO", "FR" to "FRA", "GA" to "GAB", "GB" to "GBR", "GD" to 
+    "GRD", "GE" to "GEO", "GF" to "GUF", "GG" to "GGY", "GH" to "GHA", "GI" to "GIB", "GL" to "GRL", "GM" to 
+    "GMB", "GN" to "GIN", "GP" to "GLP", "GQ" to "GNQ", "GR" to "GRC", "GS" to "SGS", "GT" to "GTM", "GU" to 
+    "GUM", "GW" to "GNB", "GY" to "GUY", "HK" to "HKG", "HM" to "HMD", "HN" to "HND", "HR" to "HRV", "HT" to 
+    "HTI", "HU" to "HUN", "ID" to "IDN", "IE" to "IRL", "IL" to "ISR", "IM" to "IMN", "IN" to "IND", "IO" to 
+    "IOT", "IQ" to "IRQ", "IR" to "IRN", "IS" to "ISL", "IT" to "ITA", "JE" to "JEY", "JM" to "JAM", "JO" to 
+    "JOR", "JP" to "JPN", "KE" to "KEN", "KG" to "KGZ", "KH" to "KHM", "KI" to "KIR", "KM" to "COM", "KN" to 
+    "KNA", "KP" to "PRK", "KR" to "KOR", "KW" to "KWT", "KY" to "CYM", "KZ" to "KAZ", "LA" to "LAO", "LB" to 
+    "LBN", "LC" to "LCA", "LI" to "LIE", "LK" to "LKA", "LR" to "LBR", "LS" to "LSO", "LT" to "LTU", "LU" to 
+    "LUX", "LV" to "LVA", "LY" to "LBY", "MA" to "MAR", "MC" to "MCO", "MD" to "MDA", "ME" to "MNE", "MF" to 
+    "MAF", "MG" to "MDG", "MH" to "MHL", "MK" to "MKD", "ML" to "MLI", "MM" to "MMR", "MN" to "MNG", "MO" to 
+    "MAC", "MP" to "MNP", "MQ" to "MTQ", "MR" to "MRT", "MS" to "MSR", "MT" to "MLT", "MU" to "MUS", "MV" to 
+    "MDV", "MW" to "MWI", "MX" to "MEX", "MY" to "MYS", "MZ" to "MOZ", "NA" to "NAM", "NC" to "NCL", "NE" to 
+    "NER", "NF" to "NFK", "NG" to "NGA", "NI" to "NIC", "NL" to "NLD", "NO" to "NOR", "NP" to "NPL", "NR" to 
+    "NRU", "NU" to "NIU", "NZ" to "NZL", "OM" to "OMN", "PA" to "PAN", "PE" to "PER", "PF" to "PYF", "PG" to 
+    "PNG", "PH" to "PHL", "PK" to "PAK", "PL" to "POL", "PM" to "SPM", "PN" to "PCN", "PR" to "PRI", "PS" to 
+    "PSE", "PT" to "PRT", "PW" to "PLW", "PY" to "PRY", "QA" to "QAT", "RE" to "REU", "RO" to "ROU", "RS" to 
+    "SRB", "RU" to "RUS", "RW" to "RWA", "SA" to "SAU", "SB" to "SLB", "SC" to "SYC", "SD" to "SDN", "SE" to 
+    "SWE", "SG" to "SGP", "SH" to "SHN", "SI" to "SVN", "SJ" to "SJM", "SK" to "SVK", "SL" to "SLE", "SM" to 
+    "SMR", "SN" to "SEN", "SO" to "SOM", "SR" to "SUR", "SS" to "SSD", "ST" to "STP", "SV" to "SLV", "SX" to 
+    "SXM", "SY" to "SYR", "SZ" to "SWZ", "TC" to "TCA", "TD" to "TCD", "TF" to "ATF", "TG" to "TGO", "TH" to 
+    "THA", "TJ" to "TJK", "TK" to "TKL", "TL" to "TLS", "TM" to "TKM", "TN" to "TUN", "TO" to "TON", "TR" to 
+    "TUR", "TT" to "TTO", "TV" to "TUV", "TW" to "TWN", "TZ" to "TZA", "UA" to "UKR", "UG" to "UGA", "UM" to 
+    "UMI", "US" to "USA", "UY" to "URY", "UZ" to "UZB", "VA" to "VAT", "VC" to "VCT", "VE" to "VEN", "VG" to 
+    "VGB", "VI" to "VIR", "VN" to "VNM", "VU" to "VUT", "WF" to "WLF", "WS" to "WSM", "YE" to "YEM", "YT" to 
+    "MYT", "ZA" to "ZAF", "ZM" to "ZMB", "ZW" to "ZWE"
+)
+
+actual fun iso3CountryCode(code: String): String? = iso3Codes[code]
+
+actual fun countryDisplayName(code: String, languageTag: String): String =
+    platform.Foundation.NSLocale(localeIdentifier = languageTag).displayNameForKey(platform.Foundation.NSLocaleCountryCode, code) ?: code
+
+@Suppress("CAST_NEVER_SUCCEEDS")
+actual fun normalizeDecomposed(text: String): String = (text as platform.Foundation.NSString).decomposedStringWithCanonicalMapping

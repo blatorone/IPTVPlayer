@@ -1,22 +1,18 @@
-package com.iptvplayer.app
+package com.iptvplayer.shared.data
 
-import com.iptvplayer.shared.data.*
 
-import com.iptvplayer.shared.ui.*
 
 import com.iptvplayer.shared.normalizedLabel
 
-import java.text.Normalizer
-import java.util.Locale
 
-internal data class SourceItem<T>(val source: SavedPortal, val value: T)
+data class SourceItem<T>(val source: SavedPortal, val value: T)
 
-internal fun channelIdentity(channel: StalkerChannel): String? =
+fun channelIdentity(channel: StalkerChannel): String? =
     channel.epgIdentity?.let(::normalizedLabel)
         ?.takeIf { it.any(Char::isLetter) && it !in setOf("null", "none", "unknown", "n/a") }
         ?.let { "epg:$it" }
 
-internal fun titleIdentity(title: PortalTitle): String? {
+fun titleIdentity(title: PortalTitle): String? {
     val info = fingerprint(title)
     return when {
         info.imdb != null -> "imdb:${info.imdb}"
@@ -33,7 +29,7 @@ private val decorativeLanguage = Regex(
     RegexOption.IGNORE_CASE
 )
 
-internal fun displayVodTitle(title: PortalTitle): String {
+fun displayVodTitle(title: PortalTitle): String {
     val decoratedName = title.name.replace(decorativeLanguage, "").trim()
     val channel = StalkerChannel(decoratedName, "", null, null)
     val cleaned = describeChannel(channel, null).name
@@ -59,13 +55,13 @@ private fun fingerprint(title: PortalTitle): TitleFingerprint {
         ?: titleYear.find(cleaned.name)?.groupValues?.get(1)?.toIntOrNull()
     return TitleFingerprint(
         normalizedLabel(displayVodTitle(title)), year,
-        title.imdbId?.let { imdbCode.find(it)?.value?.lowercase(Locale.ROOT) },
+        title.imdbId?.let { imdbCode.find(it)?.value?.lowercase() },
         title.tmdbId?.toLongOrNull()?.takeIf { it > 0 },
         cleaned.country.takeUnless { it == UNKNOWN_COUNTRY } ?: categoryCountry(title.categoryName.orEmpty())
     )
 }
 
-internal fun vodReleaseYear(title: PortalTitle): Int? = fingerprint(title).year
+fun vodReleaseYear(title: PortalTitle): Int? = fingerprint(title).year
 
 private fun TitleFingerprint.hasConflictingId(other: TitleFingerprint): Boolean =
     (imdb != null && other.imdb != null && imdb != other.imdb) ||
@@ -79,7 +75,7 @@ private fun TitleFingerprint.matches(other: TitleFingerprint, unambiguous: Boole
     return unambiguous && (country == UNKNOWN_COUNTRY || other.country == UNKNOWN_COUNTRY || country == other.country)
 }
 
-internal fun mergeCatalogueTitles(
+fun mergeCatalogueTitles(
     items: List<SourceItem<PortalTitle>>, requireVerifiedIdentity: Boolean = false
 ): List<List<SourceItem<PortalTitle>>> {
     val metadata = items.map { fingerprint(it.value) }
@@ -138,7 +134,7 @@ private class CatalogueIndex(private val titles: List<PortalTitle>) {
 }
 
 private class CachedCatalogueIndex(titles: List<PortalTitle>) {
-    val titles = java.lang.ref.WeakReference(titles)
+    val titles = WeakRef(titles)
     var index: CatalogueIndex? = null
 }
 
@@ -150,7 +146,7 @@ private val catalogueIndexes = ArrayDeque<CachedCatalogueIndex>()
  * fingerprinting the whole catalogue in parallel.
  */
 private fun catalogueIndex(titles: List<PortalTitle>): CatalogueIndex {
-    val entry = synchronized(catalogueIndexes) {
+    val entry = synchronizedBlock(catalogueIndexes) {
         val existing = catalogueIndexes.firstOrNull { it.titles.get() === titles }
         if (existing != null) {
             catalogueIndexes.remove(existing)
@@ -164,9 +160,7 @@ private fun catalogueIndex(titles: List<PortalTitle>): CatalogueIndex {
             }
         }
     }
-    synchronized(entry) {
-        return entry.index ?: CatalogueIndex(titles).also { entry.index = it }
-    }
+    return synchronizedBlock(entry) { entry.index ?: CatalogueIndex(titles).also { entry.index = it } }
 }
 
 private fun pickEquivalent(
@@ -181,7 +175,7 @@ private fun pickEquivalent(
     return matches.firstOrNull()?.first
 }
 
-internal fun equivalentCatalogueTitle(
+fun equivalentCatalogueTitle(
     title: PortalTitle, candidates: List<PortalTitle>, requireVerifiedIdentity: Boolean = false
 ): PortalTitle? {
     val expected = fingerprint(title)
@@ -193,7 +187,7 @@ internal fun equivalentCatalogueTitle(
  * A prepared lookup for many searches in one catalogue, for example a Trakt import. It
  * returns the same result as [equivalentCatalogueTitle] and is released with its owner.
  */
-internal class CatalogueMatcher(titles: List<PortalTitle>) {
+class CatalogueMatcher(titles: List<PortalTitle>) {
     private val index = CatalogueIndex(titles)
 
     fun find(title: PortalTitle, requireVerifiedIdentity: Boolean = false): PortalTitle? {
@@ -202,7 +196,7 @@ internal class CatalogueMatcher(titles: List<PortalTitle>) {
     }
 }
 
-internal fun <T> mergeSourceItems(
+fun <T> mergeSourceItems(
     items: Iterable<SourceItem<T>>,
     identity: (T) -> String?
 ): List<List<SourceItem<T>>> {

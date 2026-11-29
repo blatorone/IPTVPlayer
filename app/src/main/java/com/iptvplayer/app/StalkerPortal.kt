@@ -21,7 +21,3 @@ internal fun parsePortalExpiry(value: String?): java.time.LocalDate? =
 
 internal fun parseSparklePortalDate(value: String?): java.time.LocalDate? =
     com.iptvplayer.shared.data.parseSparklePortalDate(value)?.toJavaLocalDate()
-
-/** The end of the subscription (java.time, as the Android code uses it). */
-internal suspend fun StalkerPortal.loadSubscriptionExpiryDate(token: String): java.time.LocalDate? =
-    loadSubscriptionExpiry(token)?.toJavaLocalDate()

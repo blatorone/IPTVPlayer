@@ -1,6 +1,7 @@
 package com.iptvplayer.app
 
 import com.iptvplayer.shared.data.*
+import kotlinx.datetime.toKotlinLocalDate
 
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -13,7 +14,7 @@ class PortalExpiryNoticeTest {
     private val week = ExpiryLead.DEFAULT
 
     private fun portal(mac: String, expiry: LocalDate?) =
-        SavedPortal("http://portal.test", mac, emptyList(), emptyMap(), emptyMap(), subscriptionExpiry = expiry)
+        SavedPortal("http://portal.test", mac, emptyList(), emptyMap(), emptyMap(), subscriptionExpiry = expiry?.toKotlinLocalDate())
 
     @Test
     fun soonWithinTheLeadTimeExpiredAfterTheEndDate() {

@@ -1,33 +1,28 @@
-package com.iptvplayer.app
+package com.iptvplayer.shared.data
 
-import com.iptvplayer.shared.data.*
+import com.iptvplayer.shared.normalizeCompatibility
 
-import com.iptvplayer.shared.ui.*
 
-import java.text.Normalizer
-import java.util.Locale
 
-internal const val UNKNOWN_COUNTRY = "unknown"
-internal const val ALL_CATALOG_ITEMS = "*"
 
-private val countryCodes = Locale.getISOCountries().toSet() + "XK"
-private val regionLocales = countryCodes.associateWith { Locale.Builder().setRegion(it).build() }
+const val UNKNOWN_COUNTRY = "unknown"
+const val ALL_CATALOG_ITEMS = "*"
+
+private val countryCodes = isoCountryCodes() + "XK"
 private val alternateCodes = mapOf(
     "UK" to "GB", "GBR" to "GB", "GER" to "DE", "SUI" to "CH",
     "NED" to "NL", "GRE" to "GR", "EL" to "GR", "UAE" to "AE",
     "KSA" to "SA", "POR" to "PT", "RSA" to "ZA", "KOS" to "XK",
     "XKX" to "XK", "CRO" to "HR", "SLO" to "SI", "BIH" to "BA"
 )
-private val alpha3Codes = regionLocales.mapNotNull { (code, locale) ->
-    runCatching { locale.getISO3Country() }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { it to code }
-}.toMap()
+private val alpha3Codes = countryCodes.mapNotNull { code -> iso3CountryCode(code)?.let { it to code } }.toMap()
 private val countryNames by lazy {
     val languages = listOf(
         "de", "en", "fr", "es", "it", "pt", "nl", "tr", "pl", "ro", "ru", "uk", "ar"
-    ).map(Locale::forLanguageTag)
-    regionLocales.flatMap { (code, region) ->
-        languages.flatMap { nameLocale ->
-            val name = normalizeCountryText(region.getDisplayCountry(nameLocale))
+    )
+    countryCodes.flatMap { code ->
+        languages.flatMap { language ->
+            val name = normalizeCountryText(countryDisplayName(code, language))
             listOf(name to code, withoutAccents(name) to code)
         }
     }.filter { (name, _) -> name.length >= 4 }.groupBy({ it.first }, { it.second })
@@ -44,11 +39,11 @@ private val whitespace = Regex("[\\p{Z}\\s]+")
 private val accents = Regex("\\p{M}+")
 
 private fun normalizeCountryText(value: String): String =
-    Normalizer.normalize(value, Normalizer.Form.NFKC).replace(formatCharacters, "")
-        .replace(whitespace, " ").trim().uppercase(Locale.ROOT)
+    normalizeCompatibility(value).replace(formatCharacters, "")
+        .replace(whitespace, " ").trim().uppercase()
 
 private fun withoutAccents(value: String): String =
-    Normalizer.normalize(value, Normalizer.Form.NFD).replace(accents, "")
+    normalizeDecomposed(value).replace(accents, "")
 
 private fun countryToken(value: String, explicit: Boolean = false): String? {
     val token = normalizeCountryText(value)
@@ -60,7 +55,7 @@ private fun countryToken(value: String, explicit: Boolean = false): String? {
 }
 
 private fun flagCountries(text: String): Set<String> = buildSet {
-    val letters = text.codePoints().toArray()
+    val letters = codePoints(text)
     var index = 0
     while (index + 1 < letters.size) {
         val first = letters[index] - 0x1F1E6
@@ -74,14 +69,16 @@ private fun flagCountries(text: String): Set<String> = buildSet {
 }
 
 // Country detection depends only on the text; category labels repeat for thousands of channels.
-private val countryCache = java.util.concurrent.ConcurrentHashMap<String, String>()
+private val countryCache = HashMap<String, String>()
 
-internal fun categoryCountry(name: String, explicit: String? = null): String {
+fun categoryCountry(name: String, explicit: String? = null): String {
     val key = if (explicit == null) name else name + '\u0000' + explicit
-    countryCache[key]?.let { return it }
+    synchronizedBlock(countryCache) { countryCache[key] }?.let { return it }
     val country = detectCategoryCountry(name, explicit)
-    if (countryCache.size > 50_000) countryCache.clear()
-    countryCache[key] = country
+    synchronizedBlock(countryCache) {
+        if (countryCache.size > 50_000) countryCache.clear()
+        countryCache[key] = country
+    }
     return country
 }
 
@@ -91,7 +88,7 @@ private fun detectCategoryCountry(name: String, explicit: String?): String {
     val explicitMarkers = markedCountries(field)
     if (explicitMarkers.isNotEmpty()) return explicitMarkers.singleOrNull() ?: UNKNOWN_COUNTRY
 
-    val label = Normalizer.normalize(name, Normalizer.Form.NFKC).replace(formatCharacters, "").trim()
+    val label = normalizeCompatibility(name).replace(formatCharacters, "").trim()
     countryToken(label)?.let { return it }
     val marked = markedCountries(label)
     if (marked.isNotEmpty()) return marked.singleOrNull() ?: UNKNOWN_COUNTRY
@@ -113,12 +110,12 @@ private fun markedCountries(label: String): Set<String> = buildSet {
     }
 }
 
-internal fun countryLabel(code: String): String =
-    Locale.Builder().setRegion(code).build().getDisplayCountry(Locale.GERMAN)
+fun countryLabel(code: String): String =
+    countryDisplayName(code, "de")
 
-internal fun categoryKey(section: PortalSection, id: String): String = "${section.name}:$id"
+fun categoryKey(section: PortalSection, id: String): String = "${section.name}:$id"
 
-internal fun PortalCatalog.availableGroups(fallback: String): List<PortalGroup> {
+fun PortalCatalog.availableGroups(fallback: String): List<PortalGroup> {
     if (groups.isNotEmpty()) return groups
     val detected = titles.mapNotNull { title ->
         val id = title.categoryId ?: return@mapNotNull null
@@ -127,4 +124,21 @@ internal fun PortalCatalog.availableGroups(fallback: String): List<PortalGroup> 
     return detected.ifEmpty {
         if (titles.isEmpty()) emptyList() else listOf(PortalGroup(ALL_CATALOG_ITEMS, fallback))
     }
+}
+
+/** The Unicode code points of [text] (surrogate pairs joined, like String.codePoints on the JVM). */
+private fun codePoints(text: String): IntArray {
+    val result = ArrayList<Int>(text.length)
+    var index = 0
+    while (index < text.length) {
+        val high = text[index]
+        if (high.isHighSurrogate() && index + 1 < text.length && text[index + 1].isLowSurrogate()) {
+            result.add(((high.code - 0xD800) shl 10) + (text[index + 1].code - 0xDC00) + 0x10000)
+            index += 2
+        } else {
+            result.add(high.code)
+            index++
+        }
+    }
+    return result.toIntArray()
 }

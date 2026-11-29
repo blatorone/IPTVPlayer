@@ -1,6 +1,7 @@
 package com.iptvplayer.app
 
 import com.iptvplayer.shared.data.*
+import kotlinx.datetime.toJavaLocalDate
 
 import com.iptvplayer.shared.ui.*
 
@@ -57,7 +58,7 @@ internal fun pendingExpiryNotices(
     portals: List<SavedPortal>, today: LocalDate, lead: ExpiryLead, name: (SavedPortal) -> String,
     confirmed: (portalId: String, expiry: LocalDate) -> ExpiryState?
 ): List<ExpiryNotice> = portals.mapNotNull { portal ->
-    val expiry = portal.subscriptionExpiry ?: return@mapNotNull null
+    val expiry = portal.subscriptionExpiry?.toJavaLocalDate() ?: return@mapNotNull null
     val state = expiryState(expiry, today, lead) ?: return@mapNotNull null
     val done = confirmed(portal.identity, expiry)
     if (done != null && done.ordinal >= state.ordinal) return@mapNotNull null

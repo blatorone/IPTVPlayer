@@ -282,7 +282,7 @@ private class PortalFields(private val strings: HashMap<String, String>) {
 
     fun build(): SavedPortal = SavedPortal(
         requireNotNull(address), requireNotNull(mac), channels, genres, catalogs, epgIds,
-        parsePortalExpiry(expiry), enabled, reachable, autoDisabled
+        com.iptvplayer.shared.data.parsePortalExpiry(expiry), enabled, reachable, autoDisabled
     )
 }
 

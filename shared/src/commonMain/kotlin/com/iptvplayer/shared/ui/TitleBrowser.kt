@@ -63,6 +63,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -216,7 +217,7 @@ fun ColumnScope.TitleGrid(
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text(stringResource(Res.string.vod_category_popular), style = MaterialTheme.typography.titleMedium)
                 LazyRow(
-                    Modifier.fillMaxWidth().height(heroHeight),
+                    Modifier.fillMaxWidth().height(heroHeight).focusRestorer(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     itemsIndexed(popular, key = { _, title -> "hero-${posterShelfKey(title)}" }) { index, title ->
@@ -306,7 +307,8 @@ private fun TitleShelf(
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
         if (title.isNotBlank()) Text(title, style = MaterialTheme.typography.titleMedium)
         LazyRow(
-            Modifier.fillMaxWidth().height(cardWidth * 1.67f + 48.dp),
+            // Coming back into the row (e.g. Up from "Beliebt") lands on the title that had the focus last.
+            Modifier.fillMaxWidth().height(cardWidth * 1.67f + 48.dp).focusRestorer(),
             state = state,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {

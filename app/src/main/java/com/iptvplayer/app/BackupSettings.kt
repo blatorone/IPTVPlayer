@@ -203,11 +203,12 @@ internal fun BackupSettings(storage: PortalStorage?, guard: (() -> Unit) -> Unit
         Text(stringResource(R.string.backup_password_needed))
         SecretField(
             password, { password = it.take(64) }, stringResource(R.string.backup_password_label),
-            Modifier.fillMaxWidth().focusRequester(firstStepRow),
+            Modifier.fillMaxWidth().then(if (KeyboardSetting.automatic) Modifier else Modifier.focusRequester(firstStepRow)),
             imeAction = androidx.compose.ui.text.input.ImeAction.Done, onDone = { if (password.isNotEmpty()) open(locked, password) }
         )
         SettingRow(stringResource(R.string.backup_password_open), enabled = password.isNotEmpty()) { open(locked, password) }
-        SettingRow(stringResource(android.R.string.cancel)) { go(BackupStage.IDLE); lockedFile = null; password = "" }
+        // "Tastatur automatisch öffnen": the first focus waits below the field (the keyboard would open at once).
+        SettingRow(stringResource(android.R.string.cancel), if (KeyboardSetting.automatic) Modifier.focusRequester(firstStepRow) else Modifier) { go(BackupStage.IDLE); lockedFile = null; password = "" }
     }
     val document = loaded
     if (stage == BackupStage.IMPORT && document != null) {

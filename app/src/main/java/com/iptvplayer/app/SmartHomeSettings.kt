@@ -225,10 +225,13 @@ internal fun SmartHomeSettings(onPhone: () -> Unit) {
     }
     if (!connected) {
         found?.forEach { candidate -> SettingRow(candidate, selected = candidate == address) { address = candidate } }
-        OutlinedTextField(
-            value = address, onValueChange = { address = it.trim().take(200) }, singleLine = true,
-            label = { Text(stringResource(R.string.smart_home_address)) }, modifier = Modifier.fillMaxWidth()
-        )
+        TvTyping(Modifier.fillMaxWidth()) {
+            OutlinedTextField(
+                value = address, onValueChange = { address = it.trim().take(200) }, singleLine = true,
+                label = { Text(stringResource(R.string.smart_home_address)) },
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions { finish() }, modifier = fieldModifier
+            )
+        }
         SecretField(token, { token = it.trim().take(400) }, stringResource(R.string.smart_home_token), Modifier.fillMaxWidth())
         SettingRow(stringResource(R.string.smart_home_connect), enabled = address.isNotBlank() && token.isNotBlank()) {
             // The connect row disappears with the connection: the focus waits on the top row.

@@ -2,6 +2,13 @@
 
 ## 2.0.4
 
+- Eingabefelder (Suche, EPG-Name, Portaladresse, Passwörter …): Mit der Fernbedienung landet der Fokus zuerst auf dem Feld, ohne dass die Tastatur aufgeht – OK öffnet sie. „Fertig“ oder „Weiter“ schließt sie und springt zum nächsten Feld, ohne es zu öffnen. Die Suche startet so wieder im Suchfeld. Neu unter Bedienung: „Tastatur automatisch öffnen“ (Standard aus) – an, öffnet sich die Tastatur sofort, und Seiten setzen den Fokus zuerst auf den Knopf unter (oder über) dem Feld.
+- Sender-Menü → EPG-Name → „Aus der Quelle wählen“: Der Fokus steht zuerst auf dem ersten gefundenen Programm, nicht in der Tastatur.
+- Filme und Serien: Von „Beliebt“ nach oben landet der Fokus wieder auf dem Titel, auf dem er vorher war. Zurück fragt jetzt, ob die App geschlossen werden soll (wie bei Live-TV), statt zu Live-TV zu springen.
+- Mein Bereich: OK lange drücken öffnet auch hier das Menü – Titel lassen sich so von der Merkliste entfernen (oder hinzufügen). Das Lesezeichen oben rechts stimmt jetzt auch hier.
+- Filme, Serien und Mein Bereich: Jeder Kategoriewechsel gleicht einmal mit Trakt ab (mit Trakt-Konto) – so ist immer der aktuelle Stand da. Gibt es auf Trakt nichts Neues, geht das in einem Augenblick.
+- Live-TV im Vollbild: Auch die Kategorien- und die Menüliste zeigen „Zurück“ nur noch, wenn die Zurück-Schaltfläche eingeschaltet ist.
+
 - Trakt: Nach einer Änderung an der Merkliste blieb der Abgleich lange bei „Lade Merkliste: Seite 1 von 1“ stehen – jeder Favorit, der nicht in den geladenen Katalogen stand, wurde bei jedem Abgleich in allen Portalen gesucht. Jetzt werden die Favoriten wie der Gesehen-Status von Filmen und Serien nur mit den geladenen Katalogen abgeglichen und der Abgleich ist nach Sekunden fertig. Start und Dauer des Abgleichs stehen im Diagnosebericht.
 - Live-TV: Startet StreamWatch, während das Gerät noch aufwacht (oder nach einem Abstecher zum Home-Bildschirm), läuft der Sender jetzt von selbst weiter – vorher blieb er pausiert bei 00:00, bis man OK drückte. Ohne Timeshift geht es an der Live-Stelle weiter, mit Timeshift dort, wo pausiert wurde.
 - Trakt: Die Merkliste wird nicht mehr bei jeder Änderung komplett übertragen (jede Änderung geht ja schon einzeln sofort raus), nur noch beim ersten Abgleich oder nach einer fehlgeschlagenen Übertragung. Danach zeigt der Abgleich „Prüfe, ob neue Trakt-Daten vorliegen …“ statt bei „Übertrage Merkliste“ stehen zu bleiben.

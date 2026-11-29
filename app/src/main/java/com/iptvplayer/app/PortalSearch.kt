@@ -193,11 +193,13 @@ internal fun ColumnScope.PortalSearch(
         repeat(2) { androidx.compose.runtime.withFrameNanos { } }
         runCatching { firstSection.requestFocus() }
     }
+    // The page opens with the focus on the search field, the keyboard only opens with OK (see TvTyping).
+    TvTyping(Modifier.fillMaxWidth().focusRequester(focusRequester)) {
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
         label = { Text(stringResource(R.string.search)) },
-        modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
+        modifier = fieldModifier,
         singleLine = true,
         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
             imeAction = androidx.compose.ui.text.input.ImeAction.Search
@@ -206,7 +208,7 @@ internal fun ColumnScope.PortalSearch(
         // of "Suchen".
         // It always closes the keyboard: empty, the focus goes to the history.
         keyboardActions = androidx.compose.foundation.text.KeyboardActions {
-            keyboard?.hide()
+            stop()
             if (query.isBlank()) focusHistory++
             else {
                 history.add(query)
@@ -215,6 +217,7 @@ internal fun ColumnScope.PortalSearch(
             }
         }
     )
+    }
     val term = query.trim()
     if (term.isEmpty() || showHistory) {
         // Recent searches: OK searches again, a long press removes the entry.

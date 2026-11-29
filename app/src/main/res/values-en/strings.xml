@@ -1053,4 +1053,6 @@
     <string name="accent_palette_gradients_two">Two-colour gradients</string>
     <string name="accent_palette_gradients_three">Three-colour gradients</string>
     <string name="dialog_cancel">Cancel</string>
+    <string name="keyboard_auto_open">Open keyboard automatically</string>
+    <string name="keyboard_auto_open_hint">Off: the focus can rest on a text field; the keyboard opens only with OK. “Done” or “Next” closes it and moves to the next field without opening it. On: the keyboard opens as soon as a text field gets the focus – pages then put the focus on a button next to the field first.</string>
 </resources>

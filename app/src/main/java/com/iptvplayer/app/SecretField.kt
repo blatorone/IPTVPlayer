@@ -46,13 +46,16 @@ internal fun SecretField(
             if (text != currentValue) currentOnChange(text)
         }
     }
-    OutlinedSecureTextField(
-        state = state,
-        modifier = modifier,
-        enabled = enabled,
-        label = { Text(label) },
-        textObfuscationMode = TextObfuscationMode.RevealLastTyped,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = imeAction),
-        onKeyboardAction = onDone?.let { done -> KeyboardActionHandler { done() } }
-    )
+    // Remote: OK opens the keyboard, "Fertig"/"Weiter" closes it (see TvTyping).
+    TvTyping(modifier) {
+        OutlinedSecureTextField(
+            state = state,
+            modifier = fieldModifier,
+            enabled = enabled,
+            label = { Text(label) },
+            textObfuscationMode = TextObfuscationMode.RevealLastTyped,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = imeAction),
+            onKeyboardAction = KeyboardActionHandler { if (onDone != null) { stop(); onDone() } else finish() }
+        )
+    }
 }

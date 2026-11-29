@@ -129,10 +129,13 @@ internal fun ProfileNameDialog(initial: String, onSave: (String) -> Unit, onDism
         title = { Text(stringResource(R.string.kids_profile_name_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = name, onValueChange = { name = it.take(UserProfiles.MAX_NAME) }, singleLine = true,
-                    label = { Text(stringResource(R.string.kids_profile_name)) }, modifier = Modifier.fillMaxWidth()
-                )
+                TvTyping(Modifier.fillMaxWidth()) {
+                    OutlinedTextField(
+                        value = name, onValueChange = { name = it.take(UserProfiles.MAX_NAME) }, singleLine = true,
+                        label = { Text(stringResource(R.string.kids_profile_name)) },
+                        keyboardActions = androidx.compose.foundation.text.KeyboardActions { finish() }, modifier = fieldModifier
+                    )
+                }
             }
         },
         confirmButton = {

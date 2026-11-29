@@ -1094,4 +1094,6 @@
     <string name="accent_palette_gradients_three">Farbverläufe dreifach</string>
     <string name="dialog_ok" translatable="false">OK</string>
     <string name="dialog_cancel">Abbrechen</string>
+    <string name="keyboard_auto_open">Tastatur automatisch öffnen</string>
+    <string name="keyboard_auto_open_hint">Aus: Der Fokus kann auf ein Eingabefeld, die Tastatur öffnet sich erst mit OK. „Fertig“ oder „Weiter“ schließt sie und springt zum nächsten Feld, ohne es zu öffnen. An: Die Tastatur öffnet sich, sobald ein Eingabefeld den Fokus bekommt – Seiten setzen den Fokus dann zuerst auf einen Knopf neben dem Feld.</string>
 </resources>

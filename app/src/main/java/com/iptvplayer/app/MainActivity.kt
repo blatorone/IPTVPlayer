@@ -634,6 +634,10 @@ private class MyAreaCard(
     val refs: List<SeriesPortalRef>,
     val caption: String?,
     val unseen: Int,
+    /** On the Merkliste (the mark in the corner, the menu's "Entfernen"). */
+    val saved: Boolean = false,
+    /** Adds the title to or removes it from the Merkliste (long press menu); null: not offered. */
+    val toggle: (() -> Unit)? = null,
     val open: () -> Unit
 )
 private data class PortalContentCounts(val tv: Int, val movies: Int, val series: Int)
@@ -679,6 +683,8 @@ private class PlayerHomeFlags {
     var titleLongPress by mutableStateOf(TitleLongPress.MENU)
     /** The menu of a film or series title (OK held on its card). */
     var titleMenu by mutableStateOf<Pair<PortalSection, PortalTitle>?>(null)
+    /** The same menu for a card of "Mein Bereich". */
+    var areaMenu by mutableStateOf<MyAreaCard?>(null)
     /** Live-TV without the automatic switch: the channel waits for the stream to be chosen. */
     var streamChoice by mutableStateOf<PlaybackAttempt?>(null)
     var streamChoiceFailed by mutableStateOf(false)
@@ -939,6 +945,7 @@ private fun PlayerHome(
     var guideAppearance by remember(preferences) { mutableStateOf(readGuideAppearance(preferences)) }
     var useXmlTv by remember(preferences) { mutableStateOf(preferences?.getBoolean("xmltv_enabled", false) ?: false) }
     var epgAtStartup by remember(preferences) { mutableStateOf(preferences?.getBoolean("epg_at_startup", true) ?: true) }
+    LaunchedEffect(preferences) { KeyboardSetting.automatic = preferences?.getBoolean("keyboard_auto_open", false) ?: false }
     val portalRefreshAtStartupDefault = remember(preferences) {
         val settings = preferences
         if (settings != null && settings.getInt("portal_refresh_startup_migration", 0) < 51) {
@@ -4081,6 +4088,40 @@ private fun PlayerHome(
         val text = if (isTitleSaved(section, title)) R.string.watchlist_added else R.string.watchlist_removed
         android.widget.Toast.makeText(context, context.getString(text, displayVodTitle(title)), android.widget.Toast.LENGTH_SHORT).show()
     }
+    // A film of "Mein Bereich" on or off the Merkliste by its stored key (its card only has a rebuilt
+    // title, whose key would not match), also on Trakt.
+    fun setMovieSaved(entry: WatchedMovie, saved: Boolean) {
+        watchlist = if (saved) watchlist + entry.progressKey else watchlist - entry.progressKey
+        preferences?.edit { putStringSet(userDataKey("watchlist"), watchlist) }
+        val others = movieBookmarks.filterNot { it.progressKey == entry.progressKey }
+        movieBookmarks = if (saved) listOf(entry.copy(watchedAt = System.currentTimeMillis())) + others else others
+        progressPreferences?.edit { putString("movie_bookmarks", encodeMovieHistory(movieBookmarks)) }
+        traktSession?.username?.lowercase()?.let { username ->
+            val media = TraktMedia(PortalSection.MOVIES, entry.name, entry.year, entry.imdb, entry.tmdb, null)
+            scope.launch {
+                try {
+                    withTraktSession { api, session -> api.setWatchlistItem(session.accessToken, media, saved) }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    preferences?.edit { putBoolean("trakt_watchlist_dirty:$username", true) }
+                }
+                ui.traktSyncRequested = true
+            }
+        }
+        android.widget.Toast.makeText(
+            context, context.getString(if (saved) R.string.watchlist_added else R.string.watchlist_removed, entry.name),
+            android.widget.Toast.LENGTH_SHORT
+        ).show()
+    }
+    // OK held on a card of "Mein Bereich": like on the other titles (menu, Merkliste or details).
+    fun areaLongPress(card: MyAreaCard) {
+        when (ui.titleLongPress) {
+            TitleLongPress.MENU -> ui.areaMenu = card
+            TitleLongPress.WATCHLIST -> card.toggle?.invoke()
+            TitleLongPress.DETAILS -> card.open()
+        }
+    }
     // OK held on a film or series card: what it does is chosen under Bedienung (default: a menu).
     fun titleLongPress(section: PortalSection, title: PortalTitle) {
         when (ui.titleLongPress) {
@@ -5777,8 +5818,9 @@ private fun PlayerHome(
         }
         else if (selected == Destination.SOURCES || selected == Destination.CATEGORIES) selected = Destination.SETTINGS
         // Films and series always keep a category (or "Mein Bereich") open: closing it only
-        // left an empty, black area. Back goes to the start page or leaves the app instead.
-        else if (selected == Destination.MOVIES || selected == Destination.SERIES) leaveToStartPage()
+        // left an empty, black area. Back asks whether to close the app, like on Live-TV (it went to
+        // Live-TV before, which was unexpected).
+        else if (selected == Destination.MOVIES || selected == Destination.SERIES) requestAppExit()
         else openMainMenu()
     }
     ui.portalCategoriesFor?.let { source ->
@@ -6120,6 +6162,14 @@ private fun PlayerHome(
                 showTitle(section, title)
             },
             onDismiss = { ui.titleMenu = null }
+        )
+    }
+    ui.areaMenu?.let { card ->
+        TitleMenuDialog(
+            displayVodTitle(card.title), saved = card.saved,
+            onWatchlist = { ui.areaMenu = null; card.toggle?.invoke() },
+            onDetails = { ui.areaMenu = null; card.open() },
+            onDismiss = { ui.areaMenu = null }
         )
     }
     ChannelEdits.menu?.let { channel ->
@@ -7779,10 +7829,13 @@ private fun PlayerHome(
                         color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = guideAppearance.opacity / 100f)
                     ) {
                         Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            // The info panel's "Zurück" follows the setting for on-screen back buttons.
-                            if (panel == GuidePanel.DETAILS && !seriesOverlay && !showSettingsBackButton) {
+                            // "Zurück" (info, categories, menu) follows the setting for on-screen back buttons; without
+                            // it the focus starts on the current category or the first menu entry.
+                            val backHidden = !seriesOverlay && !showSettingsBackButton &&
+                                panel in listOf(GuidePanel.DETAILS, GuidePanel.CATEGORIES, GuidePanel.MENU)
+                            if (backHidden && panel == GuidePanel.DETAILS) {
                                 Box(Modifier.size(1.dp).focusRequester(overlayFocus).focusable())
-                            } else MenuButton(
+                            } else if (!backHidden) MenuButton(
                                 if (seriesOverlay && panel == GuidePanel.CHANNELS) overlaySeason?.title?.name
                                     ?.let { seasonName -> stringResource(R.string.series_overlay_season_episodes, seasonName) }
                                     ?: stringResource(R.string.series_overlay_episodes)
@@ -7794,7 +7847,12 @@ private fun PlayerHome(
                                 if (seriesOverlay) navigateBack()
                                 else showFullscreenPanel(if (panel == GuidePanel.CHANNELS) GuidePanel.CATEGORIES else panel.after(GuideInput.BACK))
                             }
-                            LaunchedEffect(panel) { if (seriesOverlay || panel != GuidePanel.CHANNELS) overlayFocus.requestFocus() }
+                            LaunchedEffect(panel) {
+                                if (seriesOverlay || panel != GuidePanel.CHANNELS) {
+                                    withFrameNanos { }
+                                    runCatching { overlayFocus.requestFocus() }
+                                }
+                            }
                             when (panel) {
                                 GuidePanel.CHANNELS -> {
                                     if (seriesOverlay) {
@@ -7851,7 +7909,10 @@ private fun PlayerHome(
                                     )
                                 }
                                     }
-                                GuidePanel.CATEGORIES -> LazyColumn(Modifier.weight(1f)) {
+                                GuidePanel.CATEGORIES -> LazyColumn(
+                                    Modifier.weight(1f),
+                                    state = rememberLazyListState(if (seriesOverlay) 0 else groups.indexOf(channelCategory).coerceAtLeast(0))
+                                ) {
                                     if (seriesOverlay) {
                                         items(playbackSeasons) { season ->
                                             MenuButton(season.title.name, Modifier.fillMaxWidth(), selected = season == playbackSeason) {
@@ -7863,7 +7924,9 @@ private fun PlayerHome(
                                     items(groups, key = { it }) { group ->
                                         MovableEntry(group, ChannelEdits.movingCategory == (PortalSection.LIVE to group), vertical = true,
                                             onStep = { up -> moveCategoryStep(PortalSection.LIVE, group, up, groups) }) { move ->
-                                        MenuButton(group, Modifier.fillMaxWidth().then(move), selected = channelCategory == group,
+                                        val focusHere = backHidden && group == (channelCategory?.takeIf { it in groups } ?: groups.first())
+                                        MenuButton(group, Modifier.fillMaxWidth().then(move).then(if (focusHere) Modifier.focusRequester(overlayFocus) else Modifier),
+                                            selected = channelCategory == group,
                                             onLongPress = { ui.categoryMenu = PortalSection.LIVE to group }) {
                                             category = group
                                             showFullscreenPanel(GuidePanel.CHANNELS)
@@ -7875,7 +7938,10 @@ private fun PlayerHome(
                                 GuidePanel.MENU -> LazyColumn(Modifier.weight(1f)) {
                                     items(visibleDestinations) { destination ->
                                         MenuButton(
-                                            stringResource(destination.label), Modifier.fillMaxWidth(),
+                                            stringResource(destination.label),
+                                            Modifier.fillMaxWidth().then(
+                                                if (backHidden && destination == visibleDestinations.first()) Modifier.focusRequester(overlayFocus) else Modifier
+                                            ),
                                             leadingIcon = destination.icon.takeUnless { mainMenuStyle == MainMenuStyle.TEXT }?.let { painterResource(it) },
                                             badge = 1.takeIf { destination == Destination.SETTINGS && appUpdates.available },
                                             iconOnly = mainMenuStyle == MainMenuStyle.ICONS
@@ -8241,11 +8307,14 @@ private fun PlayerHome(
                             enabled = !ui.epgSourceSaving
                         ) { saveEpgSources(xmlTvSources.filterNot { it == url }) }
                     }
-                    OutlinedTextField(
-                        value = epgSourceDraft, onValueChange = { if (it.length <= 2_048) epgSourceDraft = it },
-                        label = { Text(stringResource(R.string.epg_source_url)) },
-                        singleLine = true, modifier = Modifier.fillMaxWidth()
-                    )
+                    TvTyping(Modifier.fillMaxWidth()) {
+                        OutlinedTextField(
+                            value = epgSourceDraft, onValueChange = { if (it.length <= 2_048) epgSourceDraft = it },
+                            label = { Text(stringResource(R.string.epg_source_url)) },
+                            keyboardActions = androidx.compose.foundation.text.KeyboardActions { finish() },
+                            singleLine = true, modifier = fieldModifier
+                        )
+                    }
                     val source = guideSourceUri(epgSourceDraft)?.toASCIIString()
                     SettingRow(stringResource(R.string.epg_add_source), enabled = source != null && source !in xmlTvSources && !ui.epgSourceSaving && xmlTvSourcesLoaded) { source?.let { saveEpgSources(xmlTvSources + it) } }
                 }
@@ -8933,6 +9002,7 @@ private fun PlayerHome(
                                 SettingsSection.CONTROLS -> {
                                     SettingRow(stringResource(R.string.control_keys), Modifier) { openSettingsPage { ui.controlSettingsOpen = true } }
                                     SettingRow(stringResource(R.string.control_touch), Modifier) { openSettingsPage { ui.touchSettingsOpen = true } }
+                                    KeyboardSettingRow(preferences)
                                 }
                                 SettingsSection.UPDATES -> appUpdates.settings()
                                 // "Sperren": the Kinderschutz opens as its own page; below it the settings protection.
@@ -9752,7 +9822,9 @@ private fun PlayerHome(
                                     MyAreaCard(
                                         "c:${entry.progressKey}", movieReference(entry), entry.refs,
                                         resources.getString(R.string.saved_playback_position, playbackTime(position)) +
-                                            (progressPreferences?.savedPercent(entry.progressKey)?.let { " · " + resources.getString(R.string.percent_value, it) } ?: ""), 0
+                                            (progressPreferences?.savedPercent(entry.progressKey)?.let { " · " + resources.getString(R.string.percent_value, it) } ?: ""), 0,
+                                        saved = entry.progressKey in watchlist,
+                                        toggle = { setMovieSaved(entry, entry.progressKey !in watchlist) }
                                     ) { openWatchedMovie(entry, resume = true) }
                                 }
                                 val bookmarks = movieBookmarks.filter { entry ->
@@ -9767,16 +9839,20 @@ private fun PlayerHome(
                                 listOf(
                                     continueLabel to continuing,
                                     watchlistLabel to bookmarks.map { entry ->
-                                        MyAreaCard("w:${entry.progressKey}", movieReference(entry), entry.refs, null, 0) {
+                                        MyAreaCard("w:${entry.progressKey}", movieReference(entry), entry.refs, null, 0,
+                                            saved = true, toggle = { setMovieSaved(entry, false) }) {
                                             openWatchedMovie(entry, resume = false)
                                         }
                                     } + legacy.map { title ->
-                                        MyAreaCard("l:${titleKey(section, title)}", title, emptyList(), null, 0) {
+                                        MyAreaCard("l:${titleKey(section, title)}", title, emptyList(), null, 0,
+                                            saved = true, toggle = { toggleWatchlistWithNote(section, title) }) {
                                             showTitle(section, title)
                                         }
                                     },
                                     recentLabel to watched.take(20).map { entry ->
-                                        MyAreaCard("r:${entry.progressKey}", movieReference(entry), entry.refs, null, 0) {
+                                        MyAreaCard("r:${entry.progressKey}", movieReference(entry), entry.refs, null, 0,
+                                            saved = entry.progressKey in watchlist,
+                                            toggle = { setMovieSaved(entry, entry.progressKey !in watchlist) }) {
                                             openWatchedMovie(entry, resume = false)
                                         }
                                     }
@@ -9784,7 +9860,8 @@ private fun PlayerHome(
                             } else {
                                 fun seriesReference(entry: TrackedSeries) = reference(entry.name, entry.year, entry.imdb, entry.tmdb)
                                 fun card(prefix: String, entry: TrackedSeries, caption: String?, newEpisodes: Int = entry.unseen.size) = MyAreaCard(
-                                    "$prefix:${entry.key}", seriesReference(entry), entry.refs, caption, newEpisodes
+                                    "$prefix:${entry.key}", seriesReference(entry), entry.refs, caption, newEpisodes,
+                                    saved = entry.saved, toggle = { toggleWatchlistWithNote(PortalSection.SERIES, seriesReference(entry)) }
                                 ) { openTrackedSeries(entry) }
                                 // "Weiter schauen" marks only episodes that are in the portal and came up this week.
                                 val now = System.currentTimeMillis()
@@ -9810,7 +9887,7 @@ private fun PlayerHome(
                                         .sortedByDescending { it.watchedAt }.take(20).map { card("r", it, null) }
                                 )
                             }
-                            Text(stringResource(R.string.my_area), style = MaterialTheme.typography.titleMedium)
+                            CategoryHeading(stringResource(R.string.my_area), MaterialTheme.typography.titleMedium, traktSession != null) { syncTrakt() }
                             val filled = shelves.filter { it.second.isNotEmpty() }
                             if (filled.isEmpty()) Text(stringResource(R.string.my_area_empty))
                             val cardWidth = 118.dp
@@ -9826,7 +9903,8 @@ private fun PlayerHome(
                                                 PosterShelfCard(
                                                     historyArtwork(section, card.title, card.refs), cardWidth, card.unseen,
                                                     caption = card.caption,
-                                                    saved = isTitleSaved(section, card.title)
+                                                    saved = card.saved,
+                                                    onLongPress = { areaLongPress(card) }
                                                 ) { card.open() }
                                             }
                                         }
@@ -9838,7 +9916,7 @@ private fun PlayerHome(
                             val baseCatalog = catalogs[section]
                             val uncategorizedSelected = !combine && group?.id == ALL_CATALOG_ITEMS
                             if (group != null) {
-                                Text(group.name, style = MaterialTheme.typography.titleSmall)
+                                CategoryHeading(group.name, MaterialTheme.typography.titleSmall, traktSession != null) { syncTrakt() }
 
                                 guideState.SaveableStateProvider("vod-${section.name}-${group.id}") {
                                     CatalogOverview(
@@ -10233,25 +10311,31 @@ private fun PortalEditor(
                             }
                         }
                     } else if (addressMode == PortalAddressMode.CUSTOM) {
-                        OutlinedTextField(
-                            value = address,
-                            onValueChange = onAddressChange,
-                            label = { Text(stringResource(R.string.portal_address)) },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true
-                        )
+                        TvTyping(Modifier.fillMaxWidth()) {
+                            OutlinedTextField(
+                                value = address,
+                                onValueChange = onAddressChange,
+                                label = { Text(stringResource(R.string.portal_address)) },
+                                keyboardActions = androidx.compose.foundation.text.KeyboardActions { finish() },
+                                modifier = fieldModifier,
+                                singleLine = true
+                            )
+                        }
                     } else {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(addressMode.prefix)
-                            OutlinedTextField(
-                                value = portalAddressHost(address, addressMode),
-                                onValueChange = { host ->
-                                    onAddressChange(if (host.isBlank()) "" else portalComposeAddress(addressMode, host))
-                                },
-                                label = { Text(stringResource(R.string.portal_address_host)) },
-                                modifier = Modifier.weight(1f),
-                                singleLine = true
-                            )
+                            TvTyping(Modifier.weight(1f)) {
+                                OutlinedTextField(
+                                    value = portalAddressHost(address, addressMode),
+                                    onValueChange = { host ->
+                                        onAddressChange(if (host.isBlank()) "" else portalComposeAddress(addressMode, host))
+                                    },
+                                    label = { Text(stringResource(R.string.portal_address_host)) },
+                                    keyboardActions = androidx.compose.foundation.text.KeyboardActions { finish() },
+                                    modifier = fieldModifier,
+                                    singleLine = true
+                                )
+                            }
                             Text("/c")
                         }
                     }
@@ -10288,6 +10372,7 @@ private fun PortalEditor(
                         }
                         if (customPrefix) {
                             Text(stringResource(R.string.portal_mac_custom_prefix_digits))
+                            TvTyping(Modifier.fillMaxWidth()) {
                             OutlinedTextField(
                                 value = customPrefixInput,
                                 onValueChange = { raw ->
@@ -10298,13 +10383,15 @@ private fun PortalEditor(
                                     if (clean.length == 6) publishMac()
                                 },
                                 label = { Text(stringResource(R.string.portal_mac_prefix_custom)) },
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = fieldModifier,
                                 singleLine = true,
                                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                                     keyboardType = androidx.compose.ui.text.input.KeyboardType.Ascii,
                                     capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Characters
-                                )
+                                ),
+                                keyboardActions = androidx.compose.foundation.text.KeyboardActions { finish() }
                             )
+                            }
                             MacDigitRow(customPrefixDigits) { index, value ->
                                 customPrefixDigits = customPrefixDigits.toMutableList().also { it[index] = value }
                                 customPrefixInput = customPrefixDigits.joinToString("")

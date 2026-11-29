@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -98,12 +99,16 @@ internal fun ChannelMenuDialog(
                 var name by remember { mutableStateOf(ChannelEdits.epgName(channel)?.let(::epgPickLabel) ?: guideName) }
                 Text(stringResource(R.string.epg_name_hint), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedTextField(
-                    value = name, onValueChange = { name = it }, singleLine = true,
-                    label = { Text(stringResource(R.string.epg_name_edit)) },
-                    modifier = Modifier.fillMaxWidth().focusRequester(first)
-                )
-                SettingRow(stringResource(R.string.epg_name_save)) {
+                // With "Tastatur automatisch öffnen" the first focus is on "Speichern" (the keyboard would open at once).
+                TvTyping(Modifier.fillMaxWidth().then(if (KeyboardSetting.automatic) Modifier else Modifier.focusRequester(first))) {
+                    OutlinedTextField(
+                        value = name, onValueChange = { name = it }, singleLine = true,
+                        label = { Text(stringResource(R.string.epg_name_edit)) },
+                        keyboardActions = KeyboardActions { finish() },
+                        modifier = fieldModifier
+                    )
+                }
+                SettingRow(stringResource(R.string.epg_name_save), if (KeyboardSetting.automatic) Modifier.focusRequester(first) else Modifier) {
                     // An unchanged name keeps a guide picked from a portal.
                     val saved = ChannelEdits.epgName(channel)
                     ChannelEdits.setEpgName(channel, if (saved != null && name == epgPickLabel(saved)) saved else name.takeUnless { it.trim() == guideName })
@@ -132,11 +137,22 @@ internal fun ChannelMenuDialog(
                         .sortedByDescending { entry -> words.count { it in com.iptvplayer.shared.normalizedLabel(entry.label) } }
                 }
                 val current = ChannelEdits.epgName(channel)
-                OutlinedTextField(
-                    value = filter, onValueChange = { filter = it }, singleLine = true,
-                    label = { Text(stringResource(R.string.epg_name_filter)) },
-                    modifier = Modifier.fillMaxWidth().focusRequester(first)
-                )
+                // The first focus goes to the first suggestion found (while loading: the filter, or with
+                // "Tastatur automatisch öffnen" the cancel row), never straight into the keyboard.
+                val firstSuggestion = remember { FocusRequester() }
+                LaunchedEffect(all != null) {
+                    if (all == null) return@LaunchedEffect
+                    withFrameNanos { }
+                    if (shown.isNotEmpty()) runCatching { firstSuggestion.requestFocus() }
+                }
+                TvTyping(Modifier.fillMaxWidth().then(if (KeyboardSetting.automatic) Modifier else Modifier.focusRequester(first))) {
+                    OutlinedTextField(
+                        value = filter, onValueChange = { filter = it }, singleLine = true,
+                        label = { Text(stringResource(R.string.epg_name_filter)) },
+                        keyboardActions = KeyboardActions { finish() },
+                        modifier = fieldModifier
+                    )
+                }
                 if (all == null) Text(stringResource(R.string.epg_name_loading), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 else if (shown.isEmpty()) Text(stringResource(R.string.epg_name_no_suggestions), style = MaterialTheme.typography.bodySmall,
@@ -149,7 +165,7 @@ internal fun ChannelMenuDialog(
                         val entry = shown[index]
                         val mark = if (current == entry.value) "✓ " else ""
                         // "Name: running show" (the row shows the show as its value).
-                        SettingRow(mark + entry.label + (entry.now?.let { ": $it" } ?: "")) {
+                        SettingRow(mark + entry.label + (entry.now?.let { ": $it" } ?: ""), if (index == 0) Modifier.focusRequester(firstSuggestion) else Modifier) {
                             ChannelEdits.setEpgName(channel, entry.value.takeUnless { it.trim() == guideName })
                             onDismiss()
                         }
@@ -157,7 +173,10 @@ internal fun ChannelMenuDialog(
                 }
             }
         }
-        SettingRow(stringResource(android.R.string.cancel)) { if (page == 0) onDismiss() else page = 0 }
+        SettingRow(
+            stringResource(android.R.string.cancel),
+            if (page == 5 && KeyboardSetting.automatic) Modifier.focusRequester(first) else Modifier
+        ) { if (page == 0) onDismiss() else page = 0 }
     }
     }
     LaunchedEffect(page) {

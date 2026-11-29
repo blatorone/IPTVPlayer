@@ -249,17 +249,14 @@ struct LiveView: View {
                     .frame(width: metrics.sidePanel)
                     .transition(.move(edge: .leading))
                 }
-                ScrollView {
-                    LazyVStack(spacing: 2) {
-                        if store.channels.isEmpty {
-                            Text(store.loading ? "Sender werden geladen …" : "Noch keine Sender geladen.").foregroundStyle(Theme.onSurfaceVariant).padding()
-                        }
-                        ForEach(category?.channels ?? []) { channel in
-                            GuideRow(channel: channel, highlighted: channel == highlighted, playing: channel == preview.channel, compact: compact,
-                                     current: guide.current(channel), next: guide.next(channel)) { tap(channel) }
-                                .task { if let portal = store.selectedPortal, let client = try? store.client(for: portal) { await guide.load(channel, client: client) } }
-                        }
-                    }
+                // The programme guide of the Android app (shared ProgrammeTimeline).
+                if store.channels.isEmpty {
+                    Text(store.loading ? "Sender werden geladen …" : "Noch keine Sender geladen.").foregroundStyle(Theme.onSurfaceVariant).padding()
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
+                } else if let portal = store.selectedPortal {
+                    SharedGuideView(portal: portal, channels: category?.channels ?? [], playingId: preview.channel?.streamId,
+                                    onHighlight: { highlighted = $0 }, onPlay: { tap($0) })
+                        .id(portal.id)
                 }
             }
         }
@@ -551,5 +548,42 @@ struct SettingsView: View {
         }
         .sheet(isPresented: $sources) { SourcesView(store: store) }
         .modifier(BackupImporter(store: store, isPresented: $importing))
+    }
+}
+
+/// The programme guide of the Android app (shared/ui/ProgrammeTimeline.kt) inside the Live-TV page.
+struct SharedGuideView: UIViewControllerRepresentable {
+    let portal: Portal
+    let channels: [Channel]
+    let playingId: String?
+    let onHighlight: (Channel) -> Void
+    let onPlay: (Channel) -> Void
+
+    final class Coordinator {
+        var guide: IosGuide?
+        var onHighlight: ((Channel) -> Void)?
+        var onPlay: ((Channel) -> Void)?
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIViewController(context: Context) -> UIViewController {
+        let coordinator = context.coordinator
+        coordinator.onHighlight = onHighlight
+        coordinator.onPlay = onPlay
+        let guide = IosGuide(address: portal.address, mac: portal.mac,
+                             onHighlight: { coordinator.onHighlight?(Channel(shared: $0)) },
+                             onPlay: { coordinator.onPlay?(Channel(shared: $0)) })
+        coordinator.guide = guide
+        guide.show(list: channels.map(\.sharedChannel))
+        guide.setPlaying(id: playingId)
+        return guide.controller(accentKey: Theme.accentKey)
+    }
+
+    func updateUIViewController(_ controller: UIViewController, context: Context) {
+        context.coordinator.onHighlight = onHighlight
+        context.coordinator.onPlay = onPlay
+        context.coordinator.guide?.show(list: channels.map(\.sharedChannel))
+        context.coordinator.guide?.setPlaying(id: playingId)
     }
 }

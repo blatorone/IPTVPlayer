@@ -2,6 +2,8 @@
 
 ## 2.0.4
 
+- Nach einem automatischen Senderwechsel steht unter „Quelle: …“, wie gewechselt wurde: grün „Intelligenter Wechsel“ (an derselben Stelle weiter), rot „Hart gewechselt – intelligenter Wechsel ist an“, „Intelligenter Wechsel pausiert“ oder „Intelligenter Wechsel aus“.
+- Sender-Menü (lange OK drücken): neuer Punkt „EPG aktualisieren“ – wie „Jetzt aktualisieren“ in den Einstellungen.
 - Programm (EPG): „EPG beim Start aktualisieren“ lädt das Programm jetzt wirklich neu – vorher galt das gespeicherte Programm als frisch, solange es jünger als das eingestellte Intervall war, und es wurde nichts geholt. Nach der Rückkehr in die App wird sofort geprüft, ob das Programm älter als das Intervall ist (vorher erst bis zu 15 Minuten später). Und das Alter zählt ab dem Abruf beim Portal: Eine Zeile, die ein schon 5 Stunden altes Programm übernahm, galt sonst als neu und wurde erst ein ganzes Intervall später erneuert.
 - Fließender Portalwechsel: Klappt er dreimal innerhalb von 15 Minuten nicht (Ersatzportal nicht bereit oder Abstand unbekannt), schaltet die App ihn ab und wechselt hart – bis zum nächsten Start der App oder für 6 Stunden. Die Einstellung zeigt dann, bis wann. Diagnose: „smooth_paused“.
 - Loop- und Standbild-Erkennung: Ein Stream galt manchmal gleich nach dem Start als „zurückgespult“ (mit Timeshift), dann waren Loop- und Standbild-Erkennung für ihn aus. Jetzt zählt nur noch, wenn du selbst zurückspulst oder pausierst.

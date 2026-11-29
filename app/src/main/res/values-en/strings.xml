@@ -311,6 +311,10 @@
     <string name="person_loading">Searching your portals for movies and series …</string>
     <string name="person_empty">Nothing available for this in your portals.</string>
     <string name="playback_source_badge">Source: %1$s</string>
+    <string name="switch_smart_used">Smart switch</string>
+    <string name="switch_smart_missed">Hard switch – smart switch is on</string>
+    <string name="switch_smart_paused">Smart switch paused</string>
+    <string name="switch_smart_off">Smart switch off</string>
     <string name="continue_watching">Continue watching</string>
     <string name="accent_color_setting">Accent color: %1$s</string>
     <string name="accent_red">Red</string>
@@ -967,6 +971,8 @@
     <string name="edit_move">Move</string>
     <string name="edit_visibility">Visibility</string>
     <string name="epg_name_edit">Change EPG name</string>
+    <string name="channel_epg_refresh">Refresh guide</string>
+    <string name="channel_epg_refreshing">Refreshing the guide …</string>
     <string name="epg_name_hint">StreamWatch looks up the programmes under this name: in your XMLTV source (name or XMLTV ID) or, with the portal guide, under the portal channel of this name.</string>
     <string name="epg_name_save">Save</string>
     <string name="epg_name_reset">Reset</string>

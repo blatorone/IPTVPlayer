@@ -543,6 +543,14 @@ private data class PlaybackVariant(
     val resolve: suspend () -> String
 )
 
+/** How an automatic Live-TV switch went, shown under the new source: only "smart" is green. */
+internal enum class SwitchMode(val text: Int, val smart: Boolean) {
+    SMART(R.string.switch_smart_used, true),
+    HARD(R.string.switch_smart_missed, false),
+    PAUSED(R.string.switch_smart_paused, false),
+    OFF(R.string.switch_smart_off, false)
+}
+
 /** "Portal 2 · FHD · host": portal number, quality and portal, so it is clear which stream plays. */
 internal fun liveStreamLabel(number: Int, quality: String, portal: String): String =
     listOf(if (number > 0) "Portal $number" else "", quality, portal).filter { it.isNotBlank() }.joinToString(" · ")
@@ -691,6 +699,9 @@ private class PlayerHomeFlags {
     var restoreLiveFocus by mutableStateOf(false)
     var attemptSerial by mutableLongStateOf(0L)
     var playbackSourceBadge by mutableStateOf<Pair<String, String>?>(null)
+    /** How the last automatic switch went (shown under the source), with when it was decided. */
+    var pendingSwitchMode: Pair<SwitchMode, Long>? = null
+    var badgeSwitchMode by mutableStateOf<SwitchMode?>(null)
     var triedHls by mutableStateOf(false)
     var batchProgress by mutableStateOf<Pair<Int, Int>?>(null)
     var batchSummary by mutableStateOf<Pair<Int, Int>?>(null)
@@ -3376,6 +3387,9 @@ private fun PlayerHome(
         // ran in the background, it starts in its recording where the old stream was last seen
         // (also when its portal is ahead). Otherwise, when the new portal is known to run behind,
         // the last picture is held that long. Every switch is measured to learn the distance.
+        if (attempt.selection.section == PortalSection.LIVE && !stillStarting && !SmoothSwitch.active) {
+            ui.pendingSwitchMode = (if (SmoothSwitch.paused) SwitchMode.PAUSED else SwitchMode.OFF) to SystemClock.elapsedRealtime()
+        }
         if (attempt.selection.section == PortalSection.LIVE && SmoothSwitch.active) {
             val from = attempt.variants[attempt.index].sourceId
             val to = next.variants[next.index].sourceId
@@ -3391,6 +3405,8 @@ private fun PlayerHome(
             if (!stillStarting && SmoothSwitch.noteSwitch(missed = standby == null || lag == null)) {
                 AppDiagnostics.record(context, "smooth_paused")
             }
+            if (!stillStarting) ui.pendingSwitchMode =
+                (if (standby != null && lag != null) SwitchMode.SMART else SwitchMode.HARD) to SystemClock.elapsedRealtime()
             val now = timeshiftNow()
             val hold = if (standby != null && !stillStarting) {
                 val target = standbyStart(now, staleMs, lag)
@@ -4879,6 +4895,9 @@ private fun PlayerHome(
                             }
                             lastBadgedAttempt = attempt.mediaId
                             ui.playbackSourceBadge = attempt.mediaId to attempt.variants[attempt.index].label
+                            // Only right after an automatic switch (a channel picked by hand shows no mode).
+                            ui.badgeSwitchMode = ui.pendingSwitchMode?.takeIf { SystemClock.elapsedRealtime() - it.second < 30_000 }?.first
+                            ui.pendingSwitchMode = null
                             if (attempt.index > 0) {
                                 SmoothSwitch.markPlaying()
                                 AppDiagnostics.record(context, "playback_source_badge index:${attempt.index}")
@@ -5982,6 +6001,11 @@ private fun PlayerHome(
                     // Portals without EPG ids and without a whole guide: their channel names.
                     liveVariants.keys.map { EpgSuggestion(it.name, null, it.name) }
                 }
+            },
+            // Without going to the settings: the same as "Jetzt aktualisieren" there.
+            onRefreshEpg = {
+                epgRefreshRequest++
+                android.widget.Toast.makeText(context, R.string.channel_epg_refreshing, android.widget.Toast.LENGTH_SHORT).show()
             }
         ) {
             ChannelEdits.menu = null
@@ -7772,14 +7796,7 @@ private fun PlayerHome(
                 }
             }
             ui.playbackSourceBadge?.takeUnless { fullscreenGuidePanel == GuidePanel.DETAILS }?.let { (_, label) ->
-                Text(
-                    stringResource(R.string.playback_source_badge, label),
-                    modifier = Modifier.align(Alignment.TopEnd).padding(12.dp)
-                        .background(Color.Black.copy(alpha = 0.70f), RoundedCornerShape(6.dp))
-                        .padding(horizontal = 8.dp, vertical = 5.dp),
-                    color = Color.White,
-                    style = MaterialTheme.typography.labelSmall
-                )
+                SourceBadge(label, ui.badgeSwitchMode, Modifier.align(Alignment.TopEnd).padding(12.dp))
             }
             playbackAttempt?.takeIf { it.index > 0 && starting != null }?.let { attempt ->
                 val portal = attempt.variants[attempt.index].label
@@ -11581,4 +11598,20 @@ internal fun expiryLeadLabel(context: Context, lead: ExpiryLead): String = when 
 /** Why the last stream failed (HTTP code or error type), shown with the message when none plays. */
 internal object PlaybackReason {
     var text by mutableStateOf<String?>(null)
+}
+
+/** "Quelle: Portal 2 · FHD · host", after an automatic switch with a second line: smart (green) or not (red). */
+@Composable
+private fun SourceBadge(label: String, mode: SwitchMode?, modifier: Modifier) {
+    Column(
+        modifier.background(Color.Black.copy(alpha = 0.70f), RoundedCornerShape(6.dp))
+            .padding(horizontal = 8.dp, vertical = 5.dp)
+    ) {
+        Text(stringResource(R.string.playback_source_badge, label), color = Color.White, style = MaterialTheme.typography.labelSmall)
+        if (mode != null) Text(
+            stringResource(mode.text),
+            color = if (mode.smart) Color(0xFF4CD964) else Color(0xFFFF5A5A),
+            style = MaterialTheme.typography.labelSmall
+        )
+    }
 }

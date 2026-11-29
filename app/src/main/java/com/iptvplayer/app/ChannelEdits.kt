@@ -52,7 +52,9 @@ internal fun showMoveHint(context: Context, vertical: Boolean) {
 @Composable
 internal fun ChannelMenuDialog(
     channel: StalkerChannel, guideName: String, categoryChannels: List<StalkerChannel>,
-    suggestions: suspend () -> List<EpgSuggestion> = { emptyList() }, onDismiss: () -> Unit
+    suggestions: suspend () -> List<EpgSuggestion> = { emptyList() }, 
+    /** Loads the guide anew (like "Jetzt aktualisieren" in the settings), or null when not offered. */
+    onRefreshEpg: (() -> Unit)? = null, onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
     var page by remember { androidx.compose.runtime.mutableIntStateOf(0) }
@@ -68,6 +70,10 @@ internal fun ChannelMenuDialog(
                 }
                 SettingRow(stringResource(R.string.edit_visibility)) { page = 1 }
                 SettingRow(stringResource(R.string.epg_name_edit)) { page = 2 }
+                if (onRefreshEpg != null) SettingRow(stringResource(R.string.channel_epg_refresh)) {
+                    onRefreshEpg()
+                    onDismiss()
+                }
             }
             1 -> {
                 SettingRow(stringResource(R.string.visibility_only_channel), Modifier.focusRequester(first)) { page = 3 }

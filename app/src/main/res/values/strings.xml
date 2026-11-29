@@ -311,6 +311,10 @@
     <string name="person_loading">Filme und Serien werden in deinen Portalen gesucht …</string>
     <string name="person_empty">In deinen Portalen ist dazu nichts vorhanden.</string>
     <string name="playback_source_badge">Quelle: %1$s</string>
+    <string name="switch_smart_used">Intelligenter Wechsel</string>
+    <string name="switch_smart_missed">Hart gewechselt – intelligenter Wechsel ist an</string>
+    <string name="switch_smart_paused">Intelligenter Wechsel pausiert</string>
+    <string name="switch_smart_off">Intelligenter Wechsel aus</string>
     <string name="continue_watching">Weiter schauen</string>
     <string name="accent_color_setting">Akzentfarbe: %1$s</string>
     <string name="accent_red">Rot</string>
@@ -967,6 +971,8 @@
     <string name="edit_move">Verschieben</string>
     <string name="edit_visibility">Sichtbarkeit</string>
     <string name="epg_name_edit">EPG-Name ändern</string>
+    <string name="channel_epg_refresh">EPG aktualisieren</string>
+    <string name="channel_epg_refreshing">Programm wird aktualisiert …</string>
     <string name="epg_name_hint">Unter diesem Namen sucht StreamWatch die Sendungen: in der eigenen XMLTV-Quelle (Name oder XMLTV-ID) oder beim Portal-Programm unter dem Portal-Sender dieses Namens.</string>
     <string name="epg_name_save">Speichern</string>
     <string name="epg_name_reset">Zurücksetzen</string>

@@ -44,6 +44,8 @@ class StalkerPortal(address: String, macAddress: String) {
     private var sessionToken: String? = null
     private val programmeMutex = Mutex()
     @Volatile private var programmeCache: ProgrammeCache? = null
+    /** When the cached guide of this portal was fetched (the age that counts for refreshing), or null. */
+    val programmeFetchedAt: Long? get() = programmeCache?.fetchedAt
 
     suspend fun openSession(): String = sessionMutex.withLock {
         sessionToken ?: withContext(Dispatchers.IO) { authenticate() }.also { sessionToken = it }

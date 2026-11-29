@@ -709,6 +709,8 @@ private class PlayerHomeFlags {
     var startupPortalCheck by mutableStateOf<Pair<Int, Int>?>(null)
     var storageError by mutableStateOf<Int?>(null)
     var epgFetchedAt by mutableStateOf(emptyMap<String, Long>())
+    /** "EPG beim Start aktualisieren" ran once in this app start (it loads anew, not from the cache). */
+    var epgStartupForced = false
     var watchStatusAction by mutableStateOf<((Boolean) -> Unit)?>(null)
     var fullscreenOverlayContent by mutableStateOf(GuidePanel.CHANNELS)
     var guideProgramme by mutableStateOf<Pair<StalkerChannel, PortalProgramme>?>(null)
@@ -2763,6 +2765,7 @@ private fun PlayerHome(
         return try {
             var entries = emptyList<PortalProgramme>()
             var answered = false
+            var dataAt: Long? = null
             for (item in variants) {
                 val portal = sessionFor(item.source)
                 try {
@@ -2774,6 +2777,7 @@ private fun PlayerHome(
                             .guideWindow(System.currentTimeMillis() / 1_000, epgHorizonHours)
                     }
                     answered = true
+                    dataAt = portal.programmeFetchedAt
                     if (entries.isNotEmpty()) break
                 } catch (error: CancellationException) {
                     throw error
@@ -2795,7 +2799,10 @@ private fun PlayerHome(
             epgCache = epgCache + (key to entries)
             // Nothing came back: asked again after a few minutes, not only after the whole interval.
             val now = System.currentTimeMillis()
-            val fetchedAt = if (entries.isEmpty() && maxAge != Long.MAX_VALUE) now - maxAge + INCOMPLETE_EPG_RETRY_MS else now
+            // The age of the portal's guide counts, not when this row took it from there: a row handed
+            // a 5-hour-old guide was otherwise taken as new and kept for another whole interval.
+            val fetchedAt = if (entries.isEmpty() && maxAge != Long.MAX_VALUE) now - maxAge + INCOMPLETE_EPG_RETRY_MS
+                else minOf(now, dataAt ?: now)
             if (entries.isNotEmpty() || maxAge != Long.MAX_VALUE) ui.epgFetchedAt = ui.epgFetchedAt + (key to fetchedAt)
             true
         } catch (error: CancellationException) {
@@ -2835,11 +2842,24 @@ private fun PlayerHome(
     // started, and then for everything at once.
     var epgStaleCheck by remember { mutableIntStateOf(0) }
     val lastEpgReport = remember { arrayOf("") }
+    // Also right after coming back to the app: while it was in the background nothing was checked,
+    // so a guide older than the interval was only refreshed up to 15 minutes later (or by hand).
     LaunchedEffect(epgRefreshHours, hasPortal) {
         if (epgRefreshHours <= 0 || !hasPortal) return@LaunchedEffect
+        var lastCheck = SystemClock.elapsedRealtime()
+        var away = false
         while (true) {
-            delay(15 * 60_000L)
-            if (canPlay()) epgStaleCheck++
+            delay(60_000L)
+            if (!canPlay()) {
+                away = true
+                continue
+            }
+            val now = SystemClock.elapsedRealtime()
+            if (away || now - lastCheck >= 15 * 60_000L) {
+                away = false
+                lastCheck = now
+                epgStaleCheck++
+            }
         }
     }
     LaunchedEffect(restoring, hasPortal, liveSession, useXmlTv, xmlTvSources, xmlTvSourcesLoaded, guideCacheLoaded,
@@ -2881,7 +2901,11 @@ private fun PlayerHome(
                 // must not make thousands of old channels refresh every cycle.
                 val refreshTargets = (selected + visibleEpgChannels.asSequence() + pinned.asSequence())
                     .filter { it in available }.distinct().toList()
-                val complete = loadProviderSchedules(refreshTargets, force = epgRefreshRequest > 0)
+                // "EPG beim Start aktualisieren": once per app start the guide is loaded anew. Before,
+                // the saved guide counted as fresh (younger than the interval) and nothing was asked.
+                val startupForce = epgAtStartup && !ui.epgStartupForced && refreshTargets.isNotEmpty()
+                if (startupForce) ui.epgStartupForced = true
+                val complete = loadProviderSchedules(refreshTargets, force = epgRefreshRequest > 0 || startupForce)
                 // Counts only: whether the guide comes back and how much of it is empty.
                 val empty = refreshTargets.count { effectiveProgrammes(it).isNullOrEmpty() }
                 val report = "epg_refresh rows:${refreshTargets.size} empty:$empty complete:$complete"
@@ -3352,7 +3376,7 @@ private fun PlayerHome(
         // ran in the background, it starts in its recording where the old stream was last seen
         // (also when its portal is ahead). Otherwise, when the new portal is known to run behind,
         // the last picture is held that long. Every switch is measured to learn the distance.
-        if (attempt.selection.section == PortalSection.LIVE && SmoothSwitch.enabled) {
+        if (attempt.selection.section == PortalSection.LIVE && SmoothSwitch.active) {
             val from = attempt.variants[attempt.index].sourceId
             val to = next.variants[next.index].sourceId
             val channelKey = attempt.liveRestoreKey
@@ -3362,6 +3386,11 @@ private fun PlayerHome(
             val lag = liveLag ?: if (channelKey == null || from == null || to == null || from == to) null
                 else SmoothSwitch.knownLag(channelKey, from, to)
             val standby = SmoothSwitch.standby?.takeIf { it.variant === next.variants[next.index] && it.recorder.healthy }
+            // Could not continue at the right spot: three of these soon after each other pause the
+            // smooth switch (hard switches until the app restarts or for 6 hours).
+            if (!stillStarting && SmoothSwitch.noteSwitch(missed = standby == null || lag == null)) {
+                AppDiagnostics.record(context, "smooth_paused")
+            }
             val now = timeshiftNow()
             val hold = if (standby != null && !stillStarting) {
                 val target = standbyStart(now, staleMs, lag)
@@ -5061,7 +5090,7 @@ private fun PlayerHome(
         // Smooth switch: a stand-in from another portal (another account) is recorded in the
         // background while the running stream has trouble, so the switch can be seamless.
         val standbySource = next.sourceId?.takeIf {
-            (trouble || keep) && SmoothSwitch.enabled && it != attempt.variants[attempt.index].sourceId
+            (trouble || keep) && SmoothSwitch.active && it != attempt.variants[attempt.index].sourceId
         }
         if (standbySource != null) {
             if (SmoothSwitch.standby?.variant === next || SmoothSwitch.standbyPending === next) return
@@ -5129,6 +5158,8 @@ private fun PlayerHome(
             if (activePlayer.currentMediaItem?.mediaId != attempt.mediaId) { delay(250); continue }
             // The stand-in keeps running in the background (smooth switch) unless it broke down or
             // repeats itself as well; then it is tried again a little later.
+            // Paused after repeated misses: the stand-in is not needed.
+            if (SmoothSwitch.paused && SmoothSwitch.standby != null) SmoothSwitch.stopStandby()
             SmoothSwitch.standby?.let { current ->
                 val broken = !current.recorder.healthy && timeshiftNow() - current.recorder.startedAt > 15_000
                 if (broken || SmoothSwitch.standbyUseless) {
@@ -5214,7 +5245,7 @@ private fun PlayerHome(
                 // Smooth switch: the next portal runs along in the background (all the time when
                 // chosen, otherwise from the first sign of trouble), and every 5 s its distance to
                 // this stream is measured by the sound from before the trouble.
-                if (SmoothSwitch.enabled) {
+                if (SmoothSwitch.active) {
                     if (SmoothSwitch.always && playedMs >= 10_000 && SmoothSwitch.standby == null && SmoothSwitch.standbyPending == null && now >= standbyRetryAt) {
                         standbyRetryAt = now + 20_000
                         prepareNextLiveVariant(attempt, keep = true)

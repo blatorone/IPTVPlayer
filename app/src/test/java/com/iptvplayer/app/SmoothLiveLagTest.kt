@@ -54,3 +54,30 @@ class SmoothLiveLagTest {
         assertTrue("began $ago steps ago", ago in 110..135)
     }
 }
+
+class SmoothPauseTest {
+    @Test
+    fun threeMissesSoonAfterEachOtherPauseForSixHours() {
+        SmoothSwitch.resume()
+        val start = 10_000_000L
+        assertEquals(false, SmoothSwitch.noteSwitch(true, start))
+        assertEquals(false, SmoothSwitch.noteSwitch(true, start + 60_000))
+        assertEquals(true, SmoothSwitch.noteSwitch(true, start + 120_000))
+        assertEquals(start + 120_000 + PAUSE_MS, SmoothSwitch.pausedUntil)
+        SmoothSwitch.resume()
+    }
+
+    @Test
+    fun aGoodSwitchOrALongGapStartsCountingAgain() {
+        SmoothSwitch.resume()
+        val start = 20_000_000L
+        SmoothSwitch.noteSwitch(true, start)
+        SmoothSwitch.noteSwitch(true, start + 1_000)
+        assertEquals(false, SmoothSwitch.noteSwitch(false, start + 2_000))
+        assertEquals(false, SmoothSwitch.noteSwitch(true, start + 3_000))
+        // Misses more than 15 minutes apart do not add up.
+        assertEquals(false, SmoothSwitch.noteSwitch(true, start + 3_000 + MISS_WINDOW_MS + 1))
+        assertEquals(false, SmoothSwitch.noteSwitch(true, start + 3_000 + 2 * MISS_WINDOW_MS + 2))
+        SmoothSwitch.resume()
+    }
+}

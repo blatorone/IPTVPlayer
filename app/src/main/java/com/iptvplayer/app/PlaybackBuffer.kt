@@ -119,6 +119,13 @@ internal fun SmoothSwitchSettings() {
     }
     Text(stringResource(R.string.smooth_switch_hint), style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (enabled && SmoothSwitch.paused) {
+        // The pause ends on the monotonic clock; shown as the wall-clock time it ends.
+        val until = System.currentTimeMillis() + (SmoothSwitch.pausedUntil - timeshiftNow())
+        Text(stringResource(R.string.smooth_switch_paused,
+            java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(until))),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+    }
     if (enabled) {
         var always by remember { mutableStateOf(smoothSwitchAlways(context)) }
         SettingRow(stringResource(R.string.smooth_switch_always_setting), selected = always) {

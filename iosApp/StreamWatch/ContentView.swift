@@ -416,9 +416,9 @@ struct GuideRow: View {
     let channel: Channel
     var highlighted = false
     var playing = false
-    var favorite = false
     /// iPhone in landscape: lower rows, without the "next" column.
     var compact = false
+    var favorite = false
     var current: Programme?
     var next: Programme?
     let onTap: () -> Void

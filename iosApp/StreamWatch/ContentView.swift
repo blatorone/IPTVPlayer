@@ -548,6 +548,7 @@ struct SettingsView: View {
     @State private var sources = false
     @State private var importing = false
     @State private var countries: [IosLiveCountry] = []
+    private var hiddenChannels: [String] { _ = store.editsVersion; return IosLiveCatalog.shared.hiddenNames() }
     private let sections = ["Quellen", "Länder", "Sender", "Darstellung", "Bedienung", "Sicherung", "Über"]
 
     var body: some View {
@@ -574,21 +575,20 @@ struct SettingsView: View {
                         Text("Live-TV zeigt nur die Sender der gewählten Länder. Keine Auswahl: alle Länder.")
                             .font(.caption).foregroundStyle(Theme.onSurfaceVariant)
                         if countries.isEmpty { Text("Länder werden ermittelt …").foregroundStyle(Theme.onSurfaceVariant) }
-                        ForEach(countries, id: .code) { country in
-                            let on = store.liveCountries.contains(country.code)
-                            SettingRow(title: country.name, value: on ? "an" : nil) {
-                                if on { store.liveCountries.removeAll { $0 == country.code } } else { store.liveCountries.append(country.code) }
+                        ForEach(countries.map { $0.code }, id: \.self) { code in
+                            SettingRow(title: countries.first { $0.code == code }?.name ?? code,
+                                       value: store.liveCountries.contains(code) ? "an" : nil) {
+                                if store.liveCountries.contains(code) { store.liveCountries.removeAll { $0 == code } } else { store.liveCountries.append(code) }
                             }
                         }
                         if !store.liveCountries.isEmpty {
                             SettingRow(title: "Alle Länder zeigen") { store.liveCountries = [] }
                         }
                     case "Sender":
-                        let hidden = IosLiveCatalog.shared.hiddenNames()
                         Text("Ausgeblendete Sender (lange auf einen Sender im Programmführer tippen, um ihn auszublenden). Antippen blendet ihn wieder ein.")
                             .font(.caption).foregroundStyle(Theme.onSurfaceVariant)
-                        if hidden.isEmpty { Text("Keine Sender ausgeblendet.").foregroundStyle(Theme.onSurfaceVariant) }
-                        ForEach(hidden, id: .self) { name in
+                        if hiddenChannels.isEmpty { Text("Keine Sender ausgeblendet.").foregroundStyle(Theme.onSurfaceVariant) }
+                        ForEach(hiddenChannels, id: \.self) { name in
                             SettingRow(title: name, value: "einblenden") { LiveMerge.setHidden(name, false, store: store) }
                         }
                     case "Darstellung":

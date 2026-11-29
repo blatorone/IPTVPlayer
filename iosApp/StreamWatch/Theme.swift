@@ -38,6 +38,26 @@ struct MenuButtonStyle: ButtonStyle {
     var tint = false
 
     func makeBody(configuration: Configuration) -> some View {
+        MenuButtonBody(configuration: configuration, selected: selected, tint: tint)
+    }
+}
+
+/// The last touched button keeps its frame until another one is touched, like the focus on the TV.
+@MainActor
+final class TouchFocus: ObservableObject {
+    static let shared = TouchFocus()
+    @Published var last: UUID?
+}
+
+private struct MenuButtonBody: View {
+    let configuration: ButtonStyleConfiguration
+    let selected: Bool
+    let tint: Bool
+    @State private var id = UUID()
+    @ObservedObject private var focus = TouchFocus.shared
+
+    var body: some View {
+        let framed = configuration.isPressed || focus.last == id
         configuration.label
             .foregroundStyle(selected && tint ? Theme.accent : Theme.onSurface)
             .padding(.horizontal, 12).padding(.vertical, 6)
@@ -47,9 +67,10 @@ struct MenuButtonStyle: ButtonStyle {
                     configuration.isPressed ? Theme.containerHighest : (selected && !tint ? Theme.accent.opacity(0.18) : .clear))
             )
             .overlay {
-                if configuration.isPressed { RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(Theme.gradient, lineWidth: 2) }
+                if framed { RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(Theme.gradient, lineWidth: 2) }
             }
             .contentShape(RoundedRectangle(cornerRadius: Theme.corner))
+            .onChange(of: configuration.isPressed) { pressed in if pressed { focus.last = id } }
     }
 }
 

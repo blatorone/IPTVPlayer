@@ -12,9 +12,10 @@ struct Programme: Hashable {
 extension StalkerClient {
     /// The guide of all channels at once (get_epg_info, 24 h), like Android; nil when the portal
     /// does not offer it.
-    func bulkProgrammes() async -> [String: [Programme]]? {
-        guard let token = try? await sessionToken(),
-              let response = try? await call("itv", "get_epg_info", token: token, parameters: ["period": "24"]) as? [String: Any] else { return nil }
+    func bulkProgrammes() async throws -> [String: [Programme]] {
+        let token = try await sessionToken()
+        let answer = try await call("itv", "get_epg_info", token: token, parameters: ["period": "24"])
+        guard let response = answer as? [String: Any] else { return [:] }
         let channels = (response["data"] as? [String: Any]) ?? response
         var result: [String: [Programme]] = [:]
         for (id, value) in channels {
@@ -26,9 +27,9 @@ extension StalkerClient {
     }
 
     /// The short guide of one channel (get_short_epg), the fallback of Android as well.
-    func shortProgrammes(channelId: String) async -> [Programme] {
-        guard let token = try? await sessionToken(),
-              let response = try? await call("itv", "get_short_epg", token: token, parameters: ["ch_id": channelId, "size": "100"]) else { return [] }
+    func shortProgrammes(channelId: String) async throws -> [Programme] {
+        let token = try await sessionToken()
+        let response = try await call("itv", "get_short_epg", token: token, parameters: ["ch_id": channelId, "size": "100"])
         return list(response).compactMap { programme($0) }
     }
 
@@ -73,6 +74,8 @@ enum GuideText {
 @MainActor
 final class GuideStore: ObservableObject {
     @Published private(set) var programmes: [String: [Programme]] = [:]
+    /// What the portal answered, shown while there is no guide ("Programmdaten: …").
+    @Published private(set) var status: String?
     private var bulkLoadedAt: Date?
     private var bulkComplete = false
     private var loading: Set<String> = []
@@ -82,6 +85,7 @@ final class GuideStore: ObservableObject {
         guard portal?.id != portalId else { return }
         portalId = portal?.id
         programmes = [:]
+        status = nil
         bulkLoadedAt = nil
         loading = []
     }
@@ -102,15 +106,27 @@ final class GuideStore: ObservableObject {
         let age = bulkLoadedAt.map { Date().timeIntervalSince($0) } ?? .infinity
         if age > (bulkComplete ? 6 * 3600 : 600), !loading.contains("*") {
             loading.insert("*")
-            let bulk = await client.bulkProgrammes()
+            var bulk: [String: [Programme]] = [:]
+            do {
+                bulk = try await client.bulkProgrammes()
+                status = "Gesamtprogramm: \(bulk.count) Sender"
+            } catch {
+                status = "Gesamtprogramm: \(error.localizedDescription)"
+            }
             loading.remove("*")
             bulkLoadedAt = Date()
-            bulkComplete = !(bulk ?? [:]).isEmpty
-            if let bulk { programmes.merge(bulk) { _, new in new } }
+            bulkComplete = !bulk.isEmpty
+            programmes.merge(bulk) { _, new in new }
         }
         if programmes[id] == nil {
-            let list = await client.shortProgrammes(channelId: id)
-            programmes[id] = list
+            do {
+                let list = try await client.shortProgrammes(channelId: id)
+                programmes[id] = list
+                if list.isEmpty, bulkComplete == false { status = (status ?? "") + " · Kurzprogramm: leer" }
+            } catch {
+                programmes[id] = []
+                status = (status ?? "") + " · Kurzprogramm: \(error.localizedDescription)"
+            }
         }
     }
 }

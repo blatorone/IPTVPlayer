@@ -193,6 +193,9 @@ struct LiveView: View {
                             }
                         }
                         if let text = current?.description { Text(text).font(.caption).lineLimit(3) }
+                        if current == nil, let status = guide.status {
+                            Text("Programmdaten: \(status)").font(.caption2).foregroundStyle(Theme.onSurfaceVariant).lineLimit(2)
+                        }
                         if let message = preview.message { Text(message).font(.caption).foregroundStyle(.orange) }
                         Text(preview.channel == channel ? "Tippen auf das Bild oder noch einmal auf den Sender: Vollbild" : "Noch einmal tippen: abspielen")
                             .font(.caption).foregroundStyle(Theme.onSurfaceVariant)

@@ -27,6 +27,9 @@ import platform.Foundation.setValue
 import platform.Foundation.timeIntervalSince1970
 import platform.Foundation.decomposedStringWithCanonicalMapping
 import platform.Foundation.ISOCountryCodes
+import platform.Foundation.currentLocale
+import platform.Foundation.localTimeZone
+import platform.Foundation.dateWithTimeIntervalSince1970
 import platform.Foundation.NSLocale
 import platform.darwin.NSObject
 

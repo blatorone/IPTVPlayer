@@ -73,7 +73,20 @@ private val separatorSegments = Regex("\\s*[|¦┃│]\\s*")
 private val leftMarker = Regex("^\\s*(?:[\\[({<【]([^\\])}>】]+)[\\])}>】]|[|¦┃│]\\s*([^|¦┃│]+?)\\s*[|¦┃│])\\s*")
 private val rightMarker = Regex("\\s*[\\[({<【]([^\\])}>】]+)[\\])}>】]\\s*$")
 private val leadingCode = Regex("^([A-Za-z]{2,3})(?:\\s*[-_:·/]+\\s*|\\s+)(?=\\S)")
-private val leadingFlag = Regex("^\\s*[\\x{1F1E6}-\\x{1F1FF}]{2}\\s*")
+/**
+ * A flag emoji at the start (two regional indicators, U+1F1E6..U+1F1FF) with the spaces around it:
+ * the text up to its end, or null. Written by hand: iOS cannot read the regex form `\x{1F1E6}`.
+ */
+private fun leadingFlag(text: String): String? {
+    var index = 0
+    while (index < text.length && text[index].isWhitespace()) index++
+    repeat(2) {
+        if (index + 1 >= text.length || text[index] != '\uD83C' || text[index + 1] !in '\uDDE6'..'\uDDFF') return null
+        index += 2
+    }
+    while (index < text.length && text[index].isWhitespace()) index++
+    return text.substring(0, index)
+}
 private val qualityOptions =
     "FULL[ ._-]*HD\\+?|ULTRA[ ._-]*HD\\+?|FHD\\+?|HD[ ._-]*PLUS|UHD\\+?|" +
         "(?:(?:REAL|TRUE)[ ._-]+)?[48][ ._-]*K\\+?|(?:2160|1080|720|576|480)[PI](?:[256][0450])?|" +
@@ -200,13 +213,13 @@ private fun parseChannelDescription(channel: StalkerChannel, providerCategory: S
                 character in "-_:·/"
             }) && isCountryMarker(marker, country)
         }
-        val flag = leadingFlag.find(trimmed)?.takeIf { isCountryMarker(it.value, country) }
+        val flag = leadingFlag(trimmed)?.takeIf { isCountryMarker(it, country) }
         val suffix = qualitySuffix.find(trimmed)?.takeIf { it.range.first > 0 }
         val prefix = qualityPrefix.find(trimmed)
         name = when {
             left != null -> trimmed.drop(left.range.last + 1)
             right != null -> trimmed.take(right.range.first)
-            flag != null -> trimmed.drop(flag.range.last + 1)
+            flag != null -> trimmed.drop(flag.length)
             code != null -> trimmed.drop(code.range.last + 1)
             suffix != null -> {
                 qualities.add(qualityName(suffix.groupValues[1]))

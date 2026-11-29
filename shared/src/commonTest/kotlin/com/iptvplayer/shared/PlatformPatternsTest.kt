@@ -34,8 +34,10 @@ class PlatformPatternsTest {
 
     @Test
     fun channelNamesAreReadOnEveryPlatform() {
-        describeChannel(StalkerChannel("🇩\uDDEA DE: ProSieben FHD+ | HEVC", "", null, null), "DE | Unterhaltung")
+        describeChannel(StalkerChannel("🇩🇪 DE: ProSieben FHD+ | HEVC", "", null, null), "DE | Unterhaltung")
         describeChannel(StalkerChannel("[UK] BBC One HD", "", null, null), null)
+        val flagged = describeChannel(StalkerChannel("🇩🇪 ProSieben", "", null, null), "DE | Unterhaltung")
+        assertEquals("ProSieben", flagged.name)
         categoryCountry("【DE】 Sport ¦ Fußball")
         germanDescription("Ein Film über das Leben und die Liebe")
     }

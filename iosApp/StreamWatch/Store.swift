@@ -16,6 +16,10 @@ final class Store: ObservableObject {
     @Published var error: String?
 
     private var clients: [String: StalkerClient] = [:]
+    /// Channel lists of the other active portals: the same channel is tried there when the chosen
+    /// portal does not deliver it (like the merged portals on Android).
+    @Published private(set) var otherChannels: [String: [Channel]] = [:]
+    private var othersLoading = false
 
     init() {
         portals = Keychain.loadPortals()
@@ -63,6 +67,7 @@ final class Store: ObservableObject {
 
     func select(_ portal: Portal) {
         selectedPortalId = portal.id
+        otherChannels = [:]
         genres = []
         channels = []
         loadCache()
@@ -94,6 +99,40 @@ final class Store: ObservableObject {
         } catch {
             if portal.id == selectedPortalId { self.error = error.localizedDescription }
         }
+    }
+
+    /// Loads the channel lists of the other active portals once per start: from the cache when it is
+    /// younger than a day, otherwise from the portal (one after the other, in the background).
+    func loadOtherPortals() async {
+        guard !othersLoading else { return }
+        othersLoading = true
+        defer { othersLoading = false }
+        for portal in portals where portal.enabled && portal.id != selectedPortalId && otherChannels[portal.id] == nil {
+            let url = cacheURL(for: portal)
+            let age = (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate).map { Date().timeIntervalSince($0) } ?? .infinity
+            if let data = try? Data(contentsOf: url), let cache = try? JSONDecoder().decode(Cache.self, from: data) {
+                otherChannels[portal.id] = cache.channels
+                if age < 86_400 { continue }
+            }
+            guard let client = try? client(for: portal), let list = try? await client.channels() else { continue }
+            let genreList = (try? await client.genres()) ?? []
+            otherChannels[portal.id] = list
+            if let data = try? JSONEncoder().encode(Cache(genres: genreList, channels: list)) { try? data.write(to: url, options: .atomic) }
+        }
+    }
+
+    /// The same channel (by name) at the other active portals, as stream links to try in turn.
+    func alternatives(for channel: Channel) -> [() async throws -> URL] {
+        let key = Store.label(channel.name)
+        return portals.filter { $0.enabled && $0.id != selectedPortalId }.compactMap { portal in
+            guard let match = otherChannels[portal.id]?.first(where: { Store.label($0.name) == key }),
+                  let client = try? client(for: portal) else { return nil }
+            return { try await client.streamURL(for: match) }
+        }
+    }
+
+    static func label(_ name: String) -> String {
+        name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).filter { $0.isLetter || $0.isNumber }
     }
 
     // MARK: Cache

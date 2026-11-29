@@ -167,6 +167,8 @@ struct LiveView: View {
     @State private var highlighted: Channel?
     @State private var fullscreen: Channel?
     @State private var showCategories = false
+    /// Changes when a favourite is added or removed (the categories are built again).
+    @State private var favoritesVersion = 0
     private var compact: Bool { metrics.compact }
 
     var body: some View {
@@ -256,7 +258,18 @@ struct LiveView: View {
                         }
                         ForEach(category?.channels ?? []) { channel in
                             GuideRow(channel: channel, highlighted: channel == highlighted, playing: channel == preview.channel, compact: compact,
+                                     favorite: Favorites.contains(channel),
                                      current: guide.current(channel), next: guide.next(channel)) { tap(channel) }
+                                .contextMenu {
+                                    Button {
+                                        Favorites.toggle(channel)
+                                        favoritesVersion += 1
+                                    } label: {
+                                        Favorites.contains(channel)
+                                            ? Label("Aus Favoriten entfernen", systemImage: "star.slash")
+                                            : Label("Zu Favoriten", systemImage: "star")
+                                    }
+                                }
                                 .task { if let portal = store.selectedPortal, let client = try? store.client(for: portal) { await guide.load(channel, client: client) } }
                         }
                     }
@@ -269,7 +282,10 @@ struct LiveView: View {
                 withAnimation { showCategories = value.translation.width < 0 }
             }
         })
-        .task { if store.channels.isEmpty { await store.refresh() } }
+        .task {
+            if store.channels.isEmpty { await store.refresh() }
+            await store.loadOtherPortals()
+        }
         .onAppear { guide.reset(for: store.selectedPortal) }
         .onChange(of: store.selectedPortalId) { _ in guide.reset(for: store.selectedPortal) }
         .onChange(of: store.channels.count) { _ in if category == nil || !categories.contains(where: { $0.id == category?.id }) { category = categories.first } }
@@ -277,7 +293,8 @@ struct LiveView: View {
         .onDisappear { preview.stop() }
         .fullScreenCover(item: $fullscreen, onDismiss: { if let channel = highlighted { start(channel) } }) { channel in
             if let portal = store.selectedPortal, let client = try? store.client(for: portal) {
-                PlayerView(title: channel.name, zap: { step in zap(step, client: client) }) { try await client.streamURL(for: channel) }
+                PlayerView(title: channel.name, zap: { step in zap(step, client: client) },
+                           fallbacks: store.alternatives(for: channel)) { try await client.streamURL(for: channel) }
             }
         }
     }
@@ -291,16 +308,16 @@ struct LiveView: View {
 
     private func start(_ channel: Channel) {
         guard let portal = store.selectedPortal, let client = try? store.client(for: portal) else { return }
-        preview.play(channel, client: client)
+        preview.play(channel, client: client, fallbacks: store.alternatives(for: channel))
     }
 
     /// Full screen: swipe up = next channel, down = previous one (in the open category), like Android.
-    private func zap(_ step: Int, client: StalkerClient) -> (String, () async throws -> URL)? {
+    private func zap(_ step: Int, client: StalkerClient) -> (String, () async throws -> URL, [() async throws -> URL])? {
         let list = category?.channels ?? []
         guard let current = highlighted, let index = list.firstIndex(of: current), !list.isEmpty else { return nil }
         let next = list[(index + step + list.count) % list.count]
         highlighted = next
-        return (next.name, { try await client.streamURL(for: next) })
+        return (next.name, { try await client.streamURL(for: next) }, store.alternatives(for: next))
     }
 
     private func openFullscreen(_ channel: Channel) {
@@ -313,6 +330,10 @@ struct LiveView: View {
         guard !store.channels.isEmpty else { return [] }
         let byGenre = Dictionary(grouping: store.channels) { $0.genreId ?? "" }
         var list = [CategoryEntry(genre: Genre(id: "*", name: "Alle Sender"), channels: store.channels)]
+        // Favourites right after "Alle Sender", like Android.
+        _ = favoritesVersion
+        let favorites = store.channels.filter(Favorites.contains)
+        if !favorites.isEmpty { list.append(CategoryEntry(genre: Genre(id: "fav", name: "Favoriten"), channels: favorites)) }
         list += store.genres.compactMap { genre in byGenre[genre.id].map { CategoryEntry(genre: genre, channels: $0) } }
         let known = Set(store.genres.map(\.id))
         let rest = store.channels.filter { !known.contains($0.genreId ?? "") }
@@ -330,13 +351,19 @@ final class LivePreview: ObservableObject {
     @Published var message: String?
     private var task: Task<Void, Never>?
 
-    func play(_ channel: Channel, client: StalkerClient) {
+    func play(_ channel: Channel, client: StalkerClient, fallbacks: [() async throws -> URL] = []) {
         stop()
         self.channel = channel
         loading = true
         task = Task {
             do {
-                let url = try await client.streamURL(for: channel)
+                var url: URL?
+                var lastError: Error?
+                let primary: () async throws -> URL = { try await client.streamURL(for: channel) }
+                for resolve in [primary] + fallbacks {
+                    do { url = try await resolve(); break } catch { lastError = error }
+                }
+                guard let url else { throw lastError ?? PortalError.noLink }
                 guard !Task.isCancelled else { return }
                 let item = AVPlayerItem(url: PlayerModel.appleCandidates(for: url).first ?? url)
                 let player = AVPlayer(playerItem: item)
@@ -389,6 +416,7 @@ struct GuideRow: View {
     let channel: Channel
     var highlighted = false
     var playing = false
+    var favorite = false
     /// iPhone in landscape: lower rows, without the "next" column.
     var compact = false
     var current: Programme?
@@ -406,6 +434,7 @@ struct GuideRow: View {
                     AsyncImage(url: channel.logo.flatMap(URL.init(string:))) { image in image.resizable().scaledToFit() } placeholder: { Color.clear }
                         .frame(width: 28, height: 24)
                     Text(channel.name).font(.callout.weight(.medium)).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+                    if favorite { Image(systemName: "star.fill").font(.caption2).foregroundStyle(Theme.accent) }
                     if playing { Image(systemName: "play.fill").font(.caption2) }
                 }
                 .padding(.horizontal, 6)

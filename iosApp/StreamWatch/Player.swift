@@ -12,8 +12,11 @@ struct PlayerView: View {
     /// Start position in seconds (0 = from the beginning).
     var startAt: Double = 0
     /// Live-TV: the channel one step up (+1) or down (-1), for swiping up and down like Android.
-    var zap: ((Int) -> (String, () async throws -> URL)?)? = nil
+    var zap: ((Int) -> (String, () async throws -> URL, [() async throws -> URL])?)? = nil
+    /// The same stream at other portals, tried in turn when this one fails.
+    var fallbacks: [() async throws -> URL] = []
     let resolve: () async throws -> URL
+    @State private var remaining: [() async throws -> URL] = []
     @Environment(\.dismiss) private var dismiss
     @StateObject private var model = PlayerModel()
     @State private var shownTitle: String?
@@ -27,7 +30,7 @@ struct PlayerView: View {
             } else if let vlc = model.vlc {
                 VLCPlayerScreen(player: vlc, model: model, onSwipe: swiped)
             }
-            if let message = model.message {
+            if let message = model.message, remaining.isEmpty {
                 VStack(spacing: 16) {
                     Text(shownTitle ?? title).font(.headline)
                     Text(message).multilineTextAlignment(.center)
@@ -52,7 +55,17 @@ struct PlayerView: View {
             }
         }
         .statusBarHidden()
-        .task { await model.start(resolve: resolve, resumeKey: resumeKey, startAt: startAt) }
+        .task {
+            remaining = fallbacks
+            await model.start(resolve: resolve, resumeKey: resumeKey, startAt: startAt)
+        }
+        // Failed: the next portal with this stream, until none is left (then the message shows).
+        .onChange(of: model.message) { message in
+            guard message != nil, !remaining.isEmpty else { return }
+            let next = remaining.removeFirst()
+            model.stop()
+            Task { await model.start(resolve: next, resumeKey: resumeKey, startAt: 0) }
+        }
         .onDisappear { model.stop() }
     }
 
@@ -61,6 +74,7 @@ struct PlayerView: View {
         if direction == .right { dismiss(); return }
         guard let zap, direction == .up || direction == .down, let next = zap(direction == .up ? 1 : -1) else { return }
         shownTitle = next.0
+        remaining = next.2
         withAnimation { showTitle = true }
         model.stop()
         Task {

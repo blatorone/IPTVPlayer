@@ -131,7 +131,7 @@ final class Store: ObservableObject {
         }
     }
 
-    static func label(_ name: String) -> String {
+    nonisolated static func label(_ name: String) -> String {
         name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).filter { $0.isLetter || $0.isNumber }
     }
 

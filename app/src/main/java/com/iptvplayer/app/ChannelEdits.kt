@@ -240,7 +240,7 @@ internal fun MovableEntry(id: Any, active: Boolean, vertical: Boolean, onStep: (
  * first entry. Only a new press of OK inside the menu counts.
  */
 @Composable
-private fun FreshPressOnly(content: @Composable () -> Unit) {
+internal fun FreshPressOnly(content: @Composable () -> Unit) {
     var armed by remember { mutableStateOf(false) }
     androidx.compose.foundation.layout.Column(Modifier.onPreviewKeyEvent { event ->
         val code = event.nativeKeyEvent.keyCode

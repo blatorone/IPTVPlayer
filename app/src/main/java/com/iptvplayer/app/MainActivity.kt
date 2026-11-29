@@ -11849,8 +11849,11 @@ private fun SourceBadge(label: String, mode: SwitchMode?, modifier: Modifier) {
 @Composable
 private fun TitleMenuDialog(name: String, saved: Boolean, onWatchlist: () -> Unit, onDetails: () -> Unit, onDismiss: () -> Unit) {
     SettingsDialog(name, onDismiss) {
+        // The release of the long press that opened the menu must not choose the first entry.
+        FreshPressOnly {
         SettingRow(stringResource(if (saved) R.string.title_menu_remove else R.string.title_menu_add)) { onWatchlist() }
         SettingRow(stringResource(R.string.long_press_details)) { onDetails() }
+        }
     }
 }
 

@@ -4,6 +4,8 @@ name: Shared-iOS-Check
 
 on:
   workflow_dispatch:
+  push:
+    tags: ['shared-check-*']
 
 permissions:
   contents: read
@@ -31,3 +33,11 @@ jobs:
 
       - name: Compile shared code for iOS
         run: bash gradlew --no-daemon :shared:compileKotlinIosArm64 --no-configuration-cache "-Dorg.gradle.jvmargs=-Xmx6g -XX:+UseParallelGC -Dfile.encoding=UTF-8"
+
+      # The shared tests on an iOS simulator: patterns and logic that only fail on iOS show up here.
+      - name: Shared tests on iOS
+        run: bash gradlew --no-daemon :shared:iosSimulatorArm64Test --no-configuration-cache "-Dorg.gradle.jvmargs=-Xmx6g -XX:+UseParallelGC -Dfile.encoding=UTF-8"
+
+      - name: Test report
+        if: failure()
+        run: find shared/build/test-results -name "*.xml" -exec grep -h -A8 "<failure" {} \; | head -80

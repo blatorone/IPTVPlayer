@@ -71,6 +71,9 @@ internal object LoopWatch {
         synchronized(this) { video.add(brightness) }
     }
 
+    /** The last check found a repeat that is not confirmed yet. */
+    val suspected: Boolean get() = lastMatch != null
+
     /** Forgets everything: a new stream, a seek or a pause. */
     fun clear() = synchronized(this) {
         audio.clear()

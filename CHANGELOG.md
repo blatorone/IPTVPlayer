@@ -2,6 +2,8 @@
 
 ## 2.0.4
 
+- Live-TV, Loops: Manche Portale wiederholen ein Stück des Senders, ohne dass die Wiedergabe zurückspringt – das wurde bisher nicht erkannt (teils 6 Wiederholungen ohne Wechsel). Die App vergleicht jetzt zusätzlich den Inhalt (Lautstärkeverlauf, bei durchgereichtem Dolby die Bildhelligkeit): Kommt ein Stück von mindestens 8 Sekunden wieder, wechselt sie nach etwa 15 Sekunden auf die nächste Quelle. Mit „Fließender Portalwechsel“ setzt ein Portal, das genug hinterherläuft, an der Stelle vor der Wiederholung fort. Die Diagnose vermerkt „playback_content_loop“.
+- Live-TV: Beim Sender, der beim Start automatisch weiterläuft, stand in der Quellen-Auswahl nur das Portal. Jetzt steht dort wie sonst Portalnummer, Qualität und Portal (die Qualität ab dem zweiten Start).
 - Umbau für die iOS-App: Portal-Anbindung, Senderlisten, Zusammenführung der Portale, Länder-Erkennung, Programm-Guide, Senderliste im Vollbild, Guide-Steuerung, Farben, Knöpfe und Einstellungszeilen liegen jetzt in einem gemeinsamen Teil, den StreamWatch für Android und iOS gleichermaßen nutzt. Bedienung und Aussehen bleiben unverändert; Einstellungen und gespeicherte Daten bleiben erhalten.
 
 ## 2.0.3

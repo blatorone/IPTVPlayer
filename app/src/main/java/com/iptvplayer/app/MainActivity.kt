@@ -503,6 +503,8 @@ private const val REMOTE_PIN_ATTEMPTS = 5
 /** Live-TV watchdog: long buffering or jumps only count within this window. */
 private const val STALL_WINDOW_MS = 3 * 60_000L
 private const val LONG_JUMP_BACK_MS = 10_000L
+/** How long the picture already repeats when the content check confirms a loop. */
+private const val CONTENT_LOOP_STALE_MS = 13_000L
 /** The outer play buttons jump this far in films and timeshift. */
 private const val BIG_JUMP_MS = 10 * 60_000L
 /** Picture (or picture and sound) standing still this long while "playing" counts as a hang. */
@@ -2120,6 +2122,14 @@ private fun PlayerHome(
         val host = runCatching { java.net.URI(source.address).host }.getOrNull().orEmpty()
         return resources.getString(R.string.saved_portal_label, index + 1, host)
     }
+
+    // The streams of a channel as in the player: portal number, quality and portal. A function of its
+    // own: written inline in the big content lambda it broke the ART verifier on the Fire TV.
+    fun liveVariantLabels(channel: StalkerChannel?): List<String> =
+        channel?.let { liveGroups[it] }?.variants.orEmpty().map { variant ->
+            val number = savedSources.indexOfFirst { it.identity == variant.item.source.identity } + 1
+            liveStreamLabel(number, variant.description.qualities.joinToString(" / "), sessionFor(variant.item.source).sourceLabel)
+        }
 
     fun playbackSourceLabel(source: SavedPortal, portal: StalkerPortal): String {
         val index = savedSources.indexOfFirst { it.identity == source.identity }
@@ -5159,8 +5169,12 @@ private fun PlayerHome(
                     loopCheckAt = now
                     LoopWatch.repeating()?.let { loopMs ->
                         AppDiagnostics.record(context, "playback_content_loop ms:$loopMs")
-                        return@LaunchedEffect fail("playback_stream_loop")
+                        // The repeat began at least one probe and one check ago: a portal running that
+                        // much behind continues where the viewer left off (smooth switch).
+                        return@LaunchedEffect fail("playback_stream_loop", staleMs = CONTENT_LOOP_STALE_MS)
                     }
+                    // A first match: the stand-in portal starts recording already.
+                    if (LoopWatch.suspected) prepareNextLiveVariant(attempt, trouble = true)
                 }
                 // Picture and sound stand still although the player reports playback.
                 if (now - positionMovedAt >= 3_000) prepareNextLiveVariant(attempt, trouble = true)
@@ -8330,13 +8344,7 @@ private fun PlayerHome(
                         starting = starting.takeIf { vodSection == null },
                         programmeChannel = programmeChannel,
                         programmes = programmes,
-                        variants = programmeChannel?.let { channel ->
-                            liveGroups[channel]?.variants.orEmpty().map { variant ->
-                                val number = savedSources.indexOfFirst { it.identity == variant.item.source.identity } + 1
-                                val quality = variant.description.qualities.joinToString(" / ")
-                                liveStreamLabel(number, quality, sessionFor(variant.item.source).sourceLabel)
-                            }
-                        }.orEmpty(),
+                        variants = liveVariantLabels(programmeChannel),
                         epgPinned = pinnedProgramme,
                         onToggleEpg = ::toggleProgrammeChannel,
                         onHighlight = { programmeChannel = it },

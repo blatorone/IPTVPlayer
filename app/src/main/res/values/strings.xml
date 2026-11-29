@@ -969,6 +969,7 @@
     <string name="epg_name_reset">Zurücksetzen</string>
     <string name="epg_name_from_source">Aus der Quelle wählen</string>
     <string name="epg_name_filter">Suchen</string>
+    <string name="epg_name_loading">Programme werden geladen …</string>
     <string name="epg_name_no_suggestions">Keine passenden Sender in der Programmquelle.</string>
     <string name="move_hint_vertical">Mit ▲ und ▼ verschieben, OK oder Zurück beendet.</string>
     <string name="move_hint_horizontal">Mit ◀ und ▶ verschieben, OK oder Zurück beendet.</string>

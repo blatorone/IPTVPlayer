@@ -535,28 +535,7 @@ internal class StalkerPortal(address: String, macAddress: String) {
     ): List<PortalProgramme> =
         withContext(Dispatchers.IO) {
             val id = channel.id ?: return@withContext emptyList()
-            val now = System.currentTimeMillis()
-            val maxAge = if (refreshHours > 0) refreshHours * 3_600_000L else Long.MAX_VALUE
-            val cached = programmeMutex.withLock {
-                // A failed or empty answer was kept for the whole refresh interval (6 h): the guide then
-                // stayed thin until it was refreshed by hand. Now it is asked again after 10 minutes.
-                programmeCache?.takeIf {
-                    it.periodHours == periodHours && now - it.fetchedAt in 0..(if (it.incomplete) minOf(maxAge, INCOMPLETE_EPG_RETRY_MS) else maxAge)
-                } ?: run {
-                    var failed = false
-                    val schedules = try {
-                        parseProgrammeSchedules(request(
-                            "itv", "get_epg_info", token, mapOf("period" to periodHours.toString())
-                        ))
-                    } catch (error: kotlinx.coroutines.CancellationException) {
-                        throw error
-                    } catch (_: Exception) {
-                        failed = true
-                        emptyMap()
-                    }
-                    ProgrammeCache(periodHours, now, schedules, failed || schedules.isEmpty()).also { programmeCache = it }
-                }
-            }
+            val cached = bulkSchedules(token, periodHours, refreshHours)
             cached.byChannelId[id]?.takeIf { it.isNotEmpty() }?.let { return@withContext it }
 
             // Some Stalker installations do not implement get_epg_info. Keep
@@ -565,6 +544,35 @@ internal class StalkerPortal(address: String, macAddress: String) {
                 request("itv", "get_short_epg", token, mapOf("ch_id" to id, "size" to "100"))
             ))
         }
+
+    /** The whole guide of the portal (channel id to programmes), cached like [loadProgramme]. */
+    suspend fun allProgrammes(token: String, periodHours: Int = 24, refreshHours: Int = 6): Map<String, List<PortalProgramme>> =
+        withContext(Dispatchers.IO) { bulkSchedules(token, periodHours, refreshHours).byChannelId }
+
+    private suspend fun bulkSchedules(token: String, periodHours: Int, refreshHours: Int): ProgrammeCache {
+        val now = System.currentTimeMillis()
+        val maxAge = if (refreshHours > 0) refreshHours * 3_600_000L else Long.MAX_VALUE
+        return programmeMutex.withLock {
+            // A failed or empty answer was kept for the whole refresh interval (6 h): the guide then
+            // stayed thin until it was refreshed by hand. Now it is asked again after 10 minutes.
+            programmeCache?.takeIf {
+                it.periodHours == periodHours && now - it.fetchedAt in 0..(if (it.incomplete) minOf(maxAge, INCOMPLETE_EPG_RETRY_MS) else maxAge)
+            } ?: run {
+                var failed = false
+                val schedules = try {
+                    parseProgrammeSchedules(request(
+                        "itv", "get_epg_info", token, mapOf("period" to periodHours.toString())
+                    ))
+                } catch (error: kotlinx.coroutines.CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    failed = true
+                    emptyMap()
+                }
+                ProgrammeCache(periodHours, now, schedules, failed || schedules.isEmpty()).also { programmeCache = it }
+            }
+        }
+    }
 
     private fun parseProgrammeSchedules(response: Any): Map<String, List<PortalProgramme>> {
         val root = response as? JSONObject ?: return emptyMap()

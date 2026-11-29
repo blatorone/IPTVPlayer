@@ -167,7 +167,7 @@ internal fun showMoveHint(context: Context, vertical: Boolean) {
 @Composable
 internal fun ChannelMenuDialog(
     channel: StalkerChannel, guideName: String, categoryChannels: List<StalkerChannel>,
-    suggestions: () -> List<String> = { emptyList() }, onDismiss: () -> Unit
+    suggestions: suspend () -> List<EpgSuggestion> = { emptyList() }, onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
     var page by remember { androidx.compose.runtime.mutableIntStateOf(0) }
@@ -204,7 +204,7 @@ internal fun ChannelMenuDialog(
                 }
             }
             2 -> {
-                var name by remember { mutableStateOf(ChannelEdits.epgName(channel) ?: guideName) }
+                var name by remember { mutableStateOf(ChannelEdits.epgName(channel)?.let(::epgPickLabel) ?: guideName) }
                 Text(stringResource(R.string.epg_name_hint), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(
@@ -213,7 +213,9 @@ internal fun ChannelMenuDialog(
                     modifier = Modifier.fillMaxWidth().focusRequester(first)
                 )
                 SettingRow(stringResource(R.string.epg_name_save)) {
-                    ChannelEdits.setEpgName(channel, name.takeUnless { it.trim() == guideName })
+                    // An unchanged name keeps a guide picked from a portal.
+                    val saved = ChannelEdits.epgName(channel)
+                    ChannelEdits.setEpgName(channel, if (saved != null && name == epgPickLabel(saved)) saved else name.takeUnless { it.trim() == guideName })
                     onDismiss()
                 }
                 if (ChannelEdits.epgName(channel) != null) SettingRow(stringResource(R.string.epg_name_reset)) {
@@ -223,14 +225,20 @@ internal fun ChannelMenuDialog(
                 SettingRow(stringResource(R.string.epg_name_from_source)) { page = 5 }
             }
             5 -> {
-                // Every name once (the same channel of several portals or files is one suggestion);
-                // names that share a word with the channel first.
+                // The real guides of the source, each with the show running now; the same guide
+                // (same name and same shows) of several portals is one suggestion. Names that share a
+                // word with the channel come first.
                 var filter by remember { mutableStateOf("") }
-                val all = remember { suggestions().distinctBy { com.iptvplayer.shared.normalizedLabel(it) }.sortedBy { it.lowercase() } }
+                var all by remember { mutableStateOf<List<EpgSuggestion>?>(null) }
+                LaunchedEffect(Unit) {
+                    all = try { suggestions() } catch (error: kotlinx.coroutines.CancellationException) { throw error } catch (_: Exception) { emptyList() }
+                        .distinctBy { com.iptvplayer.shared.normalizedLabel(it.label) + "|" + it.fingerprint }
+                        .sortedBy { it.label.lowercase() }
+                }
                 val words = remember { com.iptvplayer.shared.normalizedLabel(channel.name).split(' ').filter { it.length > 1 } }
-                val shown = remember(filter) {
-                    all.filter { filter.isBlank() || com.iptvplayer.shared.matchesSearch(it, filter) }
-                        .sortedByDescending { name -> words.count { it in com.iptvplayer.shared.normalizedLabel(name) } }
+                val shown = remember(filter, all) {
+                    all.orEmpty().filter { filter.isBlank() || com.iptvplayer.shared.matchesSearch(it.label, filter) }
+                        .sortedByDescending { entry -> words.count { it in com.iptvplayer.shared.normalizedLabel(entry.label) } }
                 }
                 val current = ChannelEdits.epgName(channel)
                 OutlinedTextField(
@@ -238,16 +246,20 @@ internal fun ChannelMenuDialog(
                     label = { Text(stringResource(R.string.epg_name_filter)) },
                     modifier = Modifier.fillMaxWidth().focusRequester(first)
                 )
-                if (shown.isEmpty()) Text(stringResource(R.string.epg_name_no_suggestions), style = MaterialTheme.typography.bodySmall,
+                if (all == null) Text(stringResource(R.string.epg_name_loading), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                else if (shown.isEmpty()) Text(stringResource(R.string.epg_name_no_suggestions), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 androidx.compose.foundation.lazy.LazyColumn(
                     Modifier.heightIn(max = 340.dp),
                     verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)
                 ) {
                     items(shown.size) { index ->
-                        val name = shown[index]
-                        SettingRow(name, selected = current != null && com.iptvplayer.shared.normalizedLabel(current) == com.iptvplayer.shared.normalizedLabel(name)) {
-                            ChannelEdits.setEpgName(channel, name.takeUnless { it.trim() == guideName })
+                        val entry = shown[index]
+                        val mark = if (current == entry.value) "✓ " else ""
+                        // "Name: running show" (the row shows the show as its value).
+                        SettingRow(mark + entry.label + (entry.now?.let { ": $it" } ?: "")) {
+                            ChannelEdits.setEpgName(channel, entry.value.takeUnless { it.trim() == guideName })
                             onDismiss()
                         }
                     }
@@ -376,6 +388,24 @@ private fun VisibilityList(entries: List<Pair<String, String>>, first: FocusRequ
     }
 }
 
+/**
+ * A guide to pick for a channel: its [label], the show running [now] and the [value] that is saved
+ * (an XMLTV name, or "@portal\t<source>\t<channel id>\t<name>" for the guide of one portal channel).
+ * [fingerprint] tells identical guides apart from different ones of the same name.
+ */
+internal data class EpgSuggestion(val label: String, val now: String?, val value: String, val fingerprint: String = "")
+
+/** A guide picked from a portal: source identity, channel id and name; null for a typed or XMLTV name. */
+internal fun portalEpgPick(value: String?): Triple<String, String, String>? =
+    value?.takeIf { it.startsWith("@portal\t") }?.split('\t')?.takeIf { it.size >= 4 }?.let { Triple(it[1], it[2], it[3]) }
+
+/** What is shown for a saved guide name. */
+internal fun epgPickLabel(value: String): String = portalEpgPick(value)?.third ?: value
+
+/** The show running at [nowSeconds]. */
+internal fun List<PortalProgramme>.titleAt(nowSeconds: Long): String? =
+    firstOrNull { (it.startSeconds ?: Long.MIN_VALUE) <= nowSeconds && nowSeconds < (it.endSeconds ?: Long.MAX_VALUE) }?.title
+
 /** The channels of [category] for the phone page: name, hidden, the XMLTV name and whether it was changed. */
 internal fun encodeChannels(category: String, channels: List<StalkerChannel>, guideName: (StalkerChannel) -> String) =
     com.google.gson.JsonObject().apply {
@@ -385,7 +415,7 @@ internal fun encodeChannels(category: String, channels: List<StalkerChannel>, gu
                 add(com.google.gson.JsonObject().apply {
                     addProperty("name", channel.name)
                     addProperty("hidden", ChannelEdits.isHidden(channel))
-                    addProperty("epg", ChannelEdits.epgName(channel) ?: guideName(channel))
+                    addProperty("epg", ChannelEdits.epgName(channel)?.let(::epgPickLabel) ?: guideName(channel))
                     addProperty("epgChanged", ChannelEdits.epgName(channel) != null)
                 })
             }

@@ -969,6 +969,7 @@
     <string name="epg_name_reset">Reset</string>
     <string name="epg_name_from_source">Choose from the source</string>
     <string name="epg_name_filter">Search</string>
+    <string name="epg_name_loading">Loading the guides …</string>
     <string name="epg_name_no_suggestions">No matching channels in the guide source.</string>
     <string name="move_hint_vertical">Move with ▲ and ▼, OK or Back finishes.</string>
     <string name="move_hint_horizontal">Move with ◀ and ▶, OK or Back finishes.</string>

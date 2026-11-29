@@ -10,6 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -129,7 +130,9 @@ fun ColumnScope.TitleGrid(
     returnTitle: PortalTitle?,
     focusFirstTitle: Boolean,
     onTitleFocusRestored: () -> Unit,
-    onSelect: (PortalTitle) -> Unit
+    onSelect: (PortalTitle) -> Unit,
+    /** OK held (or a long touch) on a title, e.g. the menu with "Zur Merkliste"; null: none. */
+    onLongPress: ((PortalTitle) -> Unit)? = null
 ) {
     var sort by rememberSaveable(preferPopularity, stateSaver = TitleSortSaver) {
         mutableStateOf(if (preferPopularity) TitleSort.POPULARITY else TitleSort.NAME)
@@ -189,7 +192,8 @@ fun ColumnScope.TitleGrid(
                             height = (maxHeight * if (compact) 0.30f else 0.36f).coerceIn(150.dp, 300.dp),
                             modifier = Modifier.width(maxWidth * 0.86f)
                                 .then(if (restoreHere) Modifier.focusRequester(returnFocus) else Modifier),
-                            onSelect = { lastShelf = "hero"; onSelect(title) }
+                            onSelect = { lastShelf = "hero"; onSelect(title) },
+                            onLongPress = onLongPress?.let { press -> { press(title) } }
                         )
                     }
                 }
@@ -202,6 +206,7 @@ fun ColumnScope.TitleGrid(
                     focusIndex = returnIndex.takeIf { it >= 0 && lastShelf == "all" } ?: if (focusFirstTitle) 0 else -1,
                     focusRequester = returnFocus,
                     newEpisodes = newEpisodes, onFocusRestored = onTitleFocusRestored,
+                    onLongPress = onLongPress,
                     onSelect = { lastShelf = "all"; onSelect(it) }
                 )
             }
@@ -213,6 +218,7 @@ fun ColumnScope.TitleGrid(
                     focusIndex = if (lastShelf == "new" && returnTitle != null) withNewEpisodes.indexOf(returnTitle) else -1,
                     focusRequester = returnFocus,
                     newEpisodes = newEpisodes, onFocusRestored = onTitleFocusRestored,
+                    onLongPress = onLongPress,
                     onSelect = { lastShelf = "new"; onSelect(it) }
                 )
             }
@@ -225,7 +231,8 @@ private fun FeaturedTitle(
     title: PortalTitle,
     height: androidx.compose.ui.unit.Dp,
     modifier: Modifier = Modifier,
-    onSelect: () -> Unit
+    onSelect: () -> Unit,
+    onLongPress: (() -> Unit)? = null
 ) {
     var focused by remember { mutableStateOf(false) }
     val interactions = remember { MutableInteractionSource() }
@@ -235,7 +242,8 @@ private fun FeaturedTitle(
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = if (focused || hovered) BorderStroke(3.dp, MaterialTheme.colorScheme.primary) else null,
         modifier = modifier.fillMaxWidth().height(height).onFocusChanged { focused = it.isFocused }
-            .hoverable(interactions, enabled = true).clickable(interactionSource = interactions, indication = null) { onSelect() }
+            .hoverable(interactions, enabled = true)
+            .combinedClickable(interactionSource = interactions, indication = null, onLongClick = onLongPress) { onSelect() }
     ) {
         Box(Modifier.fillMaxSize()) {
             Text(title.name.take(1), Modifier.align(Alignment.Center), style = MaterialTheme.typography.displayLarge)
@@ -274,6 +282,7 @@ private fun TitleShelf(
     focusRequester: FocusRequester? = null,
     newEpisodes: (PortalTitle) -> Int,
     onFocusRestored: () -> Unit = {},
+    onLongPress: ((PortalTitle) -> Unit)? = null,
     onSelect: (PortalTitle) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -292,6 +301,7 @@ private fun TitleShelf(
                     item, cardWidth, newEpisodes(item),
                     modifier = if (shouldRestore) Modifier.focusRequester(focusRequester) else Modifier,
                     onFocused = if (shouldRestore) onFocusRestored else null,
+                    onLongPress = onLongPress?.let { press -> { press(item) } },
                     onSelect = { onSelect(item) }
                 )
             }
@@ -323,6 +333,7 @@ fun PosterShelfCard(
     modifier: Modifier = Modifier,
     onFocused: (() -> Unit)? = null,
     caption: String? = null,
+    onLongPress: (() -> Unit)? = null,
     onSelect: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -333,7 +344,8 @@ fun PosterShelfCard(
         modifier = modifier.width(width).fillMaxHeight().onFocusChanged {
             focused = it.isFocused
             if (it.isFocused) onFocused?.invoke()
-        }.hoverable(interactions, enabled = true).clickable(interactionSource = interactions, indication = null) { onSelect() },
+        }.hoverable(interactions, enabled = true)
+            .combinedClickable(interactionSource = interactions, indication = null, onLongClick = onLongPress) { onSelect() },
         shape = RoundedCornerShape(12.dp),
         color = if (highlighted) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer,
         border = if (highlighted) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null

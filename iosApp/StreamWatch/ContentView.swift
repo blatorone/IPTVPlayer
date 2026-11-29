@@ -74,8 +74,8 @@ struct RootView: View {
             Group {
                 switch destination {
                 case .live: LiveView(store: store)
-                case .movies: VodView(store: store, section: .movies).id("movies-\(store.selectedPortalId ?? "")")
-                case .series: VodView(store: store, section: .series).id("series-\(store.selectedPortalId ?? "")")
+                case .movies: SharedVodView(store: store, section: .movies).id("movies-\(store.selectedPortalId ?? "")")
+                case .series: SharedVodView(store: store, section: .series).id("series-\(store.selectedPortalId ?? "")")
                 case .search: SearchView(store: store)
                 case .settings: SettingsView(store: store)
                 }

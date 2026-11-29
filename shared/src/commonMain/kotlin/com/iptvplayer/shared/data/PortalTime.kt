@@ -148,3 +148,12 @@ fun guideTime(seconds: Long): String = formatLocalTime(seconds, "HH:mm")
 
 /** How far back the guide keeps shows: one day (plus [hours] ahead, e.g. 24 + 24 = 48 hours). */
 const val GUIDE_PAST_SECONDS = 24 * 3_600L
+
+/** "12:34" or "1:02:03": a playback position. */
+fun playbackTime(positionMs: Long): String {
+    val seconds = positionMs / 1_000
+    val minutes = seconds / 60
+    val remainder = (seconds % 60).toString().padStart(2, '0')
+    return if (minutes < 60) "$minutes:$remainder"
+    else "${minutes / 60}:${(minutes % 60).toString().padStart(2, '0')}:$remainder"
+}

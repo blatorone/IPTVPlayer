@@ -632,13 +632,6 @@ private fun liveSelection(channel: StalkerChannel, group: LiveChannelGroup, comb
     return PlaybackSelection(if (combine && group.identity != null) "catalogue" else source, PortalSection.LIVE, key)
 }
 
-private fun playbackTime(positionMs: Long): String {
-    val seconds = positionMs / 1_000
-    val minutes = seconds / 60
-    val remainder = (seconds % 60).toString().padStart(2, '0')
-    return if (minutes < 60) "$minutes:$remainder"
-    else "${minutes / 60}:${(minutes % 60).toString().padStart(2, '0')}:$remainder"
-}
 
 @Composable
 private fun EpisodeTimingAdjustment(

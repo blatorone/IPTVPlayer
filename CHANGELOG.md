@@ -2,6 +2,7 @@
 
 ## 2.0.6
 
+- „Zusammengeführte Quellen“ Schritt für Schritt: Kategorie (mit Senderzahl) → Sender (die Suche springt zum Sender, sie filtert nicht) → Einträge des Senders (Portal, Originalname, Land) → „In dieser Kategorie einem Sender zuordnen“, „In eine andere Kategorie verschieben“ (Kategorie, dann Sender wählen), „Als eigenen Sender führen“ oder „Automatische Zuordnung wiederherstellen“. Vor dem Verschieben wird gefragt. Der Fokus steht nie zuerst auf der Suche, sondern auf dem ersten bzw. zuletzt gewählten Eintrag.
 - „Zusammengeführte Quellen“: Ein Sender zeigt seine Einträge (Quelle · Name dort · Land). Ein falsch zugeordneter Eintrag lässt sich einem anderen Sender zuordnen (mit Suchfeld), als eigener Sender führen oder wieder automatisch zuordnen lassen; das bleibt nach dem Neuladen.
 - „Zusammengeführte Quellen“: Der Fokus steht auf der zuletzt geöffneten Kategorie bzw. dem zuletzt geöffneten Sender (vorher auf „Zurück“), sonst auf dem ersten Eintrag.
 - Filme und Serien: Beim ersten Öffnen nach dem Start kommt „Mein Bereich“, wenn dort etwas ist, sonst die erste Kategorie. Danach wird bis zum Schließen der App die zuletzt geöffnete Kategorie gemerkt.

@@ -22,12 +22,16 @@ import com.iptvplayer.shared.ui.SettingsDialog
 /** One source entry of a merged channel: what is shown, its key, and whether it was matched by hand. */
 internal class MergedEntry(val label: String, val key: String, val manual: Boolean)
 
+/** Where a wrongly merged entry goes: a channel of the same category, or of another one. */
+private enum class EntryMove { SAME, OTHER }
+
 /**
- * Einstellungen > Quellen > "Zusammengeführte Quellen": the categories of the merged list and their
- * channels. A channel shows the entries it was merged from (source, its name there, country); a wrongly
- * matched entry can be put into another channel or kept on its own (stays after reloading). A long press
- * on a channel moves it into another category in front of a chosen channel (asked first).
- * The focus comes back to the category or channel opened last (the first one before that).
+ * Einstellungen > Quellen > "Zusammengeführte Quellen", step by step:
+ * categories (with their channel count) > channels of a category (search jumps to a channel) > the
+ * entries of a channel (source, its name there, country) > what to do with an entry: into a channel of
+ * this category or of another one (asked first), on its own, or back to the automatic match.
+ * A long press on a channel moves the whole channel into another category (asked first).
+ * The focus never starts on the search: it is on the entry chosen last there, else the first one.
  */
 @Composable
 internal fun MergedSourcesPage(
@@ -40,24 +44,33 @@ internal fun MergedSourcesPage(
     var category by remember { mutableStateOf<String?>(null) }
     var channel by remember { mutableStateOf<StalkerChannel?>(null) }
     var entry by remember { mutableStateOf<MergedEntry?>(null) }
+    var entryMove by remember { mutableStateOf<EntryMove?>(null) }
+    var pickCategory by remember { mutableStateOf<String?>(null) }
+    var entryTarget by remember { mutableStateOf<StalkerChannel?>(null) }
     var moving by remember { mutableStateOf<StalkerChannel?>(null) }
     var target by remember { mutableStateOf<String?>(null) }
     var confirm by remember { mutableStateOf<Pair<String, StalkerChannel?>?>(null) }
+    // What was chosen last on each step: the focus comes back there.
     var lastCategory by remember { mutableStateOf<String?>(null) }
     var lastChannel by remember { mutableStateOf<StalkerChannel?>(null) }
     var lastEntry by remember { mutableStateOf<String?>(null) }
+    var lastOption by remember { mutableStateOf(0) }
+    var lastPickCategory by remember { mutableStateOf<String?>(null) }
+    var lastPick by remember { mutableStateOf<StalkerChannel?>(null) }
     val back: () -> Unit = {
         when {
             target != null -> target = null
             moving != null -> moving = null
+            pickCategory != null -> pickCategory = null
+            entryMove != null -> entryMove = null
             entry != null -> entry = null
             channel != null -> channel = null
             category != null -> category = null
             else -> onDismiss()
         }
     }
-    // Back goes one step at a time (position, category choice, entry, channel, channel list), then out of the page.
-    androidx.activity.compose.BackHandler(enabled = category != null || channel != null || moving != null || entry != null) { back() }
+    // Back goes one step at a time, then out of the page.
+    androidx.activity.compose.BackHandler(enabled = category != null || moving != null) { back() }
     val title = when {
         moving != null -> ChannelEdits.label(moving!!)
         entry != null -> entry!!.label
@@ -65,23 +78,28 @@ internal fun MergedSourcesPage(
         category != null -> ChannelEdits.categoryLabel(category!!, category!!)
         else -> stringResource(R.string.merged_sources_title)
     }
-    // The row that gets the focus on each page (not "Zurück").
+    // The row that gets the focus on each step (not "Zurück", not the search).
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
-    androidx.compose.runtime.LaunchedEffect(category, channel, entry, moving, target) {
+    androidx.compose.runtime.LaunchedEffect(category, channel, entry, entryMove, pickCategory, moving, target) {
         androidx.compose.runtime.withFrameNanos { }
         runCatching { focus.requestFocus() }
     }
     fun Modifier.focusHere(here: Boolean) = if (here) then(Modifier.focusRequester(focus)) else this
-    fun matched() {
+    fun entryDone() {
         android.widget.Toast.makeText(context, R.string.merged_variant_done, android.widget.Toast.LENGTH_SHORT).show()
+        entryTarget = null
+        pickCategory = null
+        entryMove = null
         entry = null
         channel = null
     }
+    val ownCategories = categories.filterKeys { it != ChannelEdits.favoritesCategory }
     SettingsDialog(title, back) {
         val movingChannel = moving
         val shownCategory = category
         val shownChannel = channel
         val shownEntry = entry
+        val move = entryMove
         when {
             movingChannel != null && target != null -> {
                 val into = target!!
@@ -98,35 +116,43 @@ internal fun MergedSourcesPage(
                     SettingRow(ChannelEdits.categoryLabel(name, name), Modifier.focusHere(index == 0)) { target = name }
                 }
             }
-            shownChannel != null && shownEntry != null -> {
-                // A wrongly merged entry: into another channel, on its own, or back to the automatic match.
-                var filter by remember { mutableStateOf("") }
-                Text(stringResource(R.string.merged_variant_choose, shownEntry.label), style = MaterialTheme.typography.bodySmall)
-                SettingRow(stringResource(R.string.merged_variant_own), Modifier.focusHere(true)) {
-                    ChannelEdits.setVariantHome(shownEntry.key, "")
-                    matched()
-                }
-                if (shownEntry.manual) SettingRow(stringResource(R.string.merged_variant_auto)) {
-                    ChannelEdits.setVariantHome(shownEntry.key, null)
-                    matched()
-                }
-                TvTyping(Modifier.fillMaxWidth()) {
-                    androidx.compose.material3.OutlinedTextField(
-                        value = filter, onValueChange = { filter = it }, singleLine = true,
-                        label = { Text(stringResource(R.string.epg_name_filter)) },
-                        keyboardActions = androidx.compose.foundation.text.KeyboardActions { finish() },
-                        modifier = fieldModifier
-                    )
-                }
-                categories.filterKeys { it != ChannelEdits.favoritesCategory }.values.flatten().distinct()
-                    .filter { it != shownChannel && (filter.isBlank() || com.iptvplayer.shared.matchesSearch(ChannelEdits.label(it), filter)) }
-                    .take(200)
-                    .forEach { other ->
-                        SettingRow(ChannelEdits.label(other)) {
-                            anchor(other)?.let { ChannelEdits.setVariantHome(shownEntry.key, it) }
-                            matched()
-                        }
+            shownEntry != null && move == EntryMove.OTHER && pickCategory == null -> {
+                // Another category: the categories with their channel count, like at the start.
+                Text(stringResource(R.string.merged_move_choose_category), style = MaterialTheme.typography.bodySmall)
+                val focused = lastPickCategory?.takeIf { it in ownCategories } ?: ownCategories.keys.firstOrNull()
+                ownCategories.forEach { (name, items) ->
+                    SettingRow("${ChannelEdits.categoryLabel(name, name)}: ${items.size}", Modifier.focusHere(name == focused)) {
+                        if (lastPickCategory != name) lastPick = null
+                        lastPickCategory = name
+                        pickCategory = name
                     }
+                }
+            }
+            shownEntry != null && move != null -> {
+                // A channel of this category (or of the chosen one): asked before the entry moves there.
+                Text(stringResource(R.string.merged_variant_choose, shownEntry.label), style = MaterialTheme.typography.bodySmall)
+                val from = if (move == EntryMove.SAME) shownCategory else pickCategory
+                val choices = categories[from].orEmpty().filter { it != shownChannel }
+                JumpChannelList(choices, lastPick?.takeIf { it in choices } ?: choices.firstOrNull(), focus) {
+                    lastPick = it
+                    entryTarget = it
+                }
+            }
+            shownEntry != null -> {
+                val options = listOfNotNull(
+                    stringResource(R.string.merged_variant_same) to { lastPick = null; entryMove = EntryMove.SAME },
+                    stringResource(R.string.merged_variant_other) to { entryMove = EntryMove.OTHER },
+                    stringResource(R.string.merged_variant_own) to { ChannelEdits.setVariantHome(shownEntry.key, ""); entryDone() },
+                    if (shownEntry.manual) stringResource(R.string.merged_variant_auto) to {
+                        ChannelEdits.setVariantHome(shownEntry.key, null); entryDone()
+                    } else null
+                )
+                options.forEachIndexed { index, (label, action) ->
+                    SettingRow(label, Modifier.focusHere(index == lastOption.coerceAtMost(options.size - 1))) {
+                        lastOption = index
+                        action()
+                    }
+                }
             }
             shownChannel != null -> {
                 Text(stringResource(R.string.merged_variant_hint), style = MaterialTheme.typography.bodySmall)
@@ -135,6 +161,7 @@ internal fun MergedSourcesPage(
                 val manualNote = stringResource(R.string.merged_variant_manual)
                 shown.forEach { item ->
                     SettingRow(if (item.manual) item.label + " " + manualNote else item.label, Modifier.focusHere(item === focused)) {
+                        if (lastEntry != item.key) lastOption = 0
                         lastEntry = item.key
                         entry = item
                     }
@@ -143,13 +170,10 @@ internal fun MergedSourcesPage(
             shownCategory != null -> {
                 Text(stringResource(R.string.merged_sources_channel_hint), style = MaterialTheme.typography.bodySmall)
                 val shown = categories[shownCategory].orEmpty()
-                val focused = lastChannel?.takeIf { it in shown } ?: shown.firstOrNull()
-                shown.forEach { item ->
-                    MenuButton(ChannelEdits.label(item), Modifier.fillMaxWidth().focusHere(item == focused), onLongPress = { moving = item }) {
-                        lastChannel = item
-                        lastEntry = null
-                        channel = item
-                    }
+                JumpChannelList(shown, lastChannel?.takeIf { it in shown } ?: shown.firstOrNull(), focus, onLongPress = { moving = it }) {
+                    if (lastChannel != it) lastEntry = null
+                    lastChannel = it
+                    channel = it
                 }
             }
             else -> {
@@ -164,6 +188,21 @@ internal fun MergedSourcesPage(
                 }
             }
         }
+    }
+    val pickedEntry = entry
+    entryTarget?.let { into ->
+        if (pickedEntry == null) return@let
+        AlertDialog(
+            onDismissRequest = { entryTarget = null },
+            text = { Text(stringResource(R.string.merged_variant_confirm, pickedEntry.label, ChannelEdits.label(into))) },
+            confirmButton = {
+                TextButton(onClick = {
+                    anchor(into)?.let { ChannelEdits.setVariantHome(pickedEntry.key, it) }
+                    entryDone()
+                }) { Text(stringResource(R.string.merged_move_yes)) }
+            },
+            dismissButton = { TextButton(onClick = { entryTarget = null }) { Text(stringResource(android.R.string.cancel)) } }
+        )
     }
     confirm?.let { (into, before) ->
         val movingChannel = moving ?: return@let
@@ -186,6 +225,52 @@ internal fun MergedSourcesPage(
             },
             dismissButton = { TextButton(onClick = { confirm = null }) { Text(stringResource(android.R.string.cancel)) } }
         )
+    }
+}
+
+/**
+ * A list of channels with a search above it. The search does not filter: "Fertig" jumps to the first
+ * channel whose name matches and focuses it. [focused] gets the page's focus (never the search).
+ */
+@Composable
+private fun JumpChannelList(
+    channels: List<StalkerChannel>,
+    focused: StalkerChannel?,
+    focus: androidx.compose.ui.focus.FocusRequester,
+    onLongPress: ((StalkerChannel) -> Unit)? = null,
+    onPick: (StalkerChannel) -> Unit
+) {
+    var search by remember { mutableStateOf("") }
+    var jumpTo by remember { mutableStateOf<StalkerChannel?>(null) }
+    var jumps by remember { mutableStateOf(0) }
+    val jump = remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(jumps) {
+        if (jumps == 0) return@LaunchedEffect
+        androidx.compose.runtime.withFrameNanos { }
+        runCatching { jump.requestFocus() }
+    }
+    TvTyping(Modifier.fillMaxWidth()) {
+        androidx.compose.material3.OutlinedTextField(
+            value = search, onValueChange = { search = it }, singleLine = true,
+            label = { Text(stringResource(R.string.merged_search_channel)) },
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions {
+                val match = channels.firstOrNull { com.iptvplayer.shared.matchesSearch(ChannelEdits.label(it), search) }
+                if (match == null) {
+                    finish()
+                } else {
+                    stop()
+                    jumpTo = match
+                    jumps++
+                }
+            },
+            modifier = fieldModifier
+        )
+    }
+    channels.forEach { item ->
+        var modifier = Modifier.fillMaxWidth()
+        if (item == focused) modifier = modifier.focusRequester(focus)
+        if (item == jumpTo) modifier = modifier.focusRequester(jump)
+        MenuButton(ChannelEdits.label(item), modifier, onLongPress = onLongPress?.let { { it(item) } }) { onPick(item) }
     }
 }
 

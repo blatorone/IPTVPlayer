@@ -322,3 +322,38 @@ fun buildLiveChannelGroups(
         LiveChannelGroup(entries.distinctBy { it.item.source.identity to it.item.value.command })
     }
 }
+
+/** One entry of a merged channel (a channel of one source), stable across reloads. */
+fun variantKey(sourceIdentity: String, command: String): String = "$sourceIdentity|$command"
+
+fun variantKey(variant: LiveStreamVariant): String = variantKey(variant.item.source.identity, variant.item.value.command)
+
+/**
+ * Entries put into another channel by hand ("Zusammengeführte Quellen"): entry key -> key of an entry of
+ * the channel it belongs to, or "" for a channel of its own. Applied after the automatic merging; an
+ * entry whose target is gone stays on its own.
+ */
+fun applyVariantHomes(groups: List<LiveChannelGroup>, homes: Map<String, String>): List<LiveChannelGroup> {
+    if (homes.isEmpty()) return groups
+    val moved = groups.flatMap { it.variants }.filter { variantKey(it) in homes }
+    if (moved.isEmpty()) return groups
+    val movedKeys = moved.mapTo(HashSet()) { variantKey(it) }
+    val kept = groups.map { group -> group to group.variants.filterNot { variantKey(it) in movedKeys } }
+    val lists = kept.map { it.second }.toMutableList()
+    val alone = mutableListOf<List<LiveStreamVariant>>()
+    for (variant in moved) {
+        val target = homes.getValue(variantKey(variant))
+        val index = if (target.isEmpty()) -1 else lists.indexOfFirst { list -> list.any { variantKey(it) == target } }
+        if (index >= 0) lists[index] = lists[index] + variant else alone += listOf(variant)
+    }
+    // Unchanged channels keep their group (and its computed name and identity).
+    val result = lists.mapIndexedNotNull { index, list ->
+        val original = kept[index].first
+        when {
+            list.isEmpty() -> null
+            list == original.variants -> original
+            else -> LiveChannelGroup(list)
+        }
+    }
+    return result + alone.map { LiveChannelGroup(it) }
+}

@@ -773,6 +773,10 @@ private class PlayerHomeFlags {
     var whatsNewOpen by mutableStateOf<Boolean>(false)
     var languageOpen by mutableStateOf<Boolean>(false)
     var mergedSourcesOpen by mutableStateOf(false)
+    // The category opened last in films and series, only until the app is closed ("my_area" for Mein Bereich).
+    val sessionVodCategory = androidx.compose.runtime.mutableStateMapOf<PortalSection, String>()
+    // Saving a moved category order once the steps pause.
+    var categorySave: kotlinx.coroutines.Job? = null
     var profilePickerOpen by mutableStateOf<Boolean>(false)
     var profileStartChecked by mutableStateOf<Boolean>(false)
     var kidsNameDialog by mutableStateOf<Boolean>(false)
@@ -2165,7 +2169,8 @@ private fun PlayerHome(
     var liveGroups: Map<StalkerChannel, LiveChannelGroup> by remember {
         mutableStateOf(emptyMap())
     }
-    LaunchedEffect(sourcesForBrowsing, combine, mergePortalChannels, countries) {
+    LaunchedEffect(sourcesForBrowsing, combine, mergePortalChannels, countries, ChannelEdits.variantHomes) {
+        val variantHomes = ChannelEdits.variantHomes
         // Large portals can contain thousands of channels. Grouping and normalizing
         // them on Compose's main dispatcher made cold start and remote navigation
         // feel frozen even though the source data had already been restored locally.
@@ -2180,7 +2185,9 @@ private fun PlayerHome(
             val descriptionVersion = CHANNEL_DESCRIPTION_RULES
             val groups = withContext(Dispatchers.Default) {
                 loadChannelDescriptions(descriptionFile, descriptionVersion)
-                buildLiveChannelGroups(sourcesForBrowsing, combine, mergePortalChannels, countries)
+                com.iptvplayer.shared.data.applyVariantHomes(
+                    buildLiveChannelGroups(sourcesForBrowsing, combine, mergePortalChannels, countries), variantHomes
+                )
             }
             // Newly parsed channel names are kept for the next start.
             if (sourcesForBrowsing.isNotEmpty()) launch(Dispatchers.IO) {
@@ -2448,7 +2455,12 @@ private fun PlayerHome(
         val order = moveAmong(stored + shown.filter { it !in stored }, shown, id, up) ?: return
         val key = categoryOrderKey(section)
         categoryOrders[key] = order
-        preferences?.edit { putString(key, org.json.JSONArray(order).toString()) }
+        // Saved once the steps pause (a held key makes many steps a second).
+        ui.categorySave?.cancel()
+        ui.categorySave = scope.launch {
+            delay(700)
+            preferences?.edit { putString(key, org.json.JSONArray(order).toString()) }
+        }
     }
 
     fun titleKey(section: PortalSection, title: PortalTitle): String =
@@ -8641,11 +8653,14 @@ private fun PlayerHome(
     )
     // How the sources are merged: shown in the settings and on the sources page alike.
     val mergedSourcesPage: @Composable () -> Unit = {
-        MergedSourcesPage(allLiveCategories, origins = { channel ->
+        MergedSourcesPage(allLiveCategories, entries = { channel ->
             liveGroups[channel]?.variants.orEmpty().map { variant ->
                 val country = variant.description.country.takeIf { it != UNKNOWN_COUNTRY }?.uppercase() ?: "?"
-                "${portalName(variant.item.source)} · ${variant.item.value.name} · $country"
+                val key = com.iptvplayer.shared.data.variantKey(variant)
+                MergedEntry("${portalName(variant.item.source)} · ${variant.item.value.name} · $country", key, key in ChannelEdits.variantHomes)
             }
+        }, anchor = { channel ->
+            liveGroups[channel]?.variants?.firstOrNull()?.let { com.iptvplayer.shared.data.variantKey(it) }
         }) { ui.mergedSourcesOpen = false }
     }
     val epgSettingsPage: @Composable () -> Unit = {
@@ -8849,6 +8864,7 @@ private fun PlayerHome(
                 ui.catalogueReturnTitle = null
                 ui.focusFirstTitle = true
                 preferences?.edit { putString(recentCategoryKey, group.id) }
+                ui.sessionVodCategory[section] = group.id
                 closeSeries()
                 details = null
                 myAreaSection = null
@@ -9702,7 +9718,10 @@ private fun PlayerHome(
                         val groups = withCategoryOrder(PortalSection.LIVE, liveCategories.keys
                             .filter { visibleCategory(PortalSection.LIVE, it, it) }
                             .sortedBy { categoryNames.values.indexOf(it) }) { it }
-                        val guideChannels = remember(liveCategories, groups, category) {
+                        // While a category is being moved the channel list keeps its order (rebuilding it on every
+                        // step made moving categories stutter); it follows once the move ends.
+                        val movingLiveCategory = ChannelEdits.movingCategory?.first == PortalSection.LIVE
+                        val guideChannels = remember(liveCategories, if (movingLiveCategory) null else groups, category) {
                             if (category in groups) liveCategories[category].orEmpty()
                             else groups.flatMap { liveCategories[it].orEmpty() }
                         }
@@ -9941,10 +9960,23 @@ private fun PlayerHome(
                         }
                         LaunchedEffect(pendingVodCategory, destination, visibleVodGroups, restoring) {
                             if (restoring || pendingVodCategory != destination || visibleVodGroups.isEmpty()) return@LaunchedEffect
-                            // The start page begins with the first category; later visits reopen the last one.
-                            val previous = preferences?.getString(recentCategoryKey, null).takeUnless { startupFirstCategory }
+                            // Later visits reopen the category opened last (only until the app is closed). The first visit
+                            // after the start: Mein Bereich if it has something, else the first category.
+                            val previous = ui.sessionVodCategory[section]
                             pendingVodCategory = null
                             startupFirstCategory = false
+                            val areaFilled = if (section == PortalSection.MOVIES) {
+                                movieHistory.isNotEmpty() || movieBookmarks.any { it.progressKey in watchlist }
+                            } else seriesActivity.any { it.saved || it.viewed }
+                            if (previous == "my_area" || previous == null && areaFilled) {
+                                if (myAreaSection != section) {
+                                    closeSeries()
+                                    details = null
+                                    myAreaSection = section
+                                }
+                                ui.sessionVodCategory[section] = "my_area"
+                                return@LaunchedEffect
+                            }
                             val group = visibleVodGroups.firstOrNull { it.id == previous } ?: visibleVodGroups.first()
                             if (myAreaSection != section &&
                                 (selectedGroup?.first != section || selectedGroup?.second?.id != group.id)
@@ -10404,6 +10436,7 @@ private fun PlayerHome(
                             closeSeries()
                             details = null
                             myAreaSection = section
+                            ui.sessionVodCategory[section] = "my_area"
                         }
                             visibleVodGroups.forEach { group -> MovableEntry(group.id,
                                 ChannelEdits.movingCategory == (section to group.id), vertical = false,

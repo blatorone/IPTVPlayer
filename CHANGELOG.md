@@ -2,6 +2,10 @@
 
 ## 2.0.6
 
+- „Zusammengeführte Quellen“: Ein Sender zeigt seine Einträge (Quelle · Name dort · Land). Ein falsch zugeordneter Eintrag lässt sich einem anderen Sender zuordnen (mit Suchfeld), als eigener Sender führen oder wieder automatisch zuordnen lassen; das bleibt nach dem Neuladen.
+- „Zusammengeführte Quellen“: Der Fokus steht auf der zuletzt geöffneten Kategorie bzw. dem zuletzt geöffneten Sender (vorher auf „Zurück“), sonst auf dem ersten Eintrag.
+- Filme und Serien: Beim ersten Öffnen nach dem Start kommt „Mein Bereich“, wenn dort etwas ist, sonst die erste Kategorie. Danach wird bis zum Schließen der App die zuletzt geöffnete Kategorie gemerkt.
+- Kategorien bei Live-TV verschieben läuft flüssiger: Die Senderliste wird erst nach dem Verschieben neu geordnet, gespeichert wird, sobald die Schritte pausieren.
 - Quellen → „Zusammengeführte Quellen“ öffnete keine Seite (sie erschien nur über Einstellungen). Jetzt öffnet sie sich direkt; Zurück führt wieder zu den Quellen.
 - Trakt verbinden: Der Fokus springt nicht mehr nach oben, wenn das Verbinden von selbst startet (z. B. nach dem Eintragen der API per Handy). Er geht auf den QR-Code, nach dem Verbinden auf „Jetzt synchronisieren“.
 - Merkliste: Serien, die mehrfach gespeichert waren (z. B. von Trakt und vom Portal), ließen sich nicht entfernen – es kam „hinzugefügt“. Jetzt wird jeder Eintrag der Serie entfernt.

@@ -1078,6 +1078,12 @@
     <string name="merged_move_at_end">At the end</string>
     <string name="merged_move_confirm">Really move “%1$s” to “%2$s”?</string>
     <string name="merged_move_yes">Move</string>
+    <string name="merged_variant_hint">These entries were merged into one channel. Choose an entry if it was matched wrongly.</string>
+    <string name="merged_variant_choose">Which channel does “%1$s” belong to? Choose a channel:</string>
+    <string name="merged_variant_own">Keep as a channel of its own</string>
+    <string name="merged_variant_auto">Restore the automatic match</string>
+    <string name="merged_variant_manual">(matched by hand)</string>
+    <string name="merged_variant_done">Matched. The channel list is being rebuilt.</string>
     <string name="new_category">Create a new category</string>
     <string name="channel_favorites">Favourites</string>
     <string name="favorites_add">Add to favourites</string>

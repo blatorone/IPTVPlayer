@@ -41,6 +41,15 @@ object ChannelEdits {
     /** A channel put into another category by hand (channel name to category name); kept after reloading. */
     var channelHomes by mutableStateOf<Map<String, String>>(emptyMap())
         private set
+    /** Entries of merged channels put into another channel by hand (see applyVariantHomes). */
+    var variantHomes by mutableStateOf<Map<String, String>>(emptyMap())
+        private set
+
+    /** [entry] into the channel of [target] ("" = on its own); null restores the automatic match. */
+    fun setVariantHome(entry: String, target: String?) {
+        variantHomes = if (target == null) variantHomes - entry else variantHomes + (entry to target)
+        prefs?.edit { putString("variant_homes", JSONObject(variantHomes).toString()) }
+    }
     /** The favourites (Live-TV): copies of channels, which stay in their own categories too. */
     var favorites by mutableStateOf<List<String>>(emptyList())
         private set
@@ -80,6 +89,7 @@ object ChannelEdits {
         channelNames = readMap(store, "channel_renames")
         categoryNames = readMap(store, "category_renames")
         channelHomes = readMap(store, "channel_homes")
+        variantHomes = readMap(store, "variant_homes")
         favorites = readList(store, "channel_favorites")
         favoritesCategory = store.getString("favorites_category", null)
         customCategories = runCatching {

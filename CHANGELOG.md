@@ -2,6 +2,8 @@
 
 ## 2.0.4
 
+- Filme und Serien: Weitere Titel einer Kategorie laden jetzt von selbst, wenn du ans Ende der Reihe kommst (der Knopf „Weitere Titel laden“ ist weg). Ein Pfeil nach dem letzten Titel zeigt, dass noch welche kommen; gibt es keine mehr, ist er weg.
+- Filme und Serien aufgeräumt und höher: Der Ladebalken für Start, Portale und Trakt sitzt fest über dem StreamWatch-Rahmen; darunter Menü, Kategorien und direkt darunter der Kategoriename mit der Titelanzahl (keine eigene Zeile mehr). Der Balken beim Laden einer Kategorie bleibt über den Postern, ebenfalls an festem Platz. Die Abstände sind kleiner – die Posterreihen mit ihren Titeln sind ganz zu sehen, und nichts verschiebt sich.
 - Poster überall (alle Kategorien, Mein Bereich, Detailseiten, Suche): zuerst TMDB, dann Trakt, dann TVmaze (Serien), das Portal-Poster nur noch als Letztes. Gefundene Poster werden gemerkt; Trakt und TVmaze werden dabei so gebremst, dass ihre Anfragegrenzen nicht erreicht werden.
 - Trakt: Statt der Zwei-Minuten-Regel merkt sich die App, welche Merklisten-Änderungen auf diesem Gerät noch zu Trakt unterwegs sind oder nach dem Laden der Trakt-Liste gemacht wurden – diese bleiben beim Abgleich so, wie du sie gesetzt hast. Hinzufügen und gleich wieder entfernen wird so richtig übertragen.
 - Trakt im Hintergrund (Kategoriewechsel, jede Minute, Rückkehr in die App) läuft jetzt still – ohne Ladebalken und ohne Meldung. Balken und „Synchronisierung abgeschlossen“ kommen nur beim Start, nach eigenen Änderungen (hinzufügen, entfernen, gesehen …) und beim Synchronisieren von Hand.

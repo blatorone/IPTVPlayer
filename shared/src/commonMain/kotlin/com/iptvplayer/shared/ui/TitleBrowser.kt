@@ -139,7 +139,10 @@ fun ColumnScope.TitleGrid(
     onTitleFocusRestored: () -> Unit,
     onSelect: (PortalTitle) -> Unit,
     /** OK held (or a long touch) on a title, e.g. the menu with "Zur Merkliste"; null: none. */
-    onLongPress: ((PortalTitle) -> Unit)? = null
+    onLongPress: ((PortalTitle) -> Unit)? = null,
+    /** The portal has more titles of the category; [onLoadMore] fetches them (near the end of the row). */
+    hasMore: Boolean = false,
+    onLoadMore: (() -> Unit)? = null
 ) {
     var sort by rememberSaveable(preferPopularity, stateSaver = TitleSortSaver) {
         mutableStateOf(if (preferPopularity) TitleSort.POPULARITY else TitleSort.NAME)
@@ -184,7 +187,7 @@ fun ColumnScope.TitleGrid(
         val heroWidth = maxWidth * 0.86f
         LazyColumn(
             Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 18.dp)
+            verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 10.dp)
         ) {
             if (matches.isEmpty()) item { Text(stringResource(Res.string.no_matching_titles)) }
             if (sorted.isNotEmpty()) item(key = "shelf-all") {
@@ -196,6 +199,7 @@ fun ColumnScope.TitleGrid(
                     newEpisodes = newEpisodes, onFocusRestored = onTitleFocusRestored,
                     isSaved = isSaved,
                     onLongPress = onLongPress,
+                    hasMore = hasMore, onEndReached = onLoadMore,
                     onSelect = { lastShelf = "all"; onSelect(it) }
                 )
             }
@@ -214,7 +218,7 @@ fun ColumnScope.TitleGrid(
             }
             if (popular.isNotEmpty()) item(key = "hero-popular") {
                 // Below the titles, with its heading, so it is clear what the two big cards are.
-                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(stringResource(Res.string.vod_category_popular), style = MaterialTheme.typography.titleMedium)
                 LazyRow(
                     Modifier.fillMaxWidth().height(heroHeight).focusRestorer(),
@@ -302,9 +306,16 @@ private fun TitleShelf(
     onFocusRestored: () -> Unit = {},
     isSaved: (PortalTitle) -> Boolean = { false },
     onLongPress: ((PortalTitle) -> Unit)? = null,
+    /** The portal has more titles: an arrow after the last one, and they load when the end comes near. */
+    hasMore: Boolean = false,
+    onEndReached: (() -> Unit)? = null,
     onSelect: (PortalTitle) -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+    if (hasMore && onEndReached != null) LaunchedEffect(state, titles.size) {
+        androidx.compose.runtime.snapshotFlow { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
+            .collect { last -> if (last >= titles.size - 4) onEndReached() }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (title.isNotBlank()) Text(title, style = MaterialTheme.typography.titleMedium)
         LazyRow(
             // Coming back into the row (e.g. Up from "Beliebt") lands on the title that had the focus last.
@@ -325,6 +336,12 @@ private fun TitleShelf(
                     saved = isSaved(item),
                     onSelect = { onSelect(item) }
                 )
+            }
+            // More titles follow (they load by themselves): an arrow after the last one; gone when there are no more.
+            if (hasMore) item(key = "more-titles") {
+                Box(Modifier.width(cardWidth * 0.45f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                    Text("›", style = MaterialTheme.typography.displayMedium, color = MaterialTheme.colorScheme.primary)
+                }
             }
         }
     }

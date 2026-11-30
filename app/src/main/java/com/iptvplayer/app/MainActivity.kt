@@ -10133,9 +10133,9 @@ private fun PlayerHome(
                             val filled = shelves.map { (label, cards) -> label to cards.distinctBy { it.key } }.filter { it.second.isNotEmpty() }
                             if (filled.isEmpty()) Text(stringResource(R.string.my_area_empty))
                             val cardWidth = 118.dp
-                            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 items(filled, key = { it.first }) { (label, cards) ->
-                                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                         val cardUp = ShelfHeading(label, ui.merklisteSort.takeIf { label == watchlistLabel }) { order ->
                                             ui.merklisteSort = order
                                             preferences?.edit { putString("merkliste_sort", order.name) }
@@ -10163,7 +10163,11 @@ private fun PlayerHome(
                             val baseCatalog = catalogs[section]
                             val uncategorizedSelected = !combine && group?.id == ALL_CATALOG_ITEMS
                             if (group != null) {
-                                CategoryHeading(group.name, MaterialTheme.typography.titleSmall, traktSession != null) { syncTrakt(quiet = true) }
+                                val shownCatalog = if (uncategorizedSelected) baseCatalog else groupCatalog
+                                CategoryHeading(
+                                    group.name, MaterialTheme.typography.titleSmall, traktSession != null,
+                                    count = shownCatalog?.total?.let { total -> stringResource(R.string.catalog_count, shownCatalog.titles.size, total) }
+                                ) { syncTrakt(quiet = true) }
 
                                 guideState.SaveableStateProvider("vod-${section.name}-${group.id}") {
                                     CatalogOverview(
@@ -10240,7 +10244,11 @@ private fun PlayerHome(
                 }
             } else if (vodSectionForScreen != null) {
                 val section = vodSectionForScreen
-                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    // Films and series: the loading strip (start, portals, Trakt, a category loading) sits above the
+                    // StreamWatch frame in a fixed place; below it the menu, the categories, the category name and
+                    // the posters, nothing moves.
+                    header()
                     topNavigation()
                     Row(
                         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -10286,9 +10294,6 @@ private fun PlayerHome(
                         // "Kategorien verwalten" is gone here: OK held on a category opens the same
                         // menu (also with all categories). With every category hidden the list below keeps it.
                     }
-                    // Always in its place (before it only came while loading, e.g. with every Trakt sync, and
-                    // pushed the labels and posters down): the progress strip just appears in it.
-                    header()
                     androidx.compose.runtime.CompositionLocalProvider(com.iptvplayer.shared.ui.LocalTitlePoster provides titlePosterOf) { content() }
                 }
             } else {
@@ -12047,29 +12052,27 @@ private fun CatalogOverview(
             .padding(6.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        // The loading bar keeps its place, so the posters do not move down (and get cut off) while it shows.
+        // The category's own loading strip keeps its fixed place, so the posters never move while it shows.
         Box(Modifier.fillMaxWidth().height(4.dp)) { if (loading) LinearProgressIndicator(Modifier.fillMaxWidth()) }
         if (failed) Text(
             stringResource(R.string.catalog_load_failed),
             color = MaterialTheme.colorScheme.error
         )
+        // More titles of the category load by themselves near the end of the row (an arrow after the last
+        // title shows that more follow); before, a button "Weitere Titel laden".
+        val hasMore = catalog?.nextPage != null && canLoadMore
+        val loadMore = { if (!loading) onLoadMore() }
         if (catalog == null || catalog.titles.isEmpty()) {
-            if (!loading && !failed) Text(stringResource(emptyMessage))
-            if (catalog?.nextPage != null && !loading && canLoadMore) {
-                MenuButton(stringResource(R.string.catalog_load_more), Modifier, onClick = onLoadMore)
-            }
+            // An empty first page with more to come: the next one loads right away.
+            if (hasMore) LaunchedEffect(catalog, loading) { loadMore() }
+            else if (!loading && !failed) Text(stringResource(emptyMessage))
             return@Column
-        }
-        catalog.total?.let { total ->
-            Text(stringResource(R.string.catalog_count, catalog.titles.size, total))
         }
         TitleGrid(
             catalog.titles, categoryTitle, isFavorite, isSaved, preferPopularity, newEpisodes,
-            returnTitle, focusFirstTitle, onTitleFocusRestored, onSelect, onLongPress
+            returnTitle, focusFirstTitle, onTitleFocusRestored, onSelect, onLongPress,
+            hasMore = hasMore, onLoadMore = loadMore
         )
-        if (catalog.nextPage != null && !loading && canLoadMore) {
-            MenuButton(stringResource(R.string.catalog_load_more), Modifier, onClick = onLoadMore)
-        }
     }
 }
 

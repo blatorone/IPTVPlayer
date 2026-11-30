@@ -150,9 +150,19 @@ internal fun CategoryHeading(
     title: String,
     style: androidx.compose.ui.text.TextStyle,
     traktConnected: Boolean,
+    /** "120 von 500 Titeln", beside the name (before, a line of its own that showed up while loading). */
+    count: String? = null,
     onTrakt: () -> Unit
 ) {
-    androidx.compose.material3.Text(title, style = style)
+    androidx.compose.foundation.layout.Row(
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)
+    ) {
+        androidx.compose.material3.Text(title, style = style, maxLines = 1)
+        if (count != null) androidx.compose.material3.Text(
+            count, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1
+        )
+    }
     LaunchedEffect(title, traktConnected) { if (traktConnected) onTrakt() }
 }
 

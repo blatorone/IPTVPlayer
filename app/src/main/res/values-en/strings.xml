@@ -1084,6 +1084,8 @@
     <string name="merged_variant_other">Move to another category</string>
     <string name="merged_variant_confirm">Really move “%1$s” to “%2$s”?</string>
     <string name="merged_search_channel">Search channel (jumps to it)</string>
+    <string name="merged_variant_own_here">As a channel of its own in this category</string>
+    <string name="merged_variant_own_confirm">Really move “%1$s” as a channel of its own to “%2$s”?</string>
     <string name="merged_variant_own">Keep as a channel of its own</string>
     <string name="merged_variant_auto">Restore the automatic match</string>
     <string name="merged_variant_manual">(matched by hand)</string>

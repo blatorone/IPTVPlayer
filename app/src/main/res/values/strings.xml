@@ -1125,6 +1125,8 @@
     <string name="merged_variant_other">In eine andere Kategorie verschieben</string>
     <string name="merged_variant_confirm">„%1$s“ wirklich zu „%2$s“ verschieben?</string>
     <string name="merged_search_channel">Sender suchen (springt zum Sender)</string>
+    <string name="merged_variant_own_here">Als eigenen Sender in diese Kategorie</string>
+    <string name="merged_variant_own_confirm">„%1$s“ wirklich als eigenen Sender nach „%2$s“ verschieben?</string>
     <string name="merged_variant_own">Als eigenen Sender führen</string>
     <string name="merged_variant_auto">Automatische Zuordnung wiederherstellen</string>
     <string name="merged_variant_manual">(von Hand zugeordnet)</string>

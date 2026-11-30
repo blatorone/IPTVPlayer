@@ -43,6 +43,11 @@ class VariantHomesTest {
             listOf(listOf("DE: Das Erste"), listOf("DE: Das Erste HD"), listOf("DE: ZDF")),
             names(applyVariantHomes(groups, mapOf(wrong to "")))
         )
+        // On its own into another category (the app keeps the category in the value): also split off.
+        assertEquals(
+            listOf(listOf("DE: Das Erste"), listOf("DE: Das Erste HD"), listOf("DE: ZDF")),
+            names(applyVariantHomes(groups, mapOf(wrong to "category:Sport")))
+        )
         // Nothing set: the same groups.
         assertSame(groups, applyVariantHomes(groups, emptyMap()))
     }

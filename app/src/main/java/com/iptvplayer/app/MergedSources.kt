@@ -22,6 +22,9 @@ import com.iptvplayer.shared.ui.SettingsDialog
 /** One source entry of a merged channel: what is shown, its key, and whether it was matched by hand. */
 internal class MergedEntry(val label: String, val key: String, val manual: Boolean)
 
+/** Marks an entry split off as a channel of its own into a chosen category (no entry key starts so). */
+internal const val OWN_IN_CATEGORY = "category:"
+
 /** Where a wrongly merged entry goes: a channel of the same category, or of another one. */
 private enum class EntryMove { SAME, OTHER }
 
@@ -47,6 +50,7 @@ internal fun MergedSourcesPage(
     var entryMove by remember { mutableStateOf<EntryMove?>(null) }
     var pickCategory by remember { mutableStateOf<String?>(null) }
     var entryTarget by remember { mutableStateOf<StalkerChannel?>(null) }
+    var ownInto by remember { mutableStateOf<String?>(null) }
     var moving by remember { mutableStateOf<StalkerChannel?>(null) }
     var target by remember { mutableStateOf<String?>(null) }
     var confirm by remember { mutableStateOf<Pair<String, StalkerChannel?>?>(null) }
@@ -133,6 +137,7 @@ internal fun MergedSourcesPage(
                 Text(stringResource(R.string.merged_variant_choose, shownEntry.label), style = MaterialTheme.typography.bodySmall)
                 val from = if (move == EntryMove.SAME) shownCategory else pickCategory
                 val choices = categories[from].orEmpty().filter { it != shownChannel }
+                if (move == EntryMove.OTHER && from != null) SettingRow(stringResource(R.string.merged_variant_own_here)) { ownInto = from }
                 JumpChannelList(choices, lastPick?.takeIf { it in choices } ?: choices.firstOrNull(), focus) {
                     lastPick = it
                     entryTarget = it
@@ -202,6 +207,21 @@ internal fun MergedSourcesPage(
                 }) { Text(stringResource(R.string.merged_move_yes)) }
             },
             dismissButton = { TextButton(onClick = { entryTarget = null }) { Text(stringResource(android.R.string.cancel)) } }
+        )
+    }
+    ownInto?.let { into ->
+        if (pickedEntry == null) return@let
+        AlertDialog(
+            onDismissRequest = { ownInto = null },
+            text = { Text(stringResource(R.string.merged_variant_own_confirm, pickedEntry.label, ChannelEdits.categoryLabel(into, into))) },
+            confirmButton = {
+                TextButton(onClick = {
+                    ChannelEdits.setVariantHome(pickedEntry.key, OWN_IN_CATEGORY + into)
+                    ownInto = null
+                    entryDone()
+                }) { Text(stringResource(R.string.merged_move_yes)) }
+            },
+            dismissButton = { TextButton(onClick = { ownInto = null }) { Text(stringResource(android.R.string.cancel)) } }
         )
     }
     confirm?.let { (into, before) ->
@@ -315,7 +335,10 @@ internal fun groupLiveCategories(
 ): Map<String, List<StalkerChannel>> {
     val grouped = liveGroups.keys.groupBy { channel ->
         val group = liveGroups.getValue(channel)
-        ChannelEdits.channelHomes[channel.name] ?: if (combine) categoryNames.getValue(group.description.category) else {
+        // An entry split off into another category ("Zusammengeführte Quellen") goes there.
+        group.variants.singleOrNull()?.let { ChannelEdits.variantHomes[com.iptvplayer.shared.data.variantKey(it)] }
+            ?.takeIf { it.startsWith(OWN_IN_CATEGORY) }?.removePrefix(OWN_IN_CATEGORY)
+            ?: ChannelEdits.channelHomes[channel.name] ?: if (combine) categoryNames.getValue(group.description.category) else {
             val first = group.variants.first().item
             first.value.genreName?.takeIf(String::isNotBlank)
                 ?: first.source.genres[first.value.genreId] ?: uncategorized

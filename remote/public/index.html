@@ -68,14 +68,20 @@
             </select></label>
           <label data-mode="host"><span data-i18n="source.host">Server (ohne http:// und /c)</span> <input name="host" placeholder="portal.example:8080" autocapitalize="off"></label>
           <label data-mode="custom" hidden><span data-i18n="portal.address">Portal-Adresse</span> <input name="custom" type="url" inputmode="url" placeholder="http://portal.example:8080/c/"></label>
-          <label><span data-i18n="source.macPrefix">MAC-Präfix</span>
-            <select name="prefix">
+          <!-- The MAC address in one line: prefix from the list (or six own digits), then six device digits. -->
+          <div class="field"><span data-i18n="source.macAddress">MAC-Adresse</span>
+            <div class="mac-line" id="mac-line">
+              <select name="prefix" data-prefix="none">
               <option>00:1A:78</option><option selected>00:1A:79</option><option>00:1B:78</option><option>00:1B:79</option>
               <option>00:1C:78</option><option>00:1C:79</option><option>00:2A:01</option><option>00:2A:78</option><option>00:2A:79</option>
               <option value="custom" data-i18n="source.prefixCustom">Eigener Präfix</option>
-            </select></label>
-          <label data-prefix="custom" hidden><span data-i18n="source.prefixDigits">Eigener Präfix (6 Zeichen 0–9, A–F)</span> <input name="prefixCustom" maxlength="6" autocapitalize="characters"></label>
-          <label><span data-i18n="source.macDevice">Gerätestellen (6 Zeichen 0–9, A–F)</span> <input name="device" maxlength="6" placeholder="AB12CD" autocapitalize="characters"></label>
+              </select>
+              <span class="mac-group" id="mac-own" data-prefix="custom" hidden></span>
+              <span class="mac-colon">:</span>
+              <span class="mac-group" id="mac-device"></span>
+            </div>
+            <button type="button" class="mac-back" id="mac-back" data-prefix="custom" hidden data-i18n="source.prefixList">Liste</button>
+          </div>
           <p class="hint" id="mac-preview"></p>
           <details>
             <summary data-i18n="source.more">Weitere Zugangsdaten (optional)</summary>

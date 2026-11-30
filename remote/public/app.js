@@ -729,22 +729,36 @@ function setSourceKind(kind) {
   for (const button of document.querySelectorAll("#source-kind button")) button.classList.toggle("active", button.dataset.kind === kind);
   showOnly("[data-kind-only]", "data-kind-only", kind);
 }
+// One dropdown (0–9, A–F) per digit, a colon after every second one.
+function hexDigits(container, name) {
+  for (let i = 0; i < 6; i++) {
+    if (i > 0 && i % 2 === 0) container.append(el("span", { class: "mac-colon" }, ":"));
+    const select = el("select", { name: name + i, class: "hex", "aria-label": name + " " + (i + 1) });
+    for (const digit of "0123456789ABCDEF") select.append(el("option", { value: digit }, digit));
+    container.append(select);
+  }
+}
+hexDigits($("mac-own"), "own");
+hexDigits($("mac-device"), "dev");
+const digitsOf = (name) => [0, 1, 2, 3, 4, 5].map((i) => sourceForm[name + i].value).join("");
 function stalkerMac() {
-  const prefix = sourceForm.prefix.value === "custom" ? sourceForm.prefixCustom.value : sourceForm.prefix.value;
-  const hex = (prefix + sourceForm.device.value).toUpperCase().replace(/[^0-9A-F]/g, "");
+  const prefix = sourceForm.prefix.value === "custom" ? digitsOf("own") : sourceForm.prefix.value;
+  const hex = (prefix + digitsOf("dev")).toUpperCase().replace(/[^0-9A-F]/g, "");
   return hex.length === 12 ? hex.match(/../g).join(":") : null;
 }
 function updateStalker() {
   showOnly("[data-mode]", "data-mode", sourceForm.mode.value === "custom" ? "custom" : "host");
   showOnly("[data-prefix]", "data-prefix", sourceForm.prefix.value === "custom" ? "custom" : "none");
+  $("mac-line").classList.toggle("own", sourceForm.prefix.value === "custom");
   showOnly("[data-epg]", "data-epg", sourceForm.epgMode.value);
   $("mac-preview").textContent = t("source.macPreview", stalkerMac() || "–");
 }
 for (const button of document.querySelectorAll("#source-kind button")) button.addEventListener("click", () => setSourceKind(button.dataset.kind));
-for (const name of ["mode", "prefix", "prefixCustom", "device", "epgMode"]) {
-  sourceForm[name].addEventListener("input", updateStalker);
-  sourceForm[name].addEventListener("change", updateStalker);
-}
+for (const name of ["mode", "epgMode"]) sourceForm[name].addEventListener("change", updateStalker);
+// All MAC dropdowns (prefix, own prefix, device digits) sit in one line.
+$("mac-line").addEventListener("change", updateStalker);
+// Back from the own prefix to the list.
+$("mac-back").addEventListener("click", () => { sourceForm.prefix.value = "00:1A:79"; updateStalker(); });
 updateStalker();
 
 // A link with user name and password in it (…/get.php?username=…&password=…): an Xtream account.

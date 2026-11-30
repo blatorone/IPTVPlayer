@@ -473,3 +473,12 @@ private fun wrap(value: Any?): Any? = when (value) {
     is Collection<*> -> JSONArray(value)
     else -> value.toString()
 }
+
+@OptIn(kotlinx.cinterop.ExperimentalForeignApi::class, kotlinx.cinterop.BetaInteropApi::class)
+actual suspend fun sourceText(url: String): String = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+    val data = if (url.startsWith("file://")) platform.Foundation.NSData.dataWithContentsOfFile(url.removePrefix("file://"))
+    else platform.Foundation.NSURL.URLWithString(url)?.let { platform.Foundation.NSData.dataWithContentsOfURL(it) }
+    data ?: throw PortalRequestException(0)
+    platform.Foundation.NSString.create(data = data, encoding = platform.Foundation.NSUTF8StringEncoding)?.toString()
+        ?: throw PortalRequestException(0)
+}

@@ -26,6 +26,15 @@ enum class PortalSection(val type: String, val label: StringResource) {
 }
 
 class StalkerPortal(address: String, macAddress: String) {
+    /** Stalker portal, Xtream account or M3U playlist (see OtherSources.kt). */
+    val kind = sourceKind(address)
+    private val sourceAddress = address
+    private val m3uUrl = if (kind == SourceKind.M3U) sourceTarget(address) else null
+    // Xtream: user name and password from the optional access data (read each time, they can change).
+    private val xtream: XtreamSource?
+        get() = if (kind != SourceKind.XTREAM) null else PortalLogins.of(sourceAddress, mac).let { login ->
+            XtreamSource(sourceTarget(sourceAddress).trim().trimEnd('/'), login?.login.orEmpty(), login?.password.orEmpty())
+        }
     private data class ProgrammeCache(
         val periodHours: Int,
         val fetchedAt: Long,
@@ -35,8 +44,12 @@ class StalkerPortal(address: String, macAddress: String) {
     )
 
     private val mac = normalizePortalMac(macAddress)
-    private val endpoints = endpointsFor(address.trim())
-    val sourceLabel: String = endpoints.first().let {
+    /** Address as given, for the optional access data (PortalLogins, by address and MAC). */
+    private val loginAddress = address
+    private val endpoints = endpointsFor(if (kind == SourceKind.STALKER) address.trim() else "http://127.0.0.1/c/")
+    val sourceLabel: String = if (kind != SourceKind.STALKER) {
+        runCatching { portalUriOrNull(sourceTarget(address))?.host }.getOrNull()?.takeIf { it.isNotBlank() } ?: kind.name
+    } else endpoints.first().let {
         if (it.port == -1) it.host!! else "${it.host}:${it.port}"
     }
     private var endpoint = endpoints.first()
@@ -48,7 +61,13 @@ class StalkerPortal(address: String, macAddress: String) {
     val programmeFetchedAt: Long? get() = programmeCache?.fetchedAt
 
     suspend fun openSession(): String = sessionMutex.withLock {
-        sessionToken ?: withContext(Dispatchers.IO) { authenticate() }.also { sessionToken = it }
+        sessionToken ?: withContext(Dispatchers.IO) {
+            when (kind) {
+                SourceKind.STALKER -> authenticate()
+                SourceKind.XTREAM -> { subscriptionExpiry = requireNotNull(xtream).signIn(); "xtream" }
+                SourceKind.M3U -> "m3u"
+            }
+        }.also { sessionToken = it }
     }
 
     @Volatile
@@ -56,6 +75,7 @@ class StalkerPortal(address: String, macAddress: String) {
         private set
 
     suspend fun loadSubscriptionExpiry(token: String): LocalDate? = withContext(Dispatchers.IO) {
+        if (kind != SourceKind.STALKER) return@withContext subscriptionExpiry
         subscriptionExpiry ?: sequenceOf("account_info" to "get_main_info", "stb" to "get_main_info")
             .firstNotNullOfOrNull { (type, action) ->
                 val account = try {
@@ -78,6 +98,13 @@ class StalkerPortal(address: String, macAddress: String) {
         search: String? = null
     ): PortalCatalog = withContext(Dispatchers.IO) {
         require(section != PortalSection.LIVE)
+        when (kind) {
+            SourceKind.XTREAM -> return@withContext requireNotNull(xtream).catalog(section, category).let { catalog ->
+                if (search.isNullOrBlank()) catalog else catalog.copy(titles = catalog.titles.filter { it.name.contains(search, ignoreCase = true) })
+            }
+            SourceKind.M3U -> return@withContext PortalCatalog(emptyList(), 0, null)
+            SourceKind.STALKER -> Unit
+        }
         val response = request(
             section.type, "get_ordered_list", token,
             buildMap {
@@ -122,6 +149,8 @@ class StalkerPortal(address: String, macAddress: String) {
 
     suspend fun loadCatalogGroups(section: PortalSection, token: String): List<PortalGroup> =
         withContext(Dispatchers.IO) {
+            if (kind == SourceKind.XTREAM) return@withContext requireNotNull(xtream).groups(section)
+            if (kind == SourceKind.M3U) return@withContext emptyList()
             val entries = entriesFrom(request(section.type, "get_categories", token))
             buildList {
                 for (index in 0 until entries.length()) {
@@ -135,6 +164,8 @@ class StalkerPortal(address: String, macAddress: String) {
 
     suspend fun loadSeasons(series: PortalTitle, token: String): List<PortalSeason> =
         withContext(Dispatchers.IO) {
+            if (kind == SourceKind.XTREAM) return@withContext requireNotNull(xtream).seasons(series)
+            if (kind == SourceKind.M3U) return@withContext emptyList()
             val id = series.id ?: return@withContext emptyList()
             val result = linkedMapOf<String, PortalSeason>()
             var rows = 0
@@ -209,6 +240,8 @@ class StalkerPortal(address: String, macAddress: String) {
         }
 
     suspend fun loadGenres(token: String): Map<String, String> = withContext(Dispatchers.IO) {
+        if (kind == SourceKind.XTREAM) return@withContext requireNotNull(xtream).genres()
+        if (kind == SourceKind.M3U) return@withContext M3uSource.load(requireNotNull(m3uUrl)).second
         val entries = entriesFrom(request("itv", "get_genres", token))
         buildMap {
             for (index in 0 until entries.length()) {
@@ -224,6 +257,8 @@ class StalkerPortal(address: String, macAddress: String) {
         token: String,
         onProgress: suspend (Int, Int?) -> Unit
     ): ChannelImport = withContext(Dispatchers.IO) {
+        if (kind == SourceKind.XTREAM) return@withContext ChannelImport(requireNotNull(xtream).channels())
+        if (kind == SourceKind.M3U) return@withContext ChannelImport(M3uSource.load(requireNotNull(m3uUrl)).first)
         val allChannels = try {
             streamChannels(token, onProgress)
         } catch (error: Exception) {
@@ -371,6 +406,8 @@ class StalkerPortal(address: String, macAddress: String) {
         refreshHours: Int = 6
     ): List<PortalProgramme> =
         withContext(Dispatchers.IO) {
+            if (kind == SourceKind.XTREAM) return@withContext runCatching { requireNotNull(xtream).programme(channel) }.getOrDefault(emptyList())
+            if (kind == SourceKind.M3U) return@withContext emptyList()
             val id = channel.id ?: return@withContext emptyList()
             val cached = bulkSchedules(token, periodHours, refreshHours)
             cached.byChannelId[id]?.takeIf { it.isNotEmpty() }?.let { return@withContext it }
@@ -384,7 +421,7 @@ class StalkerPortal(address: String, macAddress: String) {
 
     /** The whole guide of the portal (channel id to programmes), cached like [loadProgramme]. */
     suspend fun allProgrammes(token: String, periodHours: Int = 24, refreshHours: Int = 6): Map<String, List<PortalProgramme>> =
-        withContext(Dispatchers.IO) { bulkSchedules(token, periodHours, refreshHours).byChannelId }
+        withContext(Dispatchers.IO) { if (kind != SourceKind.STALKER) emptyMap() else bulkSchedules(token, periodHours, refreshHours).byChannelId }
 
     private suspend fun bulkSchedules(token: String, periodHours: Int, refreshHours: Int): ProgrammeCache {
         val now = currentTimeMillis()
@@ -450,7 +487,9 @@ class StalkerPortal(address: String, macAddress: String) {
     }
 
     suspend fun resolveVod(title: PortalTitle, token: String): String =
-        resolveLink("vod", requireNotNull(title.command), title.episode.orEmpty(), token)
+        // Xtream films and episodes have their link already.
+        if (kind != SourceKind.STALKER) requireNotNull(title.command)
+        else resolveLink("vod", requireNotNull(title.command), title.episode.orEmpty(), token)
 
     private suspend fun resolveLink(
         type: String,
@@ -498,7 +537,22 @@ class StalkerPortal(address: String, macAddress: String) {
                 if (token.isBlank() || token.any { it.isISOControl() }) {
                     throw PortalHandshakeException()
                 }
-                val profile = request("stb", "get_profile", token, target = candidate) as? JSONObject
+                // Optional access data (only what is filled in is sent): an account ("do_auth") and the
+                // serial number and device ids of the box the subscription is bound to.
+                val access = PortalLogins.of(loginAddress, mac)
+                if (access != null && access.login.isNotBlank()) {
+                    val auth = request(
+                        "stb", "do_auth", token, mapOf(
+                            "login" to access.login, "password" to access.password,
+                            "device_id" to access.deviceId, "device_id2" to access.deviceId2
+                        ).filterValues { it.isNotBlank() }, target = candidate
+                    )
+                    if (auth == false) throw PortalAuthenticationException()
+                }
+                val profileParameters = if (access == null) emptyMap() else mapOf(
+                    "sn" to access.serial, "device_id" to access.deviceId, "device_id2" to access.deviceId2
+                ).filterValues { it.isNotBlank() }
+                val profile = request("stb", "get_profile", token, profileParameters, target = candidate) as? JSONObject
                 if (profile?.optInt("blocked", 0) == 1 || profile?.optBoolean("blocked") == true) {
                     throw PortalAuthenticationException()
                 }

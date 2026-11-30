@@ -226,7 +226,7 @@
     <string name="first_portal_title">Set up portal</string>
     <string name="first_portal_message">Add your Stalker portal to load channels, movies and series.</string>
     <string name="edit_portal">Edit or reload Stalker portal</string>
-    <string name="saved_portal_label">Portal %1$d · %2$s</string>
+    <string name="saved_portal_label">Source %1$d · %2$s</string>
     <string name="active_portal_label">Portal %1$d · %2$s · active</string>
     <string name="refresh_all_sources">Refresh all sources</string>
     <string name="refresh_sources">Refresh individual sources</string>
@@ -725,7 +725,7 @@
     <string name="remote_epg_hours">%1$d hours</string>
     <string name="remote_epg_one_day">1 day</string>
     <string name="remote_epg_days">%1$d days</string>
-    <string name="remote_portal_label">Portal %1$d · %2$s</string>
+    <string name="remote_portal_label">Source %1$d · %2$s</string>
     <string name="portal_import_progress">Portal import: %1$d / %2$d</string>
     <string name="section_loading">Loading %1$s …</string>
     <string name="episode_provider_active">Active source for episode info: %1$s</string>
@@ -1088,4 +1088,24 @@
     <string name="autostart_fire_tv_steps">Fire TV has no settings page for this – StreamWatch grants it itself, no computer needed: 1. Settings → My Fire TV → About: press the device name 7 times (developer options appear). 2. My Fire TV → Developer options → turn on “ADB debugging”. 3. Press “Grant permission” here and confirm “Allow debugging?” with OK (best tick “Always allow from this computer”). Afterwards ADB debugging can be turned off again.</string>
     <string name="autostart_fire_tv_busy">Granting the permission … (confirm the question on the TV)</string>
     <string name="autostart_fire_tv_failed">That did not work. Is “ADB debugging” on in the developer options, and was the question on the TV confirmed?</string>
+    <string name="portal_login_more">More access data (optional)</string>
+    <string name="portal_login_hint">Only needed if your provider asks for it. Empty fields are not sent.</string>
+    <string name="portal_login_user">User name (optional)</string>
+    <string name="portal_login_password">Password (optional)</string>
+    <string name="portal_login_serial">Serial number (optional)</string>
+    <string name="portal_login_device_id">Device ID (optional)</string>
+    <string name="portal_login_device_id2">Device ID 2 (optional)</string>
+    <string name="source_kind_stalker">Stalker portal</string>
+    <string name="source_kind_xtream">Xtream</string>
+    <string name="source_kind_m3u">M3U</string>
+    <string name="xtream_hint">Server address, user name and password of your provider. A link that already contains user name and password (e.g. …/get.php?username=…&amp;password=…) is recognised and split when pasted.</string>
+    <string name="xtream_server">Server address (e.g. http://provider.tv:8080)</string>
+    <string name="xtream_user">User name</string>
+    <string name="xtream_password">Password</string>
+    <string name="m3u_url">Playlist address (URL)</string>
+    <string name="m3u_local">Choose a local playlist</string>
+    <string name="m3u_is_xtream">This link is an Xtream account – add it as Xtream (with films, series and guide)</string>
+    <string name="source_add">Add source and load</string>
+    <string name="source_local_list">Local list</string>
+    <string name="source_badge_setting">Show the source when switching channels (top right)</string>
 </resources>

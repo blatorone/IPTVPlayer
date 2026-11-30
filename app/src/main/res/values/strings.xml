@@ -226,7 +226,7 @@
     <string name="first_portal_title">Portal einrichten</string>
     <string name="first_portal_message">Füge dein Stalker-Portal hinzu, um Sender, Filme und Serien zu laden.</string>
     <string name="edit_portal">Stalker-Portal bearbeiten oder neu laden</string>
-    <string name="saved_portal_label">Portal %1$d · %2$s</string>
+    <string name="saved_portal_label">Quelle %1$d · %2$s</string>
     <string name="active_portal_label">Portal %1$d · %2$s · aktiv</string>
     <string name="refresh_all_sources">Alle Quellen aktualisieren</string>
     <string name="refresh_sources">Einzelne Quellen aktualisieren</string>
@@ -725,7 +725,7 @@
     <string name="remote_epg_hours">%1$d Stunden</string>
     <string name="remote_epg_one_day">1 Tag</string>
     <string name="remote_epg_days">%1$d Tage</string>
-    <string name="remote_portal_label">Portal %1$d · %2$s</string>
+    <string name="remote_portal_label">Quelle %1$d · %2$s</string>
     <string name="portal_import_progress">Portal-Import: %1$d / %2$d</string>
     <string name="section_loading">%1$s wird geladen …</string>
     <string name="episode_provider_active">Aktive Quelle für Folgeninfos: %1$s</string>
@@ -1129,4 +1129,24 @@
     <string name="autostart_fire_tv_steps">Fire TV hat dafür keine Einstellungsseite – StreamWatch erteilt sie sich selbst, ganz ohne Computer: 1. Einstellungen → Mein Fire TV → Info: 7-mal auf den Gerätenamen drücken (Entwickleroptionen erscheinen). 2. Mein Fire TV → Entwickleroptionen → „ADB-Debugging“ einschalten. 3. Hier „Berechtigung erteilen“ drücken und die Frage „Debugging zulassen?“ mit OK bestätigen (am besten „Immer von diesem Computer zulassen“ anhaken). Danach kann ADB-Debugging wieder aus.</string>
     <string name="autostart_fire_tv_busy">Erteile die Berechtigung … (Frage am Fernseher bestätigen)</string>
     <string name="autostart_fire_tv_failed">Das hat nicht geklappt. Ist „ADB-Debugging“ in den Entwickleroptionen eingeschaltet und wurde die Frage am Fernseher bestätigt?</string>
+    <string name="portal_login_more">Weitere Zugangsdaten (optional)</string>
+    <string name="portal_login_hint">Nur nötig, wenn dein Anbieter sie verlangt. Leer gelassene Felder werden nicht gesendet.</string>
+    <string name="portal_login_user">Benutzername (optional)</string>
+    <string name="portal_login_password">Passwort (optional)</string>
+    <string name="portal_login_serial">Seriennummer (optional)</string>
+    <string name="portal_login_device_id">Device ID (optional)</string>
+    <string name="portal_login_device_id2">Device ID 2 (optional)</string>
+    <string name="source_kind_stalker">Stalker-Portal</string>
+    <string name="source_kind_xtream">Xtream</string>
+    <string name="source_kind_m3u">M3U</string>
+    <string name="xtream_hint">Server-Adresse, Benutzername und Passwort deines Anbieters. Ein Link, in dem Benutzername und Passwort schon stecken (z. B. …/get.php?username=…&amp;password=…), wird beim Einfügen erkannt und aufgeteilt.</string>
+    <string name="xtream_server">Server-Adresse (z. B. http://anbieter.tv:8080)</string>
+    <string name="xtream_user">Benutzername</string>
+    <string name="xtream_password">Passwort</string>
+    <string name="m3u_url">Adresse der Wiedergabeliste (URL)</string>
+    <string name="m3u_local">Lokale Wiedergabeliste wählen</string>
+    <string name="m3u_is_xtream">Dieser Link ist ein Xtream-Zugang – als Xtream einbinden (mit Filmen, Serien und EPG)</string>
+    <string name="source_add">Quelle hinzufügen und laden</string>
+    <string name="source_local_list">Lokale Liste</string>
+    <string name="source_badge_setting">Quelle beim Senderwechsel anzeigen (oben rechts)</string>
 </resources>

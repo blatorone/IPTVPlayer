@@ -50,6 +50,7 @@ internal class PortalStorage(context: Context) {
     private val libraryFile = AtomicFile(File(context.noBackupFilesDir, "portal-library.v2"))
     private val metadataFile = AtomicFile(File(context.noBackupFilesDir, "metadata-token.v1"))
     private val homeAssistantFile = AtomicFile(File(context.noBackupFilesDir, "home-assistant-token.v1"))
+    private val portalLoginsFile = AtomicFile(File(context.noBackupFilesDir, "portal-logins.v1"))
     private val traktSessionFile = AtomicFile(File(context.noBackupFilesDir, "trakt-session.v1"))
     private val traktAppFile = AtomicFile(File(context.noBackupFilesDir, "trakt-app.v1"))
     /** Trakt session of a kids account that keeps its own data. */
@@ -179,6 +180,25 @@ internal class PortalStorage(context: Context) {
 
     suspend fun writeMetadataToken(token: String) = mutex.withLock {
         withContext(Dispatchers.IO) { writeEncrypted(metadataFile, token) }
+    }
+
+    /** Optional access data of the portals (account, serial number, device ids), by portal identity; encrypted. */
+    suspend fun readPortalLogins(): Map<String, PortalLogin> = mutex.withLock {
+        withContext(Dispatchers.IO) {
+            val text = readEncrypted(portalLoginsFile) ?: return@withContext emptyMap()
+            runCatching {
+                val json = org.json.JSONObject(text)
+                json.keys().asSequence().associateWith { PortalLogin.decode(json.getString(it)) }
+            }.getOrDefault(emptyMap())
+        }
+    }
+
+    suspend fun writePortalLogins(logins: Map<String, PortalLogin>) = mutex.withLock {
+        withContext(Dispatchers.IO) {
+            val kept = logins.filterValues { !it.isEmpty }
+            if (kept.isEmpty()) portalLoginsFile.delete()
+            else writeEncrypted(portalLoginsFile, org.json.JSONObject(kept.mapValues { it.value.encode() }).toString())
+        }
     }
 
     /** Home Assistant access token (smart home); encrypted like the other accounts. */

@@ -969,6 +969,7 @@ private fun PlayerHome(
     var useXmlTv by remember(preferences) { mutableStateOf(preferences?.getBoolean("xmltv_enabled", false) ?: false) }
     var epgAtStartup by remember(preferences) { mutableStateOf(preferences?.getBoolean("epg_at_startup", true) ?: true) }
     LaunchedEffect(preferences) { KeyboardSetting.automatic = preferences?.getBoolean("keyboard_auto_open", false) ?: false }
+    LaunchedEffect(preferences) { SourceBadgeSetting.shown = preferences?.getBoolean("source_badge_shown", true) ?: true }
     LaunchedEffect(preferences) {
         ui.merklisteSort = MerklisteSort.entries.firstOrNull { it.name == preferences?.getString("merkliste_sort", null) } ?: MerklisteSort.ADDED
     }
@@ -1368,6 +1369,8 @@ private fun PlayerHome(
 
     LaunchedEffect(storage) {
         AppDiagnostics.record(context, "portal_library_restore_started")
+        // Optional access data of the portals first: the portals sign in with them.
+        runCatching { storage?.readPortalLogins() }.getOrNull()?.let { PortalLogins.all = it }
         try {
             metadataClient = storage?.readMetadataToken()?.let(::TmdbClient)
         } catch (error: CancellationException) {
@@ -2299,10 +2302,19 @@ private fun PlayerHome(
             }
         } else secondarySessions.getOrPut(source.identity) { StalkerPortal(source.address, source.mac) }
 
+    // "Quelle 2 · anbieter.tv (Xtream)": the kind is named, so Stalker, Xtream and M3U can be told apart.
     fun portalName(source: SavedPortal): String {
         val index = savedSources.indexOfFirst { it.identity == source.identity }
-        val host = runCatching { java.net.URI(source.address).host }.getOrNull().orEmpty()
-        return resources.getString(R.string.saved_portal_label, index + 1, host)
+        val kind = com.iptvplayer.shared.data.sourceKind(source.address)
+        val target = com.iptvplayer.shared.data.sourceTarget(source.address)
+        val host = runCatching { java.net.URI(target).host }.getOrNull()?.takeIf { it.isNotBlank() }
+            ?: if (target.startsWith("file:")) resources.getString(R.string.source_local_list) else ""
+        val label = resources.getString(when (kind) {
+            com.iptvplayer.shared.data.SourceKind.STALKER -> R.string.source_kind_stalker
+            com.iptvplayer.shared.data.SourceKind.XTREAM -> R.string.source_kind_xtream
+            com.iptvplayer.shared.data.SourceKind.M3U -> R.string.source_kind_m3u
+        })
+        return resources.getString(R.string.saved_portal_label, index + 1, host) + " ()"
     }
 
     // The streams of a channel as in the player: portal number, quality and portal. A function of its
@@ -8344,7 +8356,7 @@ private fun PlayerHome(
                     }
                 }
             }
-            ui.playbackSourceBadge?.takeUnless { fullscreenGuidePanel == GuidePanel.DETAILS }?.let { (_, label) ->
+            ui.playbackSourceBadge?.takeUnless { fullscreenGuidePanel == GuidePanel.DETAILS || !SourceBadgeSetting.shown }?.let { (_, label) ->
                 SourceBadge(label, ui.badgeSwitchMode, Modifier.align(Alignment.TopEnd).padding(12.dp))
             }
             playbackAttempt?.takeIf { it.index > 0 && starting != null }?.let { attempt ->
@@ -9270,6 +9282,7 @@ private fun PlayerHome(
                                     }
                                 }
                                 SettingsSection.PLAYBACK -> {
+                                    SourceBadgeSettingRow(preferences)
                                     BufferSettings()
                                     TimeshiftSettings()
                                     StreamSwitchSettings()
@@ -9598,7 +9611,7 @@ private fun PlayerHome(
                             onMacChange = { mac = it },
                             onSelectExisting = { address = it.address; mac = it.mac },
                             onDismiss = { editing = false },
-                            onSubmit = ::importPortal,
+                            onSubmit = { login -> savePortalLogin(scope, storage, address.trim(), mac.trim(), login); importPortal() },
                             onRemote = ::openRemoteAccess
                         )
                         if (connecting) {
@@ -10530,10 +10543,12 @@ private fun PortalEditor(
     onMacChange: (String) -> Unit,
     onSelectExisting: (SavedPortal) -> Unit,
     onDismiss: () -> Unit,
-    onSubmit: () -> Unit,
+    onSubmit: (PortalLogin) -> Unit,
     onRemote: (() -> Unit)? = null
 ) {
     var addressMode by remember { mutableStateOf(portalAddressMode(address)) }
+    // Optional access data (user name, password, serial number, device ids) of this portal.
+    var login by remember { mutableStateOf(runCatching { PortalLogins.of(address, mac) }.getOrNull() ?: PortalLogin()) }
     var selectedSavedSource by remember { mutableStateOf<SavedPortal?>(null) }
     val initialMacHex = remember {
         runCatching { normalizePortalMac(mac).filter(Char::isLetterOrDigit) }
@@ -10607,6 +10622,18 @@ private fun PortalEditor(
                         stringResource(R.string.destination_sources),
                         style = MaterialTheme.typography.titleLarge
                     )
+                    // Stalker portal, Xtream account or M3U playlist: only the fields of that kind follow.
+                    var sourceKind by remember { mutableStateOf(com.iptvplayer.shared.data.sourceKind(address)) }
+                    SourceKindChoice(sourceKind) { sourceKind = it }
+                    if (sourceKind != com.iptvplayer.shared.data.SourceKind.STALKER) {
+                        OtherSourceEditor(sourceKind, address, mac, onKind = { sourceKind = it }) { newAddress, newMac, login ->
+                            onAddressChange(newAddress)
+                            onMacChange(newMac)
+                            onSubmit(login)
+                        }
+                        MenuButton(stringResource(android.R.string.cancel), Modifier, onClick = onDismiss)
+                        return@Column
+                    }
                     Text(stringResource(R.string.stalker_hint))
                     Box {
                         MenuButton(
@@ -10755,11 +10782,12 @@ private fun PortalEditor(
                     val macReady = addressMode == PortalAddressMode.SAVED ||
                         (!customPrefix || customPrefixInput.length == 6) &&
                         runCatching { normalizePortalMac(mac) }.isSuccess
+                    PortalLoginFields(login) { login = it }
                     MenuButton(
                         stringResource(R.string.connect_portal),
                         Modifier.fillMaxWidth(),
                         enabled = addressReady && macReady,
-                        onClick = onSubmit
+                        onClick = { onSubmit(login) }
                     )
                     onRemote?.let { MenuButton(stringResource(R.string.remote_setup_portal), Modifier.fillMaxWidth(), onClick = it) }
                     MenuButton(stringResource(android.R.string.cancel), Modifier, onClick = onDismiss)

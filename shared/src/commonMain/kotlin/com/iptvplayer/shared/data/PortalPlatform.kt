@@ -133,3 +133,9 @@ fun <K, V> MutableMap<K, V>.putIfAbsent(key: K, value: V): V? {
  * "dd.MM.yyyy" or "EEE.," (java.time.format.DateTimeFormatter on Android, NSDateFormatter on iOS).
  */
 expect fun formatLocalTime(epochSeconds: Long, pattern: String): String
+
+/**
+ * The text of an M3U list or an Xtream answer: follows redirects, reads large lists (up to 96 MB);
+ * "file://" reads a playlist kept on the device. Throws PortalRequestException for another status than 200.
+ */
+expect suspend fun sourceText(url: String): String

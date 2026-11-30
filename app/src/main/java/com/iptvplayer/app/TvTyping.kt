@@ -221,3 +221,16 @@ internal fun refocusAfterRemoval(label: String, count: Int, pending: Pair<String
     }
     return { index -> if (index == target) Modifier.focusRequester(requester) else Modifier }
 }
+
+/** Setting "Quelle beim Senderwechsel anzeigen" (Wiedergabe, default on): the source badge top right. */
+internal object SourceBadgeSetting {
+    var shown by mutableStateOf(true)
+}
+
+@Composable
+internal fun SourceBadgeSettingRow(preferences: android.content.SharedPreferences?) {
+    SettingRow(androidx.compose.ui.res.stringResource(R.string.source_badge_setting), Modifier, selected = SourceBadgeSetting.shown) {
+        SourceBadgeSetting.shown = !SourceBadgeSetting.shown
+        preferences?.edit()?.putBoolean("source_badge_shown", SourceBadgeSetting.shown)?.apply()
+    }
+}

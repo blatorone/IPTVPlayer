@@ -183,3 +183,39 @@ actual fun normalizeDecomposed(text: String): String = java.text.Normalizer.norm
 actual fun formatLocalTime(epochSeconds: Long, pattern: String): String =
     java.time.format.DateTimeFormatter.ofPattern(pattern).withZone(java.time.ZoneId.systemDefault())
         .format(java.time.Instant.ofEpochSecond(epochSeconds))
+
+actual suspend fun sourceText(url: String): String = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+    if (url.startsWith("file://")) return@withContext java.io.File(java.net.URI(url)).readText()
+    var target = url
+    repeat(6) {
+        val connection = (java.net.URL(target).openConnection() as java.net.HttpURLConnection).apply {
+            instanceFollowRedirects = false
+            connectTimeout = 15_000
+            readTimeout = 60_000
+            setRequestProperty("User-Agent", "StreamWatch")
+        }
+        try {
+            val status = connection.responseCode
+            // Redirects also between http and https (HttpURLConnection does not follow those itself).
+            if (status in 300..399) {
+                target = java.net.URL(java.net.URL(target), connection.getHeaderField("Location") ?: throw PortalRequestException(status)).toString()
+                return@repeat
+            }
+            if (status != 200) throw PortalRequestException(status)
+            return@withContext connection.inputStream.use { input ->
+                val output = ByteArrayOutputStream()
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count == -1) break
+                    check(output.size() + count <= 96 * 1024 * 1024)
+                    output.write(buffer, 0, count)
+                }
+                output.toString("UTF-8")
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
+    throw PortalRequestException(310)
+}

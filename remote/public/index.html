@@ -66,8 +66,8 @@
               <option value="https://">https://… /c</option>
               <option value="custom" data-i18n="source.modeCustom">Eigene Adresse</option>
             </select></label>
-          <label data-mode="host"><span data-i18n="source.host">Server (ohne http:// und /c)</span> <input name="host" autocapitalize="off"></label>
-          <label data-mode="custom" hidden><span data-i18n="portal.address">Portal-Adresse</span> <input name="custom" type="url" inputmode="url"></label>
+          <label data-mode="host"><span data-i18n="source.host">Server (ohne http:// und /c)</span> <input name="host" placeholder="portal.example:8080" autocapitalize="off"></label>
+          <label data-mode="custom" hidden><span data-i18n="portal.address">Portal-Adresse</span> <input name="custom" type="url" inputmode="url" placeholder="http://portal.example:8080/c/"></label>
           <!-- The MAC address in one line: prefix from the list (or six own digits), then six device digits. -->
           <div class="field"><span data-i18n="source.macAddress">MAC-Adresse</span>
             <div class="mac-line" id="mac-line">
@@ -76,9 +76,9 @@
               <option>00:1C:78</option><option>00:1C:79</option><option>00:2A:01</option><option>00:2A:78</option><option>00:2A:79</option>
               <option value="custom" data-i18n="source.prefixCustom">Eigener Präfix</option>
               </select>
-              <input name="ownPrefix" class="mac-input" data-prefix="custom" hidden maxlength="8" autocapitalize="characters" autocomplete="off" spellcheck="false">
+              <input name="ownPrefix" class="mac-input" data-prefix="custom" hidden maxlength="8" placeholder="00:1A:79" autocapitalize="characters" autocomplete="off" spellcheck="false">
               <span class="mac-colon">:</span>
-              <input name="device" class="mac-input" maxlength="8" autocapitalize="characters" autocomplete="off" spellcheck="false">
+              <input name="device" class="mac-input" maxlength="8" placeholder="AB:12:CD" autocapitalize="characters" autocomplete="off" spellcheck="false">
             </div>
             <button type="button" class="mac-back" id="mac-back" data-prefix="custom" hidden data-i18n="source.prefixList">Liste</button>
           </div>
@@ -94,12 +94,12 @@
         </div>
         <div data-kind-only="xtream" hidden>
           <p class="hint" data-i18n="source.xtreamHint">Ein Link mit Benutzername und Passwort darin (…/get.php?username=…) wird erkannt und aufgeteilt.</p>
-          <label><span data-i18n="source.server">Server-Adresse</span> <input name="server" type="url" inputmode="url"></label>
+          <label><span data-i18n="source.server">Server-Adresse</span> <input name="server" type="url" inputmode="url" placeholder="http://provider.tv:8080"></label>
           <label><span data-i18n="source.user">Benutzername</span> <input name="user" autocapitalize="off"></label>
           <label><span data-i18n="source.password">Passwort</span> <input name="password" type="password"></label>
         </div>
         <div data-kind-only="m3u" hidden>
-          <label><span data-i18n="source.playlist">Adresse der Wiedergabeliste</span> <input name="playlist" type="url" inputmode="url"></label>
+          <label><span data-i18n="source.playlist">Adresse der Wiedergabeliste</span> <input name="playlist" type="url" inputmode="url" placeholder="http://provider.tv/playlist.m3u"></label>
         </div>
         <details>
           <summary data-i18n="source.epgUa">Programm (EPG) und User-Agent (optional)</summary>

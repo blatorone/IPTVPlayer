@@ -199,3 +199,6 @@ header { flex-wrap: wrap; row-gap: 2px; }
 .mac-input { flex: none; width: 6.6em; margin: 0; padding: 10px 6px; text-align: center; letter-spacing: .04em; font-variant-numeric: tabular-nums; font-weight: 600; }
 .mac-colon { color: var(--muted); font-weight: 700; padding: 0 1px; }
 .mac-back { margin-top: 6px; padding: 6px 12px; font-size: .85rem; }
+
+/* Examples in empty fields vanish as soon as the field is tapped. */
+input:focus::placeholder { color: transparent; }

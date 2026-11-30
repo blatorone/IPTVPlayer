@@ -28,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /*
  * Start with the device (like TiviMate): when it is switched on and, optionally, when it wakes
@@ -52,8 +53,10 @@ internal object AutoStart {
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
 
-    /** May the app open itself from the background? */
-    fun allowed(context: Context): Boolean = Settings.canDrawOverlays(context)
+    /** May the app open itself from the background? Before Android 10 (e.g. Fire OS 7) always, later only
+     *  with the permission "Über anderen Apps einblenden". */
+    fun allowed(context: Context): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || Settings.canDrawOverlays(context)
 
     /** Fire TV has no settings page for that permission (only a placeholder). */
     fun fireTv(context: Context): Boolean = context.packageManager.hasSystemFeature("amazon.hardware.fire_tv")
@@ -62,6 +65,25 @@ internal object AutoStart {
     fun permissionIntent(context: Context) =
         Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:${context.packageName}".toUri())
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    /**
+     * Fire OS 8 has no settings page for the permission: StreamWatch grants it itself through the
+     * device's own network ADB ("ADB-Debugging" in the developer options), no computer needed. The
+     * device asks once whether to allow it; the key is kept, so it is not asked again.
+     */
+    suspend fun grantWithAdb(context: Context): Result<Unit> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        runCatching {
+            val directory = java.io.File(context.filesDir, "adb").apply { mkdirs() }
+            val private = java.io.File(directory, "adbkey")
+            val public = java.io.File(directory, "adbkey.pub")
+            if (!private.exists() || !public.exists()) dadb.AdbKeyPair.generate(private, public)
+            dadb.Dadb.create("127.0.0.1", 5555, dadb.AdbKeyPair.read(private, public)).use { adb ->
+                val reply = adb.shell("appops set ${context.packageName} SYSTEM_ALERT_WINDOW allow")
+                check(reply.exitCode == 0) { reply.allOutput }
+            }
+            check(Settings.canDrawOverlays(context))
+        }
+    }
 
     /** Starts or stops the wake listener to match the setting. */
     fun sync(context: Context) {
@@ -81,9 +103,11 @@ internal object AutoStart {
     }
 }
 
-/** Device switched on: open StreamWatch and/or start the wake listener. */
+/** Device switched on (or StreamWatch updated): open StreamWatch and/or start the wake listener. */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        // Updated: Android stopped the wake listener; it starts again without opening StreamWatch.
+        if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) { AutoStart.sync(context); return }
         if (intent.action !in BOOT_ACTIONS) return
         AutoStart.sync(context)
         if (AutoStart.onBoot(context)) AutoStart.open(context)
@@ -152,18 +176,25 @@ internal fun AutoStartSettings() {
             delay(1_500)
         }
     }
+    // Switched on without the permission: the system page opens at once (one "Erlauben" there is enough;
+    // Android lets no app grant it itself, apps from the Play Store often get it automatically).
+    fun askPermission() {
+        if (!AutoStart.allowed(context) && !AutoStart.fireTv(context)) runCatching { context.startActivity(AutoStart.permissionIntent(context)) }
+    }
     SettingRow(stringResource(R.string.autostart_boot), selected = boot) {
         boot = !boot
         AutoStart.set(context, boot = boot)
+        if (boot) askPermission()
     }
     SettingRow(stringResource(R.string.autostart_wake), selected = wake) {
         wake = !wake
         AutoStart.set(context, wake = wake)
+        if (wake) askPermission()
     }
     if ((boot || wake) && !allowed) {
         Text(stringResource(R.string.autostart_permission_missing), color = MaterialTheme.colorScheme.error,
             style = MaterialTheme.typography.bodySmall)
-        if (AutoStart.fireTv(context)) Text(stringResource(R.string.autostart_fire_tv), style = MaterialTheme.typography.bodySmall)
+        if (AutoStart.fireTv(context)) FireTvPermission()
         else SettingRow(stringResource(R.string.autostart_permission)) {
             runCatching { context.startActivity(AutoStart.permissionIntent(context)) }
         }
@@ -180,4 +211,23 @@ internal fun autoStartRemoteEntries(context: Context, section: String): List<Rem
         add(RemoteEntry.Info("autostart.permission", section, context.getString(R.string.autostart_permission_missing),
             if (AutoStart.fireTv(context)) context.getString(R.string.autostart_fire_tv) else context.getString(R.string.autostart_permission_device)))
     }
+}
+
+/** Fire TV: the steps for the permission without a computer, and the button that grants it. */
+@Composable
+private fun FireTvPermission() {
+    val context = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf<String?>(null) }
+    Text(stringResource(R.string.autostart_fire_tv_steps), style = MaterialTheme.typography.bodySmall)
+    SettingRow(stringResource(if (busy) R.string.autostart_fire_tv_busy else R.string.autostart_permission), enabled = !busy) {
+        busy = true
+        failed = null
+        scope.launch {
+            AutoStart.grantWithAdb(context).onFailure { failed = context.getString(R.string.autostart_fire_tv_failed) }
+            busy = false
+        }
+    }
+    failed?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
 }

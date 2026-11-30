@@ -1,5 +1,16 @@
 # Änderungen
 
+## 2.0.6
+
+- Start beim Einschalten/Aufwecken: Wird einer der beiden Schalter eingeschaltet und fehlt die Berechtigung „Über anderen Apps einblenden“, öffnet sich die Systemseite sofort (dort einmal „Erlauben“ – Android lässt keine App sie selbst setzen; sie bleibt über alle Updates). Geräte bis Android 9 (z. B. Fire OS 7) brauchen sie gar nicht mehr. Fire TV mit Fire OS 8 (keine Einstellungsseite dafür): StreamWatch erteilt sie sich selbst über „ADB-Debugging“ des Geräts – ohne Computer, mit Anleitung in den Einstellungen. Nach jedem Update von StreamWatch hielt Android den Wächter fürs Aufwecken an, bis die App einmal geöffnet wurde – nach einem Update startete StreamWatch beim Aufwecken also nicht. Jetzt läuft er nach einem Update von selbst wieder an.
+- Einstellungen → Quellen → „Zusammengeführte Quellen“ (bei zusammengeführten Quellen): alle Kategorien mit ihren Sendern. OK auf einen Sender zeigt, aus welchen Portalen er stammt – mit dem Namen dort und dem Länderkürzel. Lange drücken verschiebt ihn: Kategorie wählen, dann den Sender, vor den er soll (oder „Ans Ende“), bestätigen – die Zuordnung bleibt auch nach dem Neuladen.
+- Programmführer: Im Menü eines Senders (OK lange drücken) gibt es „Umbenennen“ und „In Kategorie verschieben“ – auch in eine neue Kategorie („Neue Kategorie erstellen und einfügen“). Im Menü einer Kategorie „Umbenennen“ und „Neue Kategorie erstellen“; eine leere eigene Kategorie zeigt „+ Sender hinzufügen“.
+- Filme und Serien: Kategorien lassen sich jetzt auch umbenennen (OK lange auf die Kategorie).
+- Live-TV-Favoriten: Im Sender-Menü „Zu Favoriten hinzufügen“ – die Kategorie „Favoriten“ entsteht dabei (ganz oben), der Sender wird nur kopiert und bleibt in seiner Kategorie. In den Favoriten lässt er sich verschieben und mit „Aus Favoriten entfernen“ wieder herausnehmen. Beim Erstellen einer Kategorie wird auch „Favoriten erstellen“ angeboten, solange es keine gibt.
+- „Zusammengeführte Quellen“: Zurück geht Schritt für Schritt (Herkunft → Sender → Kategorien → Quellen).
+- Kategorie-Menü (Live-TV): „Kategorie löschen“ – für eigene Kategorien, die Favoriten und Kategorien ohne Sender, mit Rückfrage. Die Sender einer gelöschten eigenen Kategorie kommen zurück in ihre ursprüngliche Kategorie.
+- Verschieben (Sender und Kategorien, auch bei Filmen und Serien): Die Pfeiltasten verschieben jetzt immer, egal wo der Fokus gerade ist – vorher ging das nur einmal, danach musste die Kategorie neu geöffnet werden. Gedrückt halten verschiebt schnell und flüssig weiter, OK oder Zurück beendet das Verschieben.
+
 ## 2.0.5
 
 - Filme und Serien: Die Poster fehlten wieder, solange TMDB, Trakt oder TVmaze noch suchten (und die Suchen warteten aufeinander). Jetzt zeigt jede Karte sofort ein Bild – erst das des Portals, und sobald TMDB, dann Trakt, dann TVmaze eins gefunden haben, deren. Jeder Dienst hat seine eigene Warteschlange, so geht es deutlich schneller. Die Bilder der Folgen bleiben, wie sie sind.

@@ -33,6 +33,25 @@ object ChannelEdits {
     var epgNames by mutableStateOf<Map<String, String>>(emptyMap())
         private set
 
+    /** Own names: channels by their name, categories by their name (Live-TV) or "SECTION:id" (films, series). */
+    var channelNames by mutableStateOf<Map<String, String>>(emptyMap())
+        private set
+    var categoryNames by mutableStateOf<Map<String, String>>(emptyMap())
+        private set
+    /** A channel put into another category by hand (channel name to category name); kept after reloading. */
+    var channelHomes by mutableStateOf<Map<String, String>>(emptyMap())
+        private set
+    /** The favourites (Live-TV): copies of channels, which stay in their own categories too. */
+    var favorites by mutableStateOf<List<String>>(emptyList())
+        private set
+    /** Name of the favourites category (set when it is created), null while there is none. */
+    var favoritesCategory by mutableStateOf<String?>(null)
+        private set
+
+    /** Own Live-TV categories (also empty ones, which offer "+" to add channels). */
+    var customCategories by mutableStateOf<List<String>>(emptyList())
+        private set
+
     /** The channel whose menu is open. */
     var menu by mutableStateOf<StalkerChannel?>(null)
 
@@ -58,6 +77,108 @@ object ChannelEdits {
             val json = JSONObject(store.getString("epg_names", null) ?: "{}")
             json.keys().asSequence().associateWith { json.getString(it) }
         }.getOrDefault(emptyMap())
+        channelNames = readMap(store, "channel_renames")
+        categoryNames = readMap(store, "category_renames")
+        channelHomes = readMap(store, "channel_homes")
+        favorites = readList(store, "channel_favorites")
+        favoritesCategory = store.getString("favorites_category", null)
+        customCategories = runCatching {
+            val list = JSONObject("{\"list\":" + (store.getString("custom_categories", null) ?: "[]") + "}").getJSONArray("list")
+            List(list.length()) { list.getString(it) }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun readMap(store: KeyValueStore, key: String): Map<String, String> = runCatching {
+        val json = JSONObject(store.getString(key, null) ?: "{}")
+        json.keys().asSequence().associateWith { json.getString(it) }
+    }.getOrDefault(emptyMap())
+
+    private fun readList(store: KeyValueStore, key: String): List<String> = runCatching {
+        val list = JSONObject("{\"list\":" + (store.getString(key, null) ?: "[]") + "}").getJSONArray("list")
+        List(list.length()) { list.getString(it) }
+    }.getOrDefault(emptyList())
+
+    /** Creates the favourites category ([name]: its name in the app language) if there is none yet. */
+    fun createFavorites(name: String): String {
+        favoritesCategory?.let { return it }
+        favoritesCategory = name
+        prefs?.edit { putString("favorites_category", name) }
+        return name
+    }
+
+    /** Copies a channel into the favourites (created if needed); it stays in its own category. */
+    fun addFavorite(channel: StalkerChannel, name: String) {
+        createFavorites(name)
+        if (channel.name in favorites) return
+        favorites = favorites + channel.name
+        prefs?.edit { putString("channel_favorites", JSONArray(favorites).toString()) }
+    }
+
+    fun removeFavorite(channel: StalkerChannel) {
+        favorites = favorites - channel.name
+        prefs?.edit { putString("channel_favorites", JSONArray(favorites).toString()) }
+    }
+
+    /** The name a channel shows (own name, else its own). */
+    fun label(channel: StalkerChannel): String = channelNames[channel.name] ?: channel.name
+
+    /** The name a category shows; [key] is its name (Live-TV) or "SECTION:id". */
+    fun categoryLabel(key: String, name: String): String = categoryNames[key] ?: name
+
+    fun renameChannel(channel: StalkerChannel, name: String?) {
+        val value = name?.trim()?.takeIf { it.isNotEmpty() && it != channel.name }
+        channelNames = if (value == null) channelNames - channel.name else channelNames + (channel.name to value)
+        prefs?.edit { putString("channel_renames", JSONObject(channelNames).toString()) }
+    }
+
+    fun renameCategory(key: String, original: String, name: String?) {
+        val value = name?.trim()?.takeIf { it.isNotEmpty() && it != original }
+        categoryNames = if (value == null) categoryNames - key else categoryNames + (key to value)
+        prefs?.edit { putString("category_renames", JSONObject(categoryNames).toString()) }
+    }
+
+    /** Puts a channel into a category (Live-TV); [before]: the channel it goes in front of, null = at the end. */
+    fun moveToCategory(channel: StalkerChannel, category: String, categoryChannels: List<StalkerChannel>, before: StalkerChannel?) {
+        channelHomes = channelHomes + (channel.name to category)
+        prefs?.edit { putString("channel_homes", JSONObject(channelHomes).toString()) }
+        val names = arrange(category, categoryChannels, true).map { it.name }.filter { it != channel.name }.distinct()
+        val at = before?.let { names.indexOf(it.name) }?.takeIf { it >= 0 } ?: names.size
+        orders = orders + (category to (names.take(at) + channel.name + names.drop(at)))
+        prefs?.edit { putString("channel_orders", JSONObject(orders.mapValues { JSONArray(it.value) }).toString()) }
+    }
+
+    /** Deletes an own category (its channels go back to their original category) or the favourites (only copies). */
+    fun deleteCategory(name: String) {
+        if (name == favoritesCategory) {
+            favoritesCategory = null
+            favorites = emptyList()
+            prefs?.edit {
+                remove("favorites_category")
+                putString("channel_favorites", "[]")
+            }
+        } else {
+            customCategories = customCategories - name
+            channelHomes = channelHomes.filterValues { it != name }
+            prefs?.edit {
+                putString("custom_categories", JSONArray(customCategories).toString())
+                putString("channel_homes", JSONObject(channelHomes).toString())
+            }
+        }
+        orders = orders - name
+        categoryNames = categoryNames - name
+        prefs?.edit {
+            putString("channel_orders", JSONObject(orders.mapValues { JSONArray(it.value) }).toString())
+            putString("category_renames", JSONObject(categoryNames).toString())
+        }
+    }
+
+    fun addCategory(name: String): String? {
+        val value = name.trim().takeIf { it.isNotEmpty() } ?: return null
+        if (value !in customCategories) {
+            customCategories = customCategories + value
+            prefs?.edit { putString("custom_categories", JSONArray(customCategories).toString()) }
+        }
+        return value
     }
 
     fun isHidden(channel: StalkerChannel) = channel.name in hidden

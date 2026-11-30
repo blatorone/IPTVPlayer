@@ -156,7 +156,7 @@ fun FullscreenChannelList(
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             val number = if (appearance.showNumbers) "${channel.number ?: index + 1}  " else ""
                             Text(
-                                number + channel.name,
+                                number + ChannelEdits.label(channel),
                                 style = MaterialTheme.typography.labelLarge,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis
                             )

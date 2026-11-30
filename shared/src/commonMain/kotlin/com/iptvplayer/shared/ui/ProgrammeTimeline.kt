@@ -361,7 +361,7 @@ fun ProgrammeTimeline(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (programme != null) {
-                        Text(channel.name)
+                        Text(ChannelEdits.label(channel))
                         programme.startSeconds?.let { from ->
                             val time = listOfNotNull(guideTime(from), programme.endSeconds?.let(::guideTime))
                             Text(time.joinToString(" – "))
@@ -440,7 +440,7 @@ private fun GuideChannelCell(
             Modifier.width(if (compact) 22.dp else 28.dp).height(if (compact) 18.dp else 24.dp)
         )
         Text(
-            if (hidden) stringResource(Res.string.hidden_category_label, channel.name) else channel.name,
+            if (hidden) stringResource(Res.string.hidden_category_label, ChannelEdits.label(channel)) else ChannelEdits.label(channel),
             Modifier.weight(1f).then(if (hidden) Modifier.alpha(0.55f) else Modifier),
             style = (if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium)
                 .scaled(appearance.textSize.factor),

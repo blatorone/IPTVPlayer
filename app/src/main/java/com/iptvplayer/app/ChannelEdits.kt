@@ -55,7 +55,10 @@ internal fun ChannelMenuDialog(
     channel: StalkerChannel, guideName: String, categoryChannels: List<StalkerChannel>,
     suggestions: suspend () -> List<EpgSuggestion> = { emptyList() }, 
     /** Loads the guide anew (like "Jetzt aktualisieren" in the settings), or null when not offered. */
-    onRefreshEpg: (() -> Unit)? = null, onDismiss: () -> Unit
+    onRefreshEpg: (() -> Unit)? = null, 
+    /** The Live-TV categories (also own ones) and the channels of one, for "In Kategorie verschieben". */
+    categories: List<String> = emptyList(), channelsOf: (String) -> List<StalkerChannel> = { emptyList() },
+    onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
     var page by remember { androidx.compose.runtime.mutableIntStateOf(0) }
@@ -70,6 +73,16 @@ internal fun ChannelMenuDialog(
                     showMoveHint(context, true)
                 }
                 SettingRow(stringResource(R.string.edit_visibility)) { page = 1 }
+                val favoritesName = stringResource(R.string.channel_favorites)
+                if (channel.name in ChannelEdits.favorites) SettingRow(stringResource(R.string.favorites_remove)) {
+                    ChannelEdits.removeFavorite(channel)
+                    onDismiss()
+                } else SettingRow(stringResource(R.string.favorites_add)) {
+                    ChannelEdits.addFavorite(channel, favoritesName)
+                    onDismiss()
+                }
+                SettingRow(stringResource(R.string.rename)) { page = 6 }
+                if (categories.isNotEmpty()) SettingRow(stringResource(R.string.move_to_category)) { page = 7 }
                 SettingRow(stringResource(R.string.epg_name_edit)) { page = 2 }
                 if (onRefreshEpg != null) SettingRow(stringResource(R.string.channel_epg_refresh)) {
                     onRefreshEpg()
@@ -119,6 +132,41 @@ internal fun ChannelMenuDialog(
                     onDismiss()
                 }
                 SettingRow(stringResource(R.string.epg_name_from_source)) { page = 5 }
+            }
+            6 -> NamePage(
+                ChannelEdits.label(channel), stringResource(R.string.rename_name), first,
+                onReset = if (channel.name in ChannelEdits.channelNames) ({ ChannelEdits.renameChannel(channel, null); onDismiss() }) else null
+            ) { ChannelEdits.renameChannel(channel, it); onDismiss() }
+            // Into another category (also an own one), at its end; or into a new category.
+            7 -> {
+                SettingRow(stringResource(R.string.new_category_insert), Modifier.focusRequester(first)) { page = 8 }
+                categories.forEach { target ->
+                    SettingRow(ChannelEdits.categoryLabel(target, target)) {
+                        // Into the favourites only a copy; elsewhere the channel moves.
+                        if (target == ChannelEdits.favoritesCategory) ChannelEdits.addFavorite(channel, target)
+                        else ChannelEdits.moveToCategory(channel, target, channelsOf(target), null)
+                        onDismiss()
+                    }
+                }
+            }
+            8 -> {
+                val favoritesName = stringResource(R.string.channel_favorites)
+                if (ChannelEdits.favoritesCategory == null) SettingRow(stringResource(R.string.favorites_create)) {
+                    ChannelEdits.addFavorite(channel, favoritesName)
+                    onDismiss()
+                }
+                NewCategoryPage(first) { typed ->
+                    ChannelEdits.addCategory(typed)?.let { created ->
+                        ChannelEdits.moveToCategory(channel, created, channelsOf(created), null)
+                    }
+                    onDismiss()
+                }
+            }
+            9 -> NamePage("", stringResource(R.string.new_category_name), first, onReset = null) { typed ->
+                ChannelEdits.addCategory(typed)?.let { created ->
+                    ChannelEdits.moveToCategory(channel, created, channelsOf(created), null)
+                }
+                onDismiss()
             }
             5 -> {
                 // The real guides of the source, each with the show running now; the same guide
@@ -198,6 +246,14 @@ internal fun CategoryActionDialog(
     onHidden: (Set<String>, Boolean) -> Unit,
     locked: Boolean,
     onToggleLock: (() -> Unit)?,
+    /** Key of its own name (Live-TV: the name, films and series: "SECTION:id"); null: no renaming. */
+    renameKey: String? = null,
+    /** Live-TV: an own, still empty category (it offers "+" to add channels). */
+    onNewCategory: ((String) -> Unit)? = null,
+    /** Live-TV: the name of the favourites, offered while there are none yet. */
+    favoritesName: String? = null,
+    /** Live-TV: delete the category (own ones, the favourites, or empty ones); null: not offered. */
+    onDelete: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -212,6 +268,9 @@ internal fun CategoryActionDialog(
                 showMoveHint(context, vertical)
             }
             SettingRow(stringResource(R.string.edit_visibility)) { page = 1 }
+            if (renameKey != null) SettingRow(stringResource(R.string.rename)) { page = 4 }
+            if (onNewCategory != null) SettingRow(stringResource(R.string.new_category)) { page = 5 }
+            if (onDelete != null) SettingRow(stringResource(R.string.category_delete)) { page = 6 }
             onToggleLock?.let { toggle ->
                 SettingRow(stringResource(if (locked) R.string.category_unlock else R.string.category_lock)) {
                     onDismiss()
@@ -223,6 +282,19 @@ internal fun CategoryActionDialog(
             SettingRow(stringResource(R.string.visibility_all_categories)) { page = 3 }
         } else if (page == 3) {
             VisibilityList(allGroups, first, isShown = { !isHidden(it) }) { ids, show -> onHidden(ids, !show) }
+        } else if (page == 6 && onDelete != null) {
+            Text(stringResource(R.string.category_delete_question, name), style = MaterialTheme.typography.bodyMedium)
+            SettingRow(stringResource(R.string.category_delete), Modifier.focusRequester(first)) { onDelete(); onDismiss() }
+        } else if (page == 5 && onNewCategory != null) {
+            if (favoritesName != null && ChannelEdits.favoritesCategory == null) {
+                SettingRow(stringResource(R.string.favorites_create)) { ChannelEdits.createFavorites(favoritesName); onDismiss() }
+            }
+            NamePage("", stringResource(R.string.new_category_name), first, onReset = null) { onNewCategory(it); onDismiss() }
+        } else if (page == 4 && renameKey != null) {
+            NamePage(
+                ChannelEdits.categoryNames[renameKey] ?: name, stringResource(R.string.rename_name), first,
+                onReset = if (renameKey in ChannelEdits.categoryNames) ({ ChannelEdits.renameCategory(renameKey, name, null); onDismiss() }) else null
+            ) { ChannelEdits.renameCategory(renameKey, name, it); onDismiss() }
         } else {
             val hidden = isHidden(id)
             SettingRow(stringResource(R.string.show_categories), Modifier.focusRequester(first), selected = !hidden) {
@@ -337,3 +409,25 @@ internal fun encodeChannels(category: String, channels: List<StalkerChannel>, gu
             }
         })
     }
+
+/** The name field of a new category. */
+@Composable
+internal fun NewCategoryPage(first: FocusRequester, onSave: (String) -> Unit) =
+    NamePage("", stringResource(R.string.new_category_name), first, onReset = null, onSave = onSave)
+
+/** A page with a name field (rename, new category): save, and optionally back to the original name. */
+@Composable
+internal fun NamePage(initial: String, label: String, first: FocusRequester, onReset: (() -> Unit)?, onSave: (String) -> Unit) {
+    var name by remember { mutableStateOf(initial) }
+    TvTyping(Modifier.fillMaxWidth().then(if (KeyboardSetting.automatic) Modifier else Modifier.focusRequester(first))) {
+        OutlinedTextField(
+            value = name, onValueChange = { name = it.take(80) }, singleLine = true,
+            label = { Text(label) },
+            keyboardActions = KeyboardActions { finish() },
+            modifier = fieldModifier
+        )
+    }
+    SettingRow(stringResource(R.string.rename_save), if (KeyboardSetting.automatic) Modifier.focusRequester(first) else Modifier,
+        enabled = name.isNotBlank()) { onSave(name) }
+    if (onReset != null) SettingRow(stringResource(R.string.rename_reset)) { onReset() }
+}

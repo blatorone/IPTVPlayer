@@ -192,6 +192,8 @@ class MainActivity : ComponentActivity() {
     private var screenBackAction: ((Boolean) -> Boolean)? = null
     private var playbackInputAction: (() -> Unit)? = null
     private var promptInputAction: ((android.view.KeyEvent) -> Boolean)? = null
+    /** Moving a channel or a category: the arrow keys move it, wherever the focus is. */
+    private var moveInputAction: ((android.view.KeyEvent) -> Boolean)? = null
     private var consumedLongBack = false
     @Volatile private var keySoundsEnabled = false
 
@@ -220,6 +222,7 @@ class MainActivity : ComponentActivity() {
         // Modal playback prompts own the remote while visible, before PlayerView or
         // Compose can route directional keys to the guide/list behind the prompt.
         if (promptInputAction?.invoke(event) == true) return true
+        if (moveInputAction?.invoke(event) == true) return true
         // Learned keys of the remote (and "Taste lernen" itself).
         if (KeyMap.dispatch(event)) return true
         if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0) playbackInputAction?.invoke()
@@ -352,6 +355,7 @@ class MainActivity : ComponentActivity() {
                     registerScreenBack = { screenBackAction = it },
                     registerPlaybackInput = { playbackInputAction = it },
                     registerPromptInput = { promptInputAction = it },
+                    registerMoveInput = { moveInputAction = it },
                     registerKeySounds = { keySoundsEnabled = it },
                     onExit = ::finish,
                     onFullscreen = { fullscreen ->
@@ -767,6 +771,7 @@ private class PlayerHomeFlags {
     var termsOpen by mutableStateOf<Boolean>(false)
     var whatsNewOpen by mutableStateOf<Boolean>(false)
     var languageOpen by mutableStateOf<Boolean>(false)
+    var mergedSourcesOpen by mutableStateOf(false)
     var profilePickerOpen by mutableStateOf<Boolean>(false)
     var profileStartChecked by mutableStateOf<Boolean>(false)
     var kidsNameDialog by mutableStateOf<Boolean>(false)
@@ -833,6 +838,7 @@ private fun PlayerHome(
     registerScreenBack: ((((Boolean) -> Boolean)?) -> Unit) = {},
     registerPlaybackInput: (((() -> Unit)?) -> Unit) = {},
     registerPromptInput: ((((android.view.KeyEvent) -> Boolean)?) -> Unit) = {},
+    registerMoveInput: ((((android.view.KeyEvent) -> Boolean)?) -> Unit) = {},
     registerKeySounds: (Boolean) -> Unit = {},
     onExit: () -> Unit = {},
     onAccountChange: (kids: Boolean) -> Unit = {},
@@ -2199,27 +2205,20 @@ private fun PlayerHome(
     val liveVariants = remember(liveGroups) {
         liveGroups.mapValues { (_, group) -> group.variants.map { it.item } }
     }
-    val allLiveCategories = remember(liveGroups, categoryNames, combine, uncategorized) {
-        liveGroups.keys.groupBy { channel ->
-            val group = liveGroups.getValue(channel)
-            if (combine) categoryNames.getValue(group.description.category) else {
-                val first = group.variants.first().item
-                first.value.genreName?.takeIf(String::isNotBlank)
-                    ?: first.source.genres[first.value.genreId] ?: uncategorized
-            }
-        }
+    // A channel put into another category by hand (channel menu, "Zusammengeführte Quellen") stays there.
+    val allLiveCategories = remember(liveGroups, categoryNames, combine, uncategorized, ChannelEdits.channelHomes, ChannelEdits.customCategories,
+        ChannelEdits.favorites, ChannelEdits.favoritesCategory) {
+        groupLiveCategories(liveGroups, combine, categoryNames, uncategorized)
     }
     // With the viewer's own channel order and hidden channels (channel menu, long press OK).
-    val liveCategories = remember(allLiveCategories, liveGroups, countries, ChannelEdits.orders, ChannelEdits.hidden, ui.showHiddenCategories) {
-        allLiveCategories.mapValues { (category, items) ->
-            ChannelEdits.arrange(category, if (countries.isEmpty()) items else items.filter {
-                liveGroups.getValue(it).description.country in countries
-            }, ui.showHiddenCategories)
-        }.filterValues { it.isNotEmpty() }
+    val liveCategories = remember(allLiveCategories, liveGroups, countries, ChannelEdits.orders, ChannelEdits.hidden, ui.showHiddenCategories, ChannelEdits.customCategories) {
+        arrangeLiveCategories(allLiveCategories, liveGroups, countries, ui.showHiddenCategories)
     }
     // Channel menu "Verschieben": one step among the shown channels of its category.
+    // The open category first: a favourite is in two categories (the favourites and its own).
     fun moveChannel(channel: StalkerChannel, up: Boolean) {
-        val entry = allLiveCategories.entries.firstOrNull { channel in it.value } ?: return
+        val entry = allLiveCategories.entries.firstOrNull { it.key == category && channel in it.value }
+            ?: allLiveCategories.entries.firstOrNull { it.key != ChannelEdits.favoritesCategory && channel in it.value } ?: return
         ChannelEdits.move(entry.key, entry.value, liveCategories[entry.key].orEmpty(), channel, up)
     }
     // Read through this holder where a callback may outlive the composition that created it
@@ -5804,7 +5803,7 @@ private fun PlayerHome(
     val mainMenuOpen = isMainMenuOpen()
     LaunchedEffect(mainMenuOpen) { if (!mainMenuOpen) lastBack = 0L }
     fun settingsPageOpen() = SmartHomePages.open || ui.epgSettingsOpen || ui.episodeSettingsOpen || ui.controlSettingsOpen || ui.touchSettingsOpen ||
-        ui.metadataSettingsOpen || ui.traktSettingsOpen || ui.kidsProtectionOpen || ui.termsOpen || ui.whatsNewOpen || ui.languageOpen || ui.guideAppearancePage != null || ui.remoteAccessOpen || ui.accentPaletteOpen
+        ui.metadataSettingsOpen || ui.traktSettingsOpen || ui.kidsProtectionOpen || ui.termsOpen || ui.whatsNewOpen || ui.languageOpen || ui.mergedSourcesOpen || ui.guideAppearancePage != null || ui.remoteAccessOpen || ui.accentPaletteOpen
     fun openSettingsPage(open: () -> Unit) {
         ui.settingsPageOpenedAt = SystemClock.elapsedRealtime()
         open()
@@ -5832,6 +5831,7 @@ private fun PlayerHome(
         ui.termsOpen = false
         ui.whatsNewOpen = false
         ui.languageOpen = false
+        ui.mergedSourcesOpen = false
         ui.guideAppearancePage = null
         ui.remoteAccessOpen = false
         ui.accentPaletteOpen = false
@@ -6261,6 +6261,47 @@ private fun PlayerHome(
             ui.traktSyncRequested = true
         }
     })
+    // Moving a channel or a category ("Verschieben"): the arrow keys move it at the Activity, wherever the
+    // focus is. Before, the keys went to the moved entry only; after a step the focus could slip off it,
+    // so it moved once and the category had to be opened again. A held key repeats quickly. OK or Back ends.
+    val moveKey by rememberUpdatedState<(android.view.KeyEvent) -> Boolean>({ event ->
+        val channelName = ChannelEdits.moving
+        val movingCategory = ChannelEdits.movingCategory
+        if (channelName == null && movingCategory == null) false else when (event.keyCode) {
+            android.view.KeyEvent.KEYCODE_DPAD_UP, android.view.KeyEvent.KEYCODE_DPAD_DOWN,
+            android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                if (event.action == android.view.KeyEvent.ACTION_DOWN) {
+                    val up = event.keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP || event.keyCode == android.view.KeyEvent.KEYCODE_DPAD_LEFT
+                    if (channelName != null) {
+                        liveCategories.values.flatten().firstOrNull { it.name == channelName }?.let { moveChannel(it, up) }
+                    } else if (movingCategory != null) {
+                        val (section, id) = movingCategory
+                        val shown = if (section == PortalSection.LIVE) withCategoryOrder(
+                            PortalSection.LIVE,
+                            liveCategories.keys.filter { visibleCategory(PortalSection.LIVE, it, it) }.sortedBy { categoryNames.values.indexOf(it) }
+                        ) { it } else withCategoryOrder(
+                            section, defaultVodCategoryOrder(section).filter { visibleCategory(section, it.id, it.name, it.country) }
+                        ) { it.id }.map { it.id }
+                        moveCategoryStep(section, id, up, shown)
+                    }
+                }
+                true
+            }
+            android.view.KeyEvent.KEYCODE_DPAD_CENTER, android.view.KeyEvent.KEYCODE_ENTER,
+            android.view.KeyEvent.KEYCODE_NUMPAD_ENTER, android.view.KeyEvent.KEYCODE_BACK, android.view.KeyEvent.KEYCODE_ESCAPE -> {
+                if (event.action == android.view.KeyEvent.ACTION_UP) {
+                    ChannelEdits.moving = null
+                    ChannelEdits.movingCategory = null
+                }
+                true
+            }
+            else -> true
+        }
+    })
+    DisposableEffect(Unit) {
+        registerMoveInput { moveKey(it) }
+        onDispose { registerMoveInput(null) }
+    }
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
@@ -6335,8 +6376,9 @@ private fun PlayerHome(
         // Long press on one category: move (with the arrows in the list), visibility, lock.
         if (first != null) {
             val group = groups.firstOrNull { it.id == first } ?: PortalGroup(first, first)
+            val renameKey = if (section == PortalSection.LIVE) first else "${section.name}:$first"
             CategoryActionDialog(
-                name = group.name,
+                name = ChannelEdits.categoryLabel(renameKey, group.name),
                 id = first,
                 vertical = section == PortalSection.LIVE,
                 onMove = { ChannelEdits.movingCategory = section to first },
@@ -6345,6 +6387,11 @@ private fun PlayerHome(
                 onHidden = { ids, hide -> setCategoryVisibility(section, ids, hide) },
                 locked = categoryKey(section, first) in parental.lockedCategories,
                 onToggleLock = toggleLock?.let { toggle -> { toggle(group) } },
+                renameKey = renameKey,
+                onNewCategory = if (section == PortalSection.LIVE) ({ name -> ChannelEdits.addCategory(name) }) else null,
+                favoritesName = if (section == PortalSection.LIVE) stringResource(R.string.channel_favorites) else null,
+                onDelete = if (section == PortalSection.LIVE && (first in ChannelEdits.customCategories || first == ChannelEdits.favoritesCategory ||
+                        allLiveCategories[first].isNullOrEmpty())) ({ ChannelEdits.deleteCategory(first) }) else null,
                 onDismiss = { ui.categoryMenu = null }
             )
         } else CategoryDialog(
@@ -6446,7 +6493,9 @@ private fun PlayerHome(
             onRefreshEpg = {
                 epgRefreshRequest++
                 android.widget.Toast.makeText(context, R.string.channel_epg_refreshing, android.widget.Toast.LENGTH_SHORT).show()
-            }
+            },
+            categories = allLiveCategories.keys.toList(),
+            channelsOf = { allLiveCategories[it].orEmpty() }
         ) {
             ChannelEdits.menu = null
         }
@@ -8178,7 +8227,7 @@ private fun PlayerHome(
                                         MovableEntry(group, ChannelEdits.movingCategory == (PortalSection.LIVE to group), vertical = true,
                                             onStep = { up -> moveCategoryStep(PortalSection.LIVE, group, up, groups) }) { move ->
                                         val focusHere = backHidden && group == (channelCategory?.takeIf { it in groups } ?: groups.first())
-                                        MenuButton(group, Modifier.fillMaxWidth().then(move).then(if (focusHere) Modifier.focusRequester(overlayFocus) else Modifier),
+                                        MenuButton(ChannelEdits.categoryLabel(group, group), Modifier.fillMaxWidth().then(move).then(if (focusHere) Modifier.focusRequester(overlayFocus) else Modifier),
                                             selected = channelCategory == group,
                                             onLongPress = { ui.categoryMenu = PortalSection.LIVE to group }) {
                                             category = group
@@ -8889,7 +8938,7 @@ private fun PlayerHome(
                         style = if (compactGuide) MaterialTheme.typography.titleSmall else MaterialTheme.typography.headlineSmall
                     )
                     if (inGuide) {
-                        MenuButton(category ?: stringResource(R.string.guide_all_channels),
+                        MenuButton(category?.let { ChannelEdits.categoryLabel(it, it) } ?: stringResource(R.string.guide_all_channels),
                             Modifier.focusRequester(initialFocus).focusProperties {
                                 canFocus = guidePanel == GuidePanel.GRID
                                 down = guideChannelFocus
@@ -9001,6 +9050,14 @@ private fun PlayerHome(
                                         ui.touchSettingsOpen -> touchSettingsPage
                                         ui.remoteAccessOpen -> remoteAccessPage
                                         ui.metadataSettingsOpen -> metadataSettingsPage
+                                        ui.mergedSourcesOpen -> { {
+                                            MergedSourcesPage(allLiveCategories, origins = { channel ->
+                                                liveGroups[channel]?.variants.orEmpty().map { variant ->
+                                                    val country = variant.description.country.takeIf { it != UNKNOWN_COUNTRY }?.uppercase() ?: "?"
+                                                    "${portalName(variant.item.source)} · ${variant.item.value.name} · $country"
+                                                }
+                                            }) { ui.mergedSourcesOpen = false }
+                                        } }
                                         ui.languageOpen -> { {
                                             SettingsDialog(stringResource(R.string.app_language), { ui.languageOpen = false }) {
                                                 AppLanguageSettings(remember { chosenLanguage(context) }, remember { mirrorLayout(context) }) { tag, mirror ->
@@ -9411,6 +9468,9 @@ private fun PlayerHome(
                         Text(stringResource(
                             if (mergeSources) R.string.sources_combined else R.string.sources_separate
                         ))
+                        if (mergeSources) SettingRow(stringResource(R.string.merged_sources_title), Modifier) {
+                            openSettingsPage { ui.mergedSourcesOpen = true }
+                        }
                         val activePortalId = storedSource?.identity
                         if (!mergeSources && activePortalId != null) {
                             SettingRow(stringResource(R.string.merge_portal_channels), Modifier, selected = mergePortalChannels) {
@@ -9674,6 +9734,9 @@ private fun PlayerHome(
                                         }
                                     }
                                 }
+                            category?.takeIf { (it in ChannelEdits.customCategories || it == ChannelEdits.favoritesCategory) && guideChannels.isEmpty() }?.let { own ->
+                                AddChannelButton(own, liveCategories.values.flatten().distinct())
+                            }
                             guideState.SaveableStateProvider("programme-guide") {
                                 ProgrammeTimeline(
                                 channels = guideChannels,
@@ -9773,7 +9836,7 @@ private fun PlayerHome(
                                             ChannelEdits.movingCategory == (PortalSection.LIVE to group), vertical = true,
                                             onStep = { up -> moveCategoryStep(PortalSection.LIVE, group, up, groups) }
                                         ) { move ->
-                                            MenuButton(group, Modifier.fillMaxWidth().then(move), selected = category == group,
+                                            MenuButton(ChannelEdits.categoryLabel(group, group), Modifier.fillMaxWidth().then(move), selected = category == group,
                                                 onLongPress = { ui.categoryMenu = PortalSection.LIVE to group }) {
                                                 category = group
                                                 ui.restoreLiveFocus = false
@@ -10294,7 +10357,7 @@ private fun PlayerHome(
                                 onStep = { left -> moveCategoryStep(section, group.id, left, visibleVodGroups.map { it.id }) }
                             ) { move ->
                                 MenuButton(
-                                    group.name,
+                                    ChannelEdits.categoryLabel("${section.name}:${group.id}", group.name),
                                     move,
                                     providerMark = providerCategoryMark(group.name).takeIf {
                                         providerCategoryStyle != ProviderCategoryStyle.LABELS && providerCategoryIcon(group.name) == null

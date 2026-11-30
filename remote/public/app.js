@@ -729,21 +729,17 @@ function setSourceKind(kind) {
   for (const button of document.querySelectorAll("#source-kind button")) button.classList.toggle("active", button.dataset.kind === kind);
   showOnly("[data-kind-only]", "data-kind-only", kind);
 }
-// One dropdown (0–9, A–F) per digit, a colon after every second one.
-function hexDigits(container, name) {
-  for (let i = 0; i < 6; i++) {
-    if (i > 0 && i % 2 === 0) container.append(el("span", { class: "mac-colon" }, ":"));
-    const select = el("select", { name: name + i, class: "hex", "aria-label": name + " " + (i + 1) });
-    for (const digit of "0123456789ABCDEF") select.append(el("option", { value: digit }, digit));
-    container.append(select);
-  }
+// Only the digits are typed (0–9, A–F); the colon after every second one comes by itself.
+function formatMacPart(input) {
+  const digits = input.value.toUpperCase().replace(/[^0-9A-F]/g, "").slice(0, 6);
+  input.value = (digits.match(/.{1,2}/g) || []).join(":");
 }
-hexDigits($("mac-own"), "own");
-hexDigits($("mac-device"), "dev");
-const digitsOf = (name) => [0, 1, 2, 3, 4, 5].map((i) => sourceForm[name + i].value).join("");
+for (const name of ["ownPrefix", "device"]) {
+  sourceForm[name].addEventListener("input", (e) => { formatMacPart(e.target); updateStalker(); });
+}
 function stalkerMac() {
-  const prefix = sourceForm.prefix.value === "custom" ? digitsOf("own") : sourceForm.prefix.value;
-  const hex = (prefix + digitsOf("dev")).toUpperCase().replace(/[^0-9A-F]/g, "");
+  const prefix = sourceForm.prefix.value === "custom" ? sourceForm.ownPrefix.value : sourceForm.prefix.value;
+  const hex = (prefix + sourceForm.device.value).toUpperCase().replace(/[^0-9A-F]/g, "");
   return hex.length === 12 ? hex.match(/../g).join(":") : null;
 }
 function updateStalker() {

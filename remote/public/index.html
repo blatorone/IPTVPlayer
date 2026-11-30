@@ -76,9 +76,9 @@
               <option>00:1C:78</option><option>00:1C:79</option><option>00:2A:01</option><option>00:2A:78</option><option>00:2A:79</option>
               <option value="custom" data-i18n="source.prefixCustom">Eigener Präfix</option>
               </select>
-              <span class="mac-group" id="mac-own" data-prefix="custom" hidden></span>
+              <input name="ownPrefix" class="mac-input" data-prefix="custom" hidden maxlength="8" placeholder="00:1A:79" autocapitalize="characters" autocomplete="off" spellcheck="false">
               <span class="mac-colon">:</span>
-              <span class="mac-group" id="mac-device"></span>
+              <input name="device" class="mac-input" maxlength="8" placeholder="AB:12:CD" autocapitalize="characters" autocomplete="off" spellcheck="false">
             </div>
             <button type="button" class="mac-back" id="mac-back" data-prefix="custom" hidden data-i18n="source.prefixList">Liste</button>
           </div>

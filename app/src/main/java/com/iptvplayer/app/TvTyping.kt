@@ -161,9 +161,14 @@ internal enum class MerklisteSort(val label: Int) {
     ADDED(R.string.merkliste_sort_added), NAME(R.string.merkliste_sort_name), YEAR(R.string.merkliste_sort_year)
 }
 
-/** The heading of a shelf of "Mein Bereich"; the Merkliste has its order beside it, like the title filters. */
+/**
+ * The heading of a shelf of "Mein Bereich"; the Merkliste has its order beside it, like the title filters.
+ * Returns the modifier for the posters below: Up from any of them goes to the order button (before, it had
+ * to be reached from the far right).
+ */
 @Composable
-internal fun ShelfHeading(label: String, sort: MerklisteSort?, onSort: (MerklisteSort) -> Unit) {
+internal fun ShelfHeading(label: String, sort: MerklisteSort?, onSort: (MerklisteSort) -> Unit): Modifier {
+    val sortFocus = remember { FocusRequester() }
     androidx.compose.foundation.layout.Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
@@ -174,7 +179,7 @@ internal fun ShelfHeading(label: String, sort: MerklisteSort?, onSort: (Merklist
             var open by remember { mutableStateOf(false) }
             com.iptvplayer.shared.ui.MenuButton(
                 androidx.compose.ui.res.stringResource(R.string.merkliste_sort, androidx.compose.ui.res.stringResource(sort.label)),
-                Modifier
+                Modifier.focusRequester(sortFocus)
             ) { open = true }
             androidx.compose.material3.DropdownMenu(open, onDismissRequest = { open = false }) {
                 MerklisteSort.entries.forEach { entry ->
@@ -186,4 +191,23 @@ internal fun ShelfHeading(label: String, sort: MerklisteSort?, onSort: (Merklist
             }
         }
     }
+    return if (sort != null) Modifier.focusProperties { up = sortFocus } else Modifier
+}
+
+/**
+ * After a title was removed from a row of "Mein Bereich": the focus goes to the title now at its place
+ * (or the one before when it was the last), instead of jumping up to the categories. [pending] is the
+ * row label and the index of the removed title; the result gives the modifier of each index.
+ */
+@Composable
+internal fun refocusAfterRemoval(label: String, count: Int, pending: Pair<String, Int>?, onDone: () -> Unit): (Int) -> Modifier {
+    val requester = remember { FocusRequester() }
+    val target = pending?.takeIf { it.first == label }?.second?.coerceAtMost(count - 1)?.takeIf { it >= 0 }
+    LaunchedEffect(target, count) {
+        if (target == null) return@LaunchedEffect
+        repeat(3) { withFrameNanos { } }
+        runCatching { requester.requestFocus() }
+        onDone()
+    }
+    return { index -> if (index == target) Modifier.focusRequester(requester) else Modifier }
 }

@@ -692,6 +692,9 @@ private class PlayerHomeFlags {
     var titleMenu by mutableStateOf<Pair<PortalSection, PortalTitle>?>(null)
     /** The same menu for a card of "Mein Bereich". */
     var areaMenu by mutableStateOf<MyAreaCard?>(null)
+    /** Row and place of the card whose menu was opened, and where the focus goes after removing it. */
+    var areaPressed by mutableStateOf<Pair<String, Int>?>(null)
+    var areaRefocus by mutableStateOf<Pair<String, Int>?>(null)
     /** Order of the Merkliste in "Mein Bereich". */
     var merklisteSort by mutableStateOf(MerklisteSort.ADDED)
     /** Live-TV without the automatic switch: the channel waits for the stream to be chosen. */
@@ -795,6 +798,10 @@ private class PlayerHomeFlags {
     var metadataBusy by mutableStateOf<Boolean>(false)
     var metadataError by mutableStateOf<Boolean>(false)
     var traktBusy by mutableStateOf<Boolean>(false)
+    /** A Trakt sync in the background (category change, every minute, back in front): no bar, no notice. */
+    var traktQuiet by mutableStateOf(false)
+    /** The next requested sync runs quietly. */
+    var traktQuietRequest by mutableStateOf(false)
     var sendingWatchStatus by mutableStateOf<Boolean>(false)
     var traktSyncRequested by mutableStateOf<Boolean>(false)
     var startupPortalRefreshStarted by mutableStateOf<Boolean>(false)
@@ -1490,9 +1497,12 @@ private fun PlayerHome(
         }
     }
 
-    fun syncTrakt(forceSeriesHistory: Boolean = false) {
+    // [quiet]: a sync in the background (category change, every minute, back in front) shows no progress
+    // bar and no notice; only the app start, own changes and "Synchronisieren" show them.
+    fun syncTrakt(forceSeriesHistory: Boolean = false, quiet: Boolean = false) {
         if (ui.traktBusy || ui.sendingWatchStatus) return
         ui.traktBusy = true
+        ui.traktQuiet = quiet
         ui.traktStatus = context.getString(R.string.trakt_checking_changes)
         fun importedTitleKey(section: PortalSection, title: PortalTitle): String =
             "${catalogSession?.first?.sourceLabel.orEmpty()}:${section.name}:${title.id ?: title.name}"
@@ -1515,6 +1525,9 @@ private fun PlayerHome(
                     }
                 }.distinctBy { "${it.section}:${it.imdbId ?: it.tmdbId ?: normalizedLabel(it.name)}" }
                 var pendingActivities: String? = null
+                // The local Merkliste was sent whole in this sync: nothing is removed by comparing (Trakt
+                // did not have the new titles yet when its list was loaded).
+                var uploadedWatchlist = false
                 val library = withTraktSession { api, session ->
                     val activityKey = "trakt_last_activities:${session.username.lowercase()}"
                     val dirtyKey = "trakt_watchlist_dirty:${session.username.lowercase()}"
@@ -1547,6 +1560,7 @@ private fun PlayerHome(
                         loadAllWatchedMovies = traktWatchedMovieKeys == null
                     )
                     if (watchlistDirty) {
+                        uploadedWatchlist = true
                         localSaved.forEachIndexed { index, item ->
                             if (item.imdbId != null || item.tmdbId != null) {
                                 withContext(Dispatchers.Main) {
@@ -1950,6 +1964,32 @@ private fun PlayerHome(
                     )
                     reportImportProgress(context.getString(R.string.trakt_import_series_progress), index, library.seriesProgress.size)
                 }
+                // Removed on Trakt (or on another device): what is no longer on the loaded Merkliste goes here
+                // too. Before, the sync only added, so a title removed elsewhere stayed. Titles added in the
+                // last two minutes stay (their message to Trakt may still be on the way).
+                if (!uploadedWatchlist) for (section in library.watchlistSections) {
+                    val remote = library.watchlist.filter { it.section == section }
+                    val remoteImdb = remote.mapNotNullTo(hashSetOf()) { it.imdbId }
+                    val remoteTmdb = remote.mapNotNullTo(hashSetOf()) { it.tmdbId }
+                    fun removedOnTrakt(imdb: String?, tmdb: String?, addedAt: Long): Boolean =
+                        (imdb != null || tmdb != null) && imdb !in remoteImdb && tmdb !in remoteTmdb &&
+                            System.currentTimeMillis() - addedAt > 120_000L
+                    fun portalKeys(refs: List<SeriesPortalRef>) = refs.map { ":${section.name}:${it.portalTitleId}" }
+                    if (section == PortalSection.MOVIES) {
+                        updatedMovieBookmarks.values.filter { it.progressKey in updatedWatchlist && removedOnTrakt(it.imdb, it.tmdb, it.watchedAt) }
+                            .forEach { gone ->
+                                updatedMovieBookmarks.remove(gone.progressKey)
+                                val suffixes = portalKeys(gone.refs)
+                                updatedWatchlist.removeAll { key -> key == gone.progressKey || suffixes.any { key.endsWith(it) } }
+                            }
+                    } else {
+                        updatedSeries.values.filter { it.saved && removedOnTrakt(it.imdb, it.tmdb, it.savedAt) }.forEach { gone ->
+                            updatedSeries[gone.key] = gone.copy(saved = false)
+                            val suffixes = portalKeys(gone.refs)
+                            updatedWatchlist.removeAll { key -> key == gone.key || suffixes.any { key.endsWith(it) } }
+                        }
+                    }
+                }
                 watchlist = updatedWatchlist
                 movieBookmarks = updatedMovieBookmarks.values.toList()
                 movieHistory = updatedMovieHistory.values.sortedByDescending { it.watchedAt }.take(200)
@@ -2003,7 +2043,7 @@ private fun PlayerHome(
                         "watched:${library.watched.size}"
                 )
                 ui.traktStatus = context.getString(R.string.trakt_sync_complete, matched)
-                ui.traktPlaybackNotice = context.getString(R.string.trakt_sync_complete, matched)
+                if (!quiet) ui.traktPlaybackNotice = context.getString(R.string.trakt_sync_complete, matched)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
@@ -2020,7 +2060,9 @@ private fun PlayerHome(
             // Let the cached guide and last channel render before remote account sync begins.
             delay(5_000)
             ui.traktSyncRequested = false
-            syncTrakt()
+            val quiet = ui.traktQuietRequest
+            ui.traktQuietRequest = false
+            syncTrakt(quiet = quiet)
         }
     }
     // Like a streaming service: while films or series are open, Trakt is checked every minute, so
@@ -2030,7 +2072,7 @@ private fun PlayerHome(
         if (traktSession == null || (selected != Destination.MOVIES && selected != Destination.SERIES)) return@LaunchedEffect
         while (true) {
             delay(60_000)
-            if (traktLifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) syncTrakt()
+            if (traktLifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) syncTrakt(quiet = true)
         }
     }
 
@@ -3907,6 +3949,8 @@ private fun PlayerHome(
     }
 
     val historyArtworkRequests = remember { Semaphore(3) }
+    // Posters found for "Mein Bereich" (section and ids), so they are not fetched again with every change.
+    val historyArtworkFound = remember { java.util.concurrent.ConcurrentHashMap<String, PortalTitle>() }
     // Keep multi-portal season requests bounded; a catalog can contain thousands
     // of episodes and must not open one network request per source at once.
     val episodeCatalogRequests = remember { Semaphore(2) }
@@ -3914,36 +3958,45 @@ private fun PlayerHome(
     @Composable
     fun historyArtwork(section: PortalSection, title: PortalTitle, refs: List<SeriesPortalRef>): PortalTitle {
         val artwork by produceState<PortalTitle?>(null, section, title, refs, savedSources) {
+            val cacheKey = "${section.name}:${title.imdbId}:${title.tmdbId}:${normalizedLabel(displayVodTitle(title))}:${title.year}"
+            historyArtworkFound[cacheKey]?.let { value = it; return@produceState }
             value = null
+            suspend fun attempt(source: suspend () -> PortalTitle?): Boolean {
+                val found = try {
+                    historyArtworkRequests.withPermit { source() }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    null
+                }
+                if (found?.poster == null) return false
+                historyArtworkFound[cacheKey] = found
+                value = found
+                return true
+            }
+            // Posters first from TMDB, then Trakt, then TVmaze (series), the portal's only last: they are
+            // independent of the portals and the same on every device.
+            metadataClient?.let { client -> if (attempt { client.lookup(section, title)?.applyTo(title) }) return@produceState }
+            if (traktSession != null && attempt {
+                    withTraktSession { api, session -> api.poster(section, title, session.accessToken) }?.let { title.copy(poster = it) }
+                }) return@produceState
+            if (section == PortalSection.SERIES && attempt {
+                    TvmazeClient.lookupTitleMetadata(title)?.poster?.let { title.copy(poster = it) }
+                }) return@produceState
+            // Last the portals: a poster the saved catalogues already have, then the title in its portals.
             for (ref in refs) {
                 val source = savedSources.firstOrNull { it.identity == ref.sourceId && it.enabled } ?: continue
                 val cached = source.catalogs[section]?.titles?.firstOrNull {
                     ref.portalTitleId.isNotBlank() && it.id == ref.portalTitleId
                 }
-                val candidate = cached?.takeIf { it.poster != null } ?: try {
-                    historyArtworkRequests.withPermit {
-                        findEquivalent(source, section, cached ?: title.copy(id = ref.portalTitleId), sameSource = true)
-                    }
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (_: Exception) {
-                    null
-                }
-                if (candidate?.poster != null) {
-                    value = candidate
-                    break
-                }
+                if (cached?.poster != null) { value = cached; return@produceState }
             }
-            // A Merkliste title that no portal has (yet): poster and details from TMDB.
-            val client = metadataClient
-            if (value == null && client != null) {
-                value = try {
-                    historyArtworkRequests.withPermit { client.lookup(section, title)?.applyTo(title) }
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (_: Exception) {
-                    null
+            for (ref in refs) {
+                val source = savedSources.firstOrNull { it.identity == ref.sourceId && it.enabled } ?: continue
+                val cached = source.catalogs[section]?.titles?.firstOrNull {
+                    ref.portalTitleId.isNotBlank() && it.id == ref.portalTitleId
                 }
+                if (attempt { findEquivalent(source, section, cached ?: title.copy(id = ref.portalTitleId), sameSource = true) }) break
             }
         }
         return artwork ?: title
@@ -4188,7 +4241,10 @@ private fun PlayerHome(
     fun areaLongPress(card: MyAreaCard) {
         when (ui.titleLongPress) {
             TitleLongPress.MENU -> ui.areaMenu = card
-            TitleLongPress.WATCHLIST -> card.toggle?.invoke()
+            TitleLongPress.WATCHLIST -> {
+                if (card.saved) ui.areaRefocus = ui.areaPressed
+                card.toggle?.invoke()
+            }
             TitleLongPress.DETAILS -> card.open()
         }
     }
@@ -6107,7 +6163,10 @@ private fun PlayerHome(
             activePlayer.play()
         }
         // Back in front: what changed on another device or on Trakt meanwhile is fetched.
-        if (traktSession != null) ui.traktSyncRequested = true
+        if (traktSession != null && !ui.traktSyncRequested) {
+            ui.traktQuietRequest = true
+            ui.traktSyncRequested = true
+        }
     })
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -6264,7 +6323,11 @@ private fun PlayerHome(
     ui.areaMenu?.let { card ->
         TitleMenuDialog(
             displayVodTitle(card.title), saved = card.saved,
-            onWatchlist = { ui.areaMenu = null; card.toggle?.invoke() },
+            onWatchlist = {
+                ui.areaMenu = null
+                if (card.saved) ui.areaRefocus = ui.areaPressed
+                card.toggle?.invoke()
+            },
             onDetails = { ui.areaMenu = null; card.open() },
             onDismiss = { ui.areaMenu = null }
         )
@@ -8702,7 +8765,7 @@ private fun PlayerHome(
                 val portalCheckText = ui.startupPortalCheck?.let { (number, total) ->
                     stringResource(R.string.portal_check_progress, number, total)
                 }
-                val busy = restoring || connecting || ui.liveGroupsLoading || ui.traktBusy || portalRefreshText != null ||
+                val busy = restoring || connecting || ui.liveGroupsLoading || ui.traktBusy && !ui.traktQuiet || portalRefreshText != null ||
                     portalCheckText != null || ui.importStatuses.values.any { it == ImportStatus.Loading || it is ImportStatus.Progress }
                 // All background activity in one line next to the category; together with the fixed
                 // progress strip above, the screen below never moves while something loads.
@@ -8712,7 +8775,7 @@ private fun PlayerHome(
                     portalRefreshText?.let(::add)
                     portalCheckText?.let(::add)
                     ui.batchProgress?.let { (number, total) -> add(stringResource(R.string.portal_import_progress, number, total)) }
-                    if (ui.traktBusy) ui.traktStatus?.let(::add)
+                    if (ui.traktBusy && !ui.traktQuiet) ui.traktStatus?.let(::add)
                     ui.importStatuses.forEach { (section, status) ->
                         when (status) {
                             ImportStatus.Loading -> add(stringResource(R.string.section_loading, org.jetbrains.compose.resources.stringResource(section.label)))
@@ -9923,7 +9986,7 @@ private fun PlayerHome(
                                 val continuing = watched.filter { unfinished(it.progressKey) }.take(30).map { entry ->
                                     val position = progressPreferences?.getLong(entry.progressKey, 0L) ?: 0L
                                     MyAreaCard(
-                                        "c:${entry.progressKey}", movieReference(entry), entry.refs,
+                                        "c:${movieIdentity(entry)}", movieReference(entry), entry.refs,
                                         resources.getString(R.string.saved_playback_position, playbackTime(position)) +
                                             (progressPreferences?.savedPercent(entry.progressKey)?.let { " · " + resources.getString(R.string.percent_value, it) } ?: ""), 0,
                                         saved = entry.progressKey in watchlist,
@@ -9942,7 +10005,7 @@ private fun PlayerHome(
                                 listOf(
                                     continueLabel to continuing,
                                     watchlistLabel to sortMerkliste(bookmarks.map { entry ->
-                                        MyAreaCard("w:${entry.progressKey}", movieReference(entry), entry.refs, null, 0,
+                                        MyAreaCard("w:${movieIdentity(entry)}", movieReference(entry), entry.refs, null, 0,
                                             saved = true, toggle = { setMovieSaved(entry, false) }, added = entry.watchedAt) {
                                             openWatchedMovie(entry, resume = false)
                                         }
@@ -9953,7 +10016,7 @@ private fun PlayerHome(
                                         }
                                     }),
                                     recentLabel to watched.take(20).map { entry ->
-                                        MyAreaCard("r:${entry.progressKey}", movieReference(entry), entry.refs, null, 0,
+                                        MyAreaCard("r:${movieIdentity(entry)}", movieReference(entry), entry.refs, null, 0,
                                             saved = entry.progressKey in watchlist,
                                             toggle = { setMovieSaved(entry, entry.progressKey !in watchlist) }) {
                                             openWatchedMovie(entry, resume = false)
@@ -9963,7 +10026,7 @@ private fun PlayerHome(
                             } else {
                                 fun seriesReference(entry: TrackedSeries) = reference(entry.name, entry.year, entry.imdb, entry.tmdb)
                                 fun card(prefix: String, entry: TrackedSeries, caption: String?, newEpisodes: Int = entry.unseen.size) = MyAreaCard(
-                                    "$prefix:${entry.key}", seriesReference(entry), entry.refs, caption, newEpisodes,
+                                    "$prefix:${entry.imdb ?: entry.tmdb ?: entry.key}", seriesReference(entry), entry.refs, caption, newEpisodes,
                                     saved = entry.saved, toggle = { toggleWatchlistWithNote(PortalSection.SERIES, seriesReference(entry)) }, added = entry.savedAt
                                 ) { openTrackedSeries(entry) }
                                 // "Weiter schauen" marks only episodes that are in the portal and came up this week.
@@ -9992,27 +10055,30 @@ private fun PlayerHome(
                                         .sortedByDescending { it.watchedAt }.take(20).map { card("r", it, null) }
                                 )
                             }
-                            CategoryHeading(stringResource(R.string.my_area), MaterialTheme.typography.titleMedium, traktSession != null) { syncTrakt() }
-                            val filled = shelves.filter { it.second.isNotEmpty() }
+                            CategoryHeading(stringResource(R.string.my_area), MaterialTheme.typography.titleMedium, traktSession != null) { syncTrakt(quiet = true) }
+                            // One card per key in a row (the keys follow the title, so a title saved twice is shown once).
+                            val filled = shelves.map { (label, cards) -> label to cards.distinctBy { it.key } }.filter { it.second.isNotEmpty() }
                             if (filled.isEmpty()) Text(stringResource(R.string.my_area_empty))
                             val cardWidth = 118.dp
                             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                                 items(filled, key = { it.first }) { (label, cards) ->
                                     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                        ShelfHeading(label, ui.merklisteSort.takeIf { label == watchlistLabel }) { order ->
+                                        val cardUp = ShelfHeading(label, ui.merklisteSort.takeIf { label == watchlistLabel }) { order ->
                                             ui.merklisteSort = order
                                             preferences?.edit { putString("merkliste_sort", order.name) }
                                         }
+                                        val refocus = refocusAfterRemoval(label, cards.size, ui.areaRefocus) { ui.areaRefocus = null }
                                         LazyRow(
                                             Modifier.fillMaxWidth().height(cardWidth * 1.5f + 72.dp),
                                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                                         ) {
-                                            items(cards, key = { it.key }) { card ->
+                                            itemsIndexed(cards, key = { _, card -> card.key }) { index, card ->
                                                 PosterShelfCard(
                                                     historyArtwork(section, card.title, card.refs), cardWidth, card.unseen,
+                                                    modifier = cardUp.then(refocus(index)),
                                                     caption = card.caption,
                                                     saved = card.saved,
-                                                    onLongPress = { areaLongPress(card) }
+                                                    onLongPress = { ui.areaPressed = label to index; areaLongPress(card) }
                                                 ) { card.open() }
                                             }
                                         }
@@ -10024,7 +10090,7 @@ private fun PlayerHome(
                             val baseCatalog = catalogs[section]
                             val uncategorizedSelected = !combine && group?.id == ALL_CATALOG_ITEMS
                             if (group != null) {
-                                CategoryHeading(group.name, MaterialTheme.typography.titleSmall, traktSession != null) { syncTrakt() }
+                                CategoryHeading(group.name, MaterialTheme.typography.titleSmall, traktSession != null) { syncTrakt(quiet = true) }
 
                                 guideState.SaveableStateProvider("vod-${section.name}-${group.id}") {
                                     CatalogOverview(
@@ -10147,9 +10213,9 @@ private fun PlayerHome(
                         // "Kategorien verwalten" is gone here: OK held on a category opens the same
                         // menu (also with all categories). With every category hidden the list below keeps it.
                     }
-                    if (restoring || connecting || ui.liveGroupsLoading || ui.traktBusy || ui.startupPortalRefresh != null || ui.startupPortalCheck != null ||
-                        cataloguePlaybackView == VodLiveView.CORNER && playing != null
-                    ) header()
+                    // Always in its place (before it only came while loading, e.g. with every Trakt sync, and
+                    // pushed the labels and posters down): the progress strip just appears in it.
+                    header()
                     content()
                 }
             } else {

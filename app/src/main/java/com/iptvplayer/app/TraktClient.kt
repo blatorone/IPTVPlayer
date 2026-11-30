@@ -88,7 +88,9 @@ internal data class TraktLibrary(
     val seriesProgress: List<TraktSeriesProgress> = emptyList(),
     val seriesHistorySnapshot: List<TraktMedia>? = null,
     /** Identity keys of all watched films, for the watched status; null when not loaded. */
-    val watchedMovieKeys: Set<String>? = null
+    val watchedMovieKeys: Set<String>? = null,
+    /** The sections whose whole Merkliste was loaded: what is not in it was removed on Trakt. */
+    val watchlistSections: Set<PortalSection> = emptySet()
 )
 
 /** Changed Trakt sections. A null baseline deliberately means a first/full sync. */
@@ -353,6 +355,17 @@ internal class TraktApi(
         )
     }
 
+    /** The poster of a film or series from Trakt (by its ids, else by name and year), for "Mein Bereich". */
+    suspend fun poster(section: PortalSection, title: PortalTitle, accessToken: String): String? {
+        val kind = if (section == PortalSection.MOVIES) "movie" else "show"
+        val externalId = traktIdSearchPath(title)
+        val path = if (externalId != null) "$externalId?type=$kind&extended=images" else
+            "/search/$kind?query=${URLEncoder.encode(displayVodTitle(title), "UTF-8")}&extended=images"
+        val candidates = request(path, "GET", token = accessToken).body.arrayObjects().mapNotNull { it.optJSONObject(kind) }
+        val match = chooseTraktCandidate(candidates, title, byId = externalId != null, yearTolerance = 1) ?: return null
+        return traktImage(match.optJSONObject("images"), "poster")
+    }
+
     /** Main cast of a film or series from Trakt, used when no TMDB access is configured. */
     suspend fun cast(section: PortalSection, title: PortalTitle, accessToken: String): List<CastMember> {
         val kind = if (section == PortalSection.MOVIES) "movie" else "show"
@@ -524,7 +537,11 @@ internal class TraktApi(
             seriesProgress.takeIf { delta.full || delta.watchedEpisodes }.orEmpty(),
             if (loadSeriesHistory) (watchedShows + playback.filter { it.section == PortalSection.SERIES })
                 .distinctBy(::mediaIdentity) else null,
-            if (loadWatchedMovies) watchedMovies.flatMapTo(hashSetOf()) { movieIdentityKeys(it.name, it.year, it.imdbId, it.tmdbId) } else null
+            if (loadWatchedMovies) watchedMovies.flatMapTo(hashSetOf()) { movieIdentityKeys(it.name, it.year, it.imdbId, it.tmdbId) } else null,
+            buildSet {
+                if (delta.full || delta.watchlistMovies) add(PortalSection.MOVIES)
+                if (delta.full || delta.watchlistShows) add(PortalSection.SERIES)
+            }
         )
     }
 

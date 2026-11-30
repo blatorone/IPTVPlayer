@@ -2,6 +2,13 @@
 
 ## 2.0.4
 
+- Trakt im Hintergrund (Kategoriewechsel, jede Minute, Rückkehr in die App) läuft jetzt still – ohne Ladebalken und ohne Meldung. Balken und „Synchronisierung abgeschlossen“ kommen nur beim Start, nach eigenen Änderungen (hinzufügen, entfernen, gesehen …) und beim Synchronisieren von Hand.
+- Mein Bereich: Poster kommen zuerst von TMDB, dann Trakt, dann TVmaze (Serien) und erst zuletzt vom Portal. Gefundene Poster werden gemerkt. Vorher wurde zuerst in den Portalen gesucht, und ein langsames Portal ließ das Poster leer.
+- Mein Bereich: Nach dem Entfernen von der Merkliste bleibt der Fokus in der Reihe – auf dem Titel, der jetzt an der Stelle steht (beim letzten auf dem davor), statt hoch zur Kategorie zu springen.
+- Trakt: Was auf einem anderen Gerät oder bei Trakt von der Merkliste genommen wird, verschwindet jetzt auch hier (vorher fügte der Abgleich nur hinzu). Titel, die gerade erst hinzugefügt wurden, bleiben dabei stehen.
+- Filme und Serien: Die Statuszeile mit dem Ladebalken hat jetzt immer ihren festen Platz – beim Aktualisieren (z. B. Trakt) erscheint nur der Balken, nichts rutscht mehr nach unten.
+- Mein Bereich: Kommt beim Aktualisieren vorne ein Titel dazu, bleibt der Fokus auf dem Titel, auf dem er war; die Reihe erweitert sich nach links.
+- Mein Bereich: Von jedem Poster der Merkliste führt Hoch direkt zum Knopf „Sortierung“ (vorher erst ganz nach rechts gehen).
 - Trakt: Die Merkliste der App ist wieder die Trakt-Merkliste (Watchlist), nicht mehr die Favoriten. Beim ersten Abgleich wird einmal alles neu geladen und die Merkliste der App zu Trakt übertragen.
 - Mein Bereich: Die Merkliste zeigt zuletzt hinzugefügte Titel zuerst (Datum von Trakt). Daneben „Sortierung“: Zuletzt hinzugefügt, Name oder Erscheinungsjahr – getrennt nach Filmen und Serien wie bisher.
 - Mein Bereich: Titel standen manchmal doppelt in der Merkliste und bei „Zuletzt gesehen“ (derselbe Titel einmal mit, einmal ohne Portal-Treffer gespeichert). Jetzt gibt es jeden Titel einmal; Entfernen nimmt auch die Kopie mit. Ein gespeicherter Wiedergabepunkt bleibt erhalten.

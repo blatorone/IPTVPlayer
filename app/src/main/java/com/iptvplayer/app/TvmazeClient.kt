@@ -15,7 +15,11 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
-internal data class TvmazeTitleMetadata(val title: String, val year: Int?, val overview: String?, val rating: Double?)
+internal data class TvmazeTitleMetadata(
+    val title: String, val year: Int?, val overview: String?, val rating: Double?,
+    /** The poster (series only on TVmaze). */
+    val poster: String? = null
+)
 
 internal object TvmazeClient {
     suspend fun lookupTitleMetadata(title: PortalTitle): TvmazeTitleMetadata? = withContext(Dispatchers.IO) {
@@ -40,7 +44,10 @@ internal object TvmazeClient {
         TvmazeTitleMetadata(
             show.optString("name").takeIf(String::isNotBlank) ?: title.name,
             show.optString("premiered").take(4).toIntOrNull(), summary,
-            show.optJSONObject("rating")?.optDouble("average")?.takeIf { it.isFinite() && it > 0 }
+            show.optJSONObject("rating")?.optDouble("average")?.takeIf { it.isFinite() && it > 0 },
+            show.optJSONObject("image")?.let { image ->
+                image.optString("original").ifBlank { image.optString("medium") }
+            }?.takeIf { it.startsWith("http") }?.replaceFirst("http://", "https://")
         )
     }
 

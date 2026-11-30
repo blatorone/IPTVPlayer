@@ -87,7 +87,7 @@ object IosLiveCatalog {
     private var orderKey = "category_order_combined_LIVE"
 
     private fun storedOrder(store: KeyValueStore): List<String> = runCatching {
-        val data = JSONArray(store.getString(orderKey, null) ?: "[]")
+        val data = JSONObject("{\"order\":" + (store.getString(orderKey, null) ?: "[]") + "}").getJSONArray("order")
         List(data.length()) { data.getString(it) }
     }.getOrDefault(emptyList())
 

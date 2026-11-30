@@ -2483,9 +2483,18 @@ private fun PlayerHome(
             watchedEpisodes = watched
         )
     }
+    // A film of the Merkliste under another key (opened from "Mein Bereich", where the card has a rebuilt
+    // title): recognised by its ids, else by name and year.
+    fun savedMovieEntries(title: PortalTitle): List<WatchedMovie> = movieBookmarks.filter { entry ->
+        entry.progressKey in watchlist && (
+            title.imdbId != null && entry.imdb == title.imdbId || title.tmdbId != null && entry.tmdb == title.tmdbId ||
+                normalizedLabel(entry.name) == normalizedLabel(displayVodTitle(title)) && entry.year != null && entry.year == vodReleaseYear(title)
+            )
+    }
     fun isTitleSaved(section: PortalSection, title: PortalTitle): Boolean =
         titleKey(section, title) in watchlist ||
-            (section == PortalSection.SERIES && trackedSeries(title)?.saved == true)
+            (section == PortalSection.SERIES && trackedSeries(title)?.saved == true) ||
+            (section == PortalSection.MOVIES && savedMovieEntries(title).isNotEmpty())
 
 
     fun saveSeriesActivity(entries: List<TrackedSeries>) {
@@ -2675,7 +2684,9 @@ private fun PlayerHome(
             preferences?.edit { putStringSet(userDataKey("favorites"), favorites) }
         } else {
             val saved = !isTitleSaved(section, title)
-            watchlist = if (saved) watchlist + key else watchlist - key
+            // Removing also takes the film's entry saved under another key (opened from "Mein Bereich").
+            val sameFilm = if (!saved && section == PortalSection.MOVIES) savedMovieEntries(title).map { it.progressKey }.toSet() else emptySet()
+            watchlist = if (saved) watchlist + key else watchlist - key - sameFilm
             preferences?.edit { putStringSet(userDataKey("watchlist"), watchlist) }
             traktSession?.username?.lowercase()?.let { username ->
                 // Added to or removed from the Merkliste: sent to the Trakt watchlist right away (a removal
@@ -2699,7 +2710,7 @@ private fun PlayerHome(
             }
             if (section == PortalSection.SERIES) updateTrackedSeries(title, saved = saved)
             else if (section == PortalSection.MOVIES) {
-                val others = movieBookmarks.filterNot { it.progressKey == key }
+                val others = movieBookmarks.filterNot { it.progressKey == key || it.progressKey in sameFilm }
                 val ownerEntries = searchedVariants[title] ?: groupVariants[title] ?: listOfNotNull(
                     storedSource?.let { SourceItem(it, title) }
                 )
@@ -6036,9 +6047,12 @@ private fun PlayerHome(
         else if (selected == Destination.SERIES && openedSeries != null) {
             closeSeries()
             details = null
+            // Opened from "Mein Bereich": back on the card it was opened from.
+            if (myAreaSection != null) ui.areaRefocus = ui.areaPressed
         }
         else if (details != null && selected in listOf(Destination.SERIES, Destination.MOVIES)) {
             details = null
+            if (myAreaSection != null) ui.areaRefocus = ui.areaPressed
         }
         else if (selected == Destination.SOURCES || selected == Destination.CATEGORIES) selected = Destination.SETTINGS
         // Films and series always keep a category (or "Mein Bereich") open: closing it only
@@ -10152,7 +10166,7 @@ private fun PlayerHome(
                                                     caption = card.caption,
                                                     saved = card.saved,
                                                     onLongPress = { ui.areaPressed = label to index; areaLongPress(card) }
-                                                ) { card.open() }
+                                                ) { ui.areaPressed = label to index; card.open() }
                                             }
                                         }
                                     }

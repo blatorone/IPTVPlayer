@@ -2,6 +2,8 @@
 
 ## 2.0.4
 
+- Mein Bereich: Ein von dort geöffneter Film zeigt auf seiner Seite jetzt richtig „auf der Merkliste“ (vorher wirkte er nicht markiert), und Entfernen dort trifft auch den gespeicherten Eintrag.
+- Mein Bereich: Zurück von einem geöffneten Film oder einer Serie führt wieder auf die Karte, von der aus er geöffnet wurde – Schritt für Schritt, statt zu einer Kategorie oder nach ganz oben zu springen.
 - Filme und Serien: Weitere Titel einer Kategorie laden jetzt von selbst, wenn du ans Ende der Reihe kommst (der Knopf „Weitere Titel laden“ ist weg). Ein Pfeil nach dem letzten Titel zeigt, dass noch welche kommen; gibt es keine mehr, ist er weg.
 - Filme und Serien aufgeräumt und höher: Der Ladebalken für Start, Portale und Trakt sitzt fest über dem StreamWatch-Rahmen; darunter Menü, Kategorien und direkt darunter der Kategoriename mit der Titelanzahl (keine eigene Zeile mehr). Der Balken beim Laden einer Kategorie bleibt über den Postern, ebenfalls an festem Platz. Die Abstände sind kleiner – die Posterreihen mit ihren Titeln sind ganz zu sehen, und nichts verschiebt sich.
 - Poster überall (alle Kategorien, Mein Bereich, Detailseiten, Suche): zuerst TMDB, dann Trakt, dann TVmaze (Serien), das Portal-Poster nur noch als Letztes. Gefundene Poster werden gemerkt; Trakt und TVmaze werden dabei so gebremst, dass ihre Anfragegrenzen nicht erreicht werden.

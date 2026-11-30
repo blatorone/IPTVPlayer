@@ -473,12 +473,25 @@ private fun wrap(value: Any?): Any? = when (value) {
     is Collection<*> -> JSONArray(value)
     else -> value.toString()
 }
-
-@OptIn(kotlinx.cinterop.ExperimentalForeignApi::class, kotlinx.cinterop.BetaInteropApi::class)
-actual suspend fun sourceText(url: String): String = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-    val data = if (url.startsWith("file://")) platform.Foundation.NSData.dataWithContentsOfFile(url.removePrefix("file://"))
-    else platform.Foundation.NSURL.URLWithString(url)?.let { platform.Foundation.NSData.dataWithContentsOfURL(it) }
-    data ?: throw PortalRequestException(0)
-    platform.Foundation.NSString.create(data = data, encoding = platform.Foundation.NSUTF8StringEncoding)?.toString()
-        ?: throw PortalRequestException(0)
+// A playlist or an Xtream answer: like a portal request (no cookie needed), following redirects; a
+// playlist kept on the device is read from its file.
+@OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+actual suspend fun sourceText(url: String): String {
+    if (url.startsWith("file://")) {
+        val data = platform.Foundation.NSFileManager.defaultManager.contentsAtPath(url.removePrefix("file://"))
+            ?: throw PortalRequestException(404)
+        return (data.bytes?.readBytes(data.length.toInt()) ?: ByteArray(0)).decodeToString()
+    }
+    var target = url
+    repeat(6) {
+        val (status, location, body) = portalFetch(target, "", null, 96L * 1024 * 1024)
+        if (status in 300..399 && location != null) {
+            target = if (location.startsWith("http", ignoreCase = true)) location
+            else target.substringBefore("://") + "://" + target.substringAfter("://").substringBefore('/') + "/" + location.trimStart('/')
+            return@repeat
+        }
+        if (status != 200 || body == null) throw PortalRequestException(status)
+        return body.decodeToString()
+    }
+    throw PortalRequestException(310)
 }

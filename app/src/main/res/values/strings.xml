@@ -1101,4 +1101,6 @@
     <string name="merkliste_sort_added">Zuletzt hinzugefügt</string>
     <string name="merkliste_sort_name">Name</string>
     <string name="merkliste_sort_year">Erscheinungsjahr</string>
+    <string name="move_step_up">Nach oben</string>
+    <string name="move_step_down">Nach unten</string>
 </resources>

@@ -15,6 +15,16 @@ import androidx.compose.ui.window.ComposeUIViewController
 import com.iptvplayer.shared.data.PortalProgramme
 import com.iptvplayer.shared.data.StalkerChannel
 import com.iptvplayer.shared.data.StalkerPortal
+import com.iptvplayer.shared.resources.Res
+import com.iptvplayer.shared.resources.channel_epg_refresh
+import com.iptvplayer.shared.resources.edit_move
+import com.iptvplayer.shared.resources.edit_visibility
+import com.iptvplayer.shared.resources.hide_categories
+import com.iptvplayer.shared.resources.move_step_down
+import com.iptvplayer.shared.resources.move_step_up
+import com.iptvplayer.shared.resources.show_categories
+import org.jetbrains.compose.resources.stringResource
+import androidx.compose.runtime.Composable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import platform.UIKit.UIViewController
@@ -38,6 +48,11 @@ class IosGuide(
     private val requested = HashSet<String>()
     /** Long press on a channel: the channel menu of the Swift side. */
     var onMenu: ((StalkerChannel) -> Unit)? = null
+    /** The channel menu of the Android app (same window and rows); the Swift side carries out "up", "down",
+     *  "hide", "show" and "epg". */
+    var onMenuAction: ((StalkerChannel, String) -> Unit)? = null
+    private var menu by mutableStateOf<StalkerChannel?>(null)
+    private var menuPage by mutableStateOf(0)
     private val scope = kotlinx.coroutines.MainScope()
 
     /** Fetches the guide of one channel again (channel menu "EPG aktualisieren"). */
@@ -107,8 +122,40 @@ class IosGuide(
                     onProgrammeFocus = { _, _ -> },
                     onPlay = { channel -> highlighted = channel; onPlay(channel) },
                     onTogglePin = {},
-                    onChannelMenu = { channel -> highlighted = channel; onMenu?.invoke(channel) }
+                    onChannelMenu = { channel ->
+                        highlighted = channel
+                        if (onMenuAction != null) { menuPage = 0; menu = channel } else onMenu?.invoke(channel)
+                    }
                 )
+                menu?.let { ChannelMenu(it) }
+            }
+        }
+    }
+
+    /** Like ChannelMenuDialog of the Android app: move, visibility, refresh the guide. */
+    @Composable
+    private fun ChannelMenu(channel: StalkerChannel) {
+        fun act(action: String) {
+            menu = null
+            onMenuAction?.invoke(channel, action)
+        }
+        SettingsDialog(channel.name, { menu = null }) {
+            when (menuPage) {
+                0 -> {
+                    SettingRow(stringResource(Res.string.edit_move)) { menuPage = 1 }
+                    SettingRow(stringResource(Res.string.edit_visibility)) { menuPage = 2 }
+                    SettingRow(stringResource(Res.string.channel_epg_refresh)) { act("epg") }
+                }
+                // Touch has no arrow keys: one step per tap, the window stays open for more steps.
+                1 -> {
+                    SettingRow(stringResource(Res.string.move_step_up)) { onMenuAction?.invoke(channel, "up") }
+                    SettingRow(stringResource(Res.string.move_step_down)) { onMenuAction?.invoke(channel, "down") }
+                }
+                else -> {
+                    val hidden = ChannelEdits.isHidden(channel)
+                    SettingRow(stringResource(Res.string.show_categories), selected = !hidden) { act("show") }
+                    SettingRow(stringResource(Res.string.hide_categories), selected = hidden) { act("hide") }
+                }
             }
         }
     }

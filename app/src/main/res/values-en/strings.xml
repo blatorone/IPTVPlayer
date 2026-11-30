@@ -1060,4 +1060,6 @@
     <string name="merkliste_sort_added">Recently added</string>
     <string name="merkliste_sort_name">Name</string>
     <string name="merkliste_sort_year">Release year</string>
+    <string name="move_step_up">Move up</string>
+    <string name="move_step_down">Move down</string>
 </resources>

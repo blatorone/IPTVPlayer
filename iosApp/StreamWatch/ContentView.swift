@@ -165,7 +165,6 @@ struct LiveView: View {
     @StateObject private var guide = GuideStore()
     @StateObject private var merge = LiveMerge()
     @State private var guideHandle = GuideHandle()
-    @State private var menuChannel: Channel?
     @State private var category: CategoryEntry?
     @State private var highlighted: Channel?
     @State private var fullscreen: Channel?
@@ -261,7 +260,7 @@ struct LiveView: View {
                 } else if let portal = store.selectedPortal {
                     SharedGuideView(portal: portal, channels: category?.channels ?? [], playingId: preview.channel?.streamId,
                                     sources: guideSources(fallback: portal),
-                                    handle: guideHandle, onMenu: { menuChannel = $0 },
+                                    handle: guideHandle, onMenuAction: { menuAction($0, $1) },
                                     onHighlight: { highlighted = $0 }, onPlay: { tap($0) })
                         .id(portal.id)
                 }
@@ -291,7 +290,6 @@ struct LiveView: View {
         .onChange(of: store.channels.count) { _ in Task { await merge.rebuild(store: store) }; keepCategory() }
         .onAppear { if category == nil { category = categories.first } }
         .onDisappear { preview.stop() }
-        .confirmationDialog(menuChannel?.name ?? "", isPresented: menuShown, titleVisibility: .visible) { menuButtons() } message: { Text("Ausgeblendete Sender lassen sich unter Einstellungen > Sender wieder einblenden.") }
         .fullScreenCover(item: $fullscreen, onDismiss: { if let channel = highlighted { start(channel) } }) { channel in
             if let links = links(for: channel) {
                 PlayerView(title: channel.name, zap: { step in zap(step) },
@@ -310,20 +308,13 @@ struct LiveView: View {
         (category?.channels ?? []).map { channel -> Portal in merge.streams(of: channel).first?.portal ?? fallback }
     }
 
-    private var menuShown: Binding<Bool> {
-        Binding(get: { menuChannel != nil }, set: { if !$0 { menuChannel = nil } })
-    }
-
-    /// The channel menu (long press on a channel in the guide), like on Android.
-    @ViewBuilder private func menuButtons() -> some View {
-        if let channel = menuChannel {
-            if let category, category.channels.count > 1 {
-                Button("Nach oben verschieben") { merge.move(channel, in: category, up: true, store: store) }
-                Button("Nach unten verschieben") { merge.move(channel, in: category, up: false, store: store) }
-            }
-            Button("Sender ausblenden") { LiveMerge.setHidden(channel.name, true, store: store) }
-            if let id = channel.streamId { Button("EPG aktualisieren") { guideHandle.guide?.refresh(id: id) } }
-            Button("Abbrechen", role: .cancel) {}
+    /// A row of the channel menu (the Android window in the shared guide) was chosen.
+    private func menuAction(_ channel: Channel, _ action: String) {
+        switch action {
+        case "up", "down": if let category { merge.move(channel, in: category, up: action == "up", store: store) }
+        case "hide", "show": LiveMerge.setHidden(channel.name, action == "hide", store: store)
+        case "epg": if let id = channel.streamId { guideHandle.guide?.refresh(id: id) }
+        default: break
         }
     }
 
@@ -672,6 +663,8 @@ struct SharedGuideView: UIViewControllerRepresentable {
     var handle: GuideHandle? = nil
     /// Long press on a channel: the channel menu.
     var onMenu: ((Channel) -> Void)? = nil
+    /// The channel menu of the Android app (shared window): "up", "down", "hide", "show", "epg".
+    var onMenuAction: ((Channel, String) -> Void)? = nil
     let onHighlight: (Channel) -> Void
     let onPlay: (Channel) -> Void
 
@@ -680,6 +673,7 @@ struct SharedGuideView: UIViewControllerRepresentable {
         var onHighlight: ((Channel) -> Void)?
         var onPlay: ((Channel) -> Void)?
         var onMenu: ((Channel) -> Void)?
+        var onMenuAction: ((Channel, String) -> Void)?
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -694,6 +688,10 @@ struct SharedGuideView: UIViewControllerRepresentable {
         coordinator.guide = guide
         coordinator.onMenu = onMenu
         guide.onMenu = { coordinator.onMenu?(Channel(shared: $0)) }
+        if onMenuAction != nil {
+            coordinator.onMenuAction = onMenuAction
+            guide.onMenuAction = { channel, action in coordinator.onMenuAction?(Channel(shared: channel), action) }
+        }
         handle?.guide = guide
         hand(channels, to: guide)
         guide.setPlaying(id: playingId)
@@ -712,6 +710,7 @@ struct SharedGuideView: UIViewControllerRepresentable {
         context.coordinator.onHighlight = onHighlight
         context.coordinator.onPlay = onPlay
         context.coordinator.onMenu = onMenu
+        context.coordinator.onMenuAction = onMenuAction
         if let guide = context.coordinator.guide { hand(channels, to: guide) }
         context.coordinator.guide?.setPlaying(id: playingId)
     }

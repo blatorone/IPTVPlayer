@@ -593,6 +593,19 @@ struct SettingsView: View {
                                 store.select(portal)
                             }
                         }
+                        // Like the Android app: the channels of all active portals in one list, or only the chosen
+                        // portal (then optionally with its channel variants merged).
+                        SettingRow(title: "Quellen zusammenführen", value: store.mergeSources ? "an" : "aus") {
+                            store.mergeSources.toggle()
+                            store.editsVersion += 1
+                        }
+                        if !store.mergeSources, let id = store.selectedPortalId {
+                            SettingRow(title: "Sendervarianten innerhalb des Portals zusammenführen",
+                                       value: store.mergedPortals.contains(id) ? "an" : "aus") {
+                                if store.mergedPortals.contains(id) { store.mergedPortals.removeAll { $0 == id } } else { store.mergedPortals.append(id) }
+                                store.editsVersion += 1
+                            }
+                        }
                     case "Länder":
                         Text("Live-TV zeigt nur die Sender der gewählten Länder. Keine Auswahl: alle Länder.")
                             .font(.caption).foregroundStyle(Theme.onSurfaceVariant)

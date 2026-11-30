@@ -17,7 +17,7 @@ final class LiveMerge: ObservableObject {
     func rebuild(store: Store) async {
         let sources = store.liveSources()
         let countries = store.liveCountries
-        let key = sources.map { "\($0.portal.id):\($0.channels.count)" }.joined(separator: ",") + "|" + countries.joined(separator: ",") + "|\(store.editsVersion)"
+        let key = sources.map { "\($0.portal.id):\($0.channels.count)" }.joined(separator: ",") + "|" + countries.joined(separator: ",") + "|\(store.editsVersion)|\(store.mergeSources)|\(mergeWithin(store))"
         guard !sources.isEmpty, key != signature else { return }
         // A change while merging (e.g. the country choice) is built right after.
         if merging { again = true; return }
@@ -31,7 +31,7 @@ final class LiveMerge: ObservableObject {
                           channels: source.channels.map(\.sharedChannel),
                           genres: source.genres.reduce(into: [String: String]()) { $0[$1.id] = $1.name })
         }
-        guard let result = try? await IosLiveCatalog.shared.build(sources: shared, countries: Set(countries)) else { return }
+        guard let result = try? await IosLiveCatalog.shared.build(sources: shared, countries: Set(countries), mergeWithin: mergeWithin(store)) else { return }
         var map: [String: [(portal: Portal, channel: Channel)]] = [:]
         var names: [String: [String]] = [:]
         categories = result.enumerated().map { index, category in
@@ -62,6 +62,11 @@ final class LiveMerge: ObservableObject {
                           genres: source.genres.reduce(into: [String: String]()) { $0[$1.id] = $1.name })
         }
         return (try? await IosLiveCatalog.shared.countries(sources: shared)) ?? []
+    }
+
+    /// "Sendervarianten innerhalb des Portals zusammenführen" for the chosen portal (sources not merged).
+    private func mergeWithin(_ store: Store) -> Bool {
+        store.mergedPortals.contains(store.selectedPortalId ?? "")
     }
 
     /// Channel menu "Verschieben": one step up or down in its category (stored like on Android).

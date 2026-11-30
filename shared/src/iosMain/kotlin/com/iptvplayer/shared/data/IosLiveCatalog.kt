@@ -27,12 +27,13 @@ class IosLiveCountry(val code: String, val name: String)
  */
 object IosLiveCatalog {
     @Throws(Exception::class)
-    suspend fun build(sources: List<IosLiveSource>, countries: Set<String>): List<IosLiveCategory> = withContext(Dispatchers.Default) {
+    suspend fun build(sources: List<IosLiveSource>, countries: Set<String>, mergeWithin: Boolean): List<IosLiveCategory> = withContext(Dispatchers.Default) {
         prepareEdits()
         val saved = sources.map { SavedPortal(it.address, it.mac, it.channels, it.genres, emptyMap()) }
         // Like Android with several portals switched on: merged and sorted into the shared categories.
         val combine = saved.size > 1
-        val groups = buildLiveChannelGroups(saved, combine, mergeWithinSource = true, countries = countries)
+        // Like Android: several portals are always merged; a single one only with "Sendervarianten … zusammenführen".
+        val groups = buildLiveChannelGroups(saved, combine, mergeWithinSource = combine || mergeWithin, countries = countries)
         val sourceIndex = saved.withIndex().associate { (index, source) -> source.identity to index }
         fun channelOf(group: LiveChannelGroup): IosLiveChannel {
             val first = group.variants.first().item.value

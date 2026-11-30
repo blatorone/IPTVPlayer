@@ -21,6 +21,15 @@ final class Store: ObservableObject {
     @Published private(set) var otherChannels: [String: [Channel]] = [:]
     /// Categories of the other active portals (for the merged Live-TV list).
     @Published private(set) var otherGenres: [String: [Genre]] = [:]
+    /// "Quellen zusammenführen" (like Android, on by default): the channels of all active portals in one list.
+    @Published var mergeSources: Bool = UserDefaults.standard.object(forKey: "mergeSources") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(mergeSources, forKey: "mergeSources") }
+    }
+    /// Portals (ids) whose channel variants are merged when the sources are not merged.
+    @Published var mergedPortals: [String] = UserDefaults.standard.stringArray(forKey: "mergedPortals") ?? [] {
+        didSet { UserDefaults.standard.set(mergedPortals, forKey: "mergedPortals") }
+    }
+
     /// Counts the channel edits (order, hidden), so Live-TV is built again.
     @Published var editsVersion = 0
 
@@ -136,6 +145,7 @@ final class Store: ObservableObject {
     func liveSources() -> [(portal: Portal, channels: [Channel], genres: [Genre])] {
         var list: [(portal: Portal, channels: [Channel], genres: [Genre])] = []
         if let selected = selectedPortal, !channels.isEmpty { list.append((selected, channels, genres)) }
+        guard mergeSources else { return list }
         for portal in portals where portal.enabled && portal.id != selectedPortalId {
             if let others = otherChannels[portal.id], !others.isEmpty { list.append((portal, others, otherGenres[portal.id] ?? [])) }
         }

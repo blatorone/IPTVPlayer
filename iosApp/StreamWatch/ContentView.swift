@@ -624,7 +624,7 @@ struct SettingsView: View {
                         }
                         Text("Ausgeblendete Kategorien").font(.subheadline).foregroundStyle(Theme.onSurfaceVariant).padding(.top, 8)
                         if hiddenCategories.isEmpty { Text("Keine Kategorien ausgeblendet.").foregroundStyle(Theme.onSurfaceVariant) }
-                        ForEach(hiddenCategories, id: .self) { name in
+                        ForEach(hiddenCategories, id: \.self) { name in
                             SettingRow(title: name, value: "einblenden") {
                                 IosLiveCatalog.shared.setCategoryHidden(name: name, hide: false)
                                 store.editsVersion += 1

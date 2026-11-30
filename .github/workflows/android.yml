@@ -83,10 +83,12 @@ jobs:
 
           # With a release (not a beta): the newest three releases stay, of the betas only the newest one.
           if [[ ${#prerelease[@]} -eq 0 ]]; then
-            releases=$(gh release list --repo blatorone/IPTVPlayer-Releases --limit 300 --json tagName,isPrerelease,createdAt)
+            # Sorted by version number: "createdAt" is the date of the tagged commit, the same for every
+            # release of this repository, and that order kept the wrong ones (2.0.4 release, 2026-11-30).
+            releases=$(gh release list --repo blatorone/IPTVPlayer-Releases --limit 300 --json tagName,isPrerelease)
             {
-              jq -r '[.[] | select(.isPrerelease | not)] | sort_by(.createdAt) | reverse | .[3:][] | .tagName' <<< "$releases"
-              jq -r '[.[] | select(.isPrerelease)] | sort_by(.createdAt) | reverse | .[1:][] | .tagName' <<< "$releases"
+              jq -r '.[] | select(.isPrerelease | not) | .tagName' <<< "$releases" | sort -V -r | tail -n +4
+              jq -r '.[] | select(.isPrerelease) | .tagName' <<< "$releases" | sort -V -r | tail -n +2
             } | while read -r old; do
               [[ -n "$old" && "$old" != "$GITHUB_REF_NAME" ]] || continue
               echo "Entferne $old"

@@ -1,5 +1,9 @@
 # Änderungen
 
+## 2.0.5
+
+- Filme und Serien: Die Poster fehlten wieder, solange TMDB, Trakt oder TVmaze noch suchten (und die Suchen warteten aufeinander). Jetzt zeigt jede Karte sofort ein Bild – erst das des Portals, und sobald TMDB, dann Trakt, dann TVmaze eins gefunden haben, deren. Jeder Dienst hat seine eigene Warteschlange, so geht es deutlich schneller. Die Bilder der Folgen bleiben, wie sie sind.
+
 ## 2.0.4
 
 - Filme und Serien: Der StreamWatch-Rahmen und die Kategorien stehen wieder an ihrem gewohnten Platz. Der Ladebalken (Start, Portale, Trakt) nimmt keinen eigenen Platz mehr ein, sondern läuft als dünner Streifen im Rand über dem Rahmen; Kategoriename und Poster rücken dadurch nach oben.

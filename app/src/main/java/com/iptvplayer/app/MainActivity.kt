@@ -3993,10 +3993,11 @@ private fun PlayerHome(
     // last. They are independent of the portals and the same on every device. Found and missing ones are
     // remembered, so every title is looked up once.
     val externalPosterMissing = remember { java.util.concurrent.ConcurrentHashMap.newKeySet<String>() }
-    val externalPosterRequests = remember { Semaphore(4) }
-    // Trakt allows about 1000 requests in five minutes, TVmaze 20 in ten seconds: posters from them are
-    // asked one after the other with a short pause, so scrolling through many titles stays within that.
-    val traktPosterGate = remember { kotlinx.coroutines.sync.Mutex() }
+    // Each service has its own queue, so a pause of one never holds up the others: TMDB 4 at a time;
+    // Trakt (about 1000 requests in five minutes) 2 at a time with a short pause; TVmaze (20 in ten
+    // seconds) one after the other with a pause.
+    val tmdbPosterRequests = remember { Semaphore(4) }
+    val traktPosterRequests = remember { Semaphore(2) }
     val tvmazePosterGate = remember { kotlinx.coroutines.sync.Mutex() }
     fun posterKey(section: PortalSection, title: PortalTitle) =
         "${section.name}:${title.imdbId}:${title.tmdbId}:${normalizedLabel(displayVodTitle(title))}:${vodReleaseYear(title)}"
@@ -4004,40 +4005,44 @@ private fun PlayerHome(
         val key = posterKey(section, title)
         historyArtworkFound[key]?.let { return it }
         if (key in externalPosterMissing) return null
-        suspend fun attempt(source: suspend () -> PortalTitle?): PortalTitle? = try {
-            externalPosterRequests.withPermit { source() }?.takeIf { it.poster != null }
+        suspend fun attempt(source: suspend () -> String?): PortalTitle? = try {
+            source()?.takeIf { it.isNotBlank() }?.let { title.copy(poster = it) }
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
             null
         }
-        val found = metadataClient?.let { client -> attempt { client.lookup(section, title)?.applyTo(title) } }
+        val found = metadataClient?.let { client ->
+            attempt { tmdbPosterRequests.withPermit { client.lookup(section, title)?.poster } }
+        }
             ?: traktSession?.let { session ->
                 // The loaded account directly (no storage read per poster); an expired token just skips Trakt.
                 attempt {
-                    traktPosterGate.withLock {
-                        delay(400)
+                    traktPosterRequests.withPermit {
+                        delay(600)
                         TraktApi(session.clientId, session.clientSecret) { id, args -> context.getString(id, *args) }
-                            .poster(section, title, session.accessToken)?.let { title.copy(poster = it) }
+                            .poster(section, title, session.accessToken)
                     }
                 }
             }
             ?: (if (section == PortalSection.SERIES) attempt {
                 tvmazePosterGate.withLock {
                     delay(550)
-                    TvmazeClient.lookupTitleMetadata(title)?.poster?.let { title.copy(poster = it) }
+                    TvmazeClient.lookupTitleMetadata(title)?.poster
                 }
             } else null)
         if (found != null) historyArtworkFound[key] = found else externalPosterMissing += key
         return found
     }
-    /** The poster of a card: TMDB, Trakt or TVmaze first, the portal's only when none of them has one. */
+    /** The poster of a card: TMDB, Trakt or TVmaze first; until one of them answers (and when none has one)
+     *  the portal's, so a card never stays without a picture. */
     @Composable
     fun resolvedPoster(section: PortalSection, title: PortalTitle): String? {
         val key = posterKey(section, title)
-        val known = historyArtworkFound[key]?.poster ?: title.poster.takeIf { key in externalPosterMissing }
-        val poster by produceState(known, key) {
-            if (value == null) value = externalPoster(section, title)?.poster ?: title.poster
+        val poster by produceState(historyArtworkFound[key]?.poster ?: title.poster, key) {
+            if (historyArtworkFound[key] == null && key !in externalPosterMissing) {
+                externalPoster(section, title)?.poster?.let { value = it }
+            }
         }
         return poster
     }

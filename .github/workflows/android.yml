@@ -81,14 +81,14 @@ jobs:
           gh release create "$GITHUB_REF_NAME" "$apk" "$apk.sha256" "$legacy" "$legacy.sha256" "${prerelease[@]}" \
             --repo blatorone/IPTVPlayer-Releases --title "StreamWatch $version" --notes-file release-notes.md
 
-          # With a release (not a beta): the newest three releases stay, of the betas only the newest one.
+          # With a release (not a beta): the newest four releases stay and the newest three betas (user, 2026-11-30).
           if [[ ${#prerelease[@]} -eq 0 ]]; then
             # Sorted by version number: "createdAt" is the date of the tagged commit, the same for every
             # release of this repository, and that order kept the wrong ones (2.0.4 release, 2026-11-30).
             releases=$(gh release list --repo blatorone/IPTVPlayer-Releases --limit 300 --json tagName,isPrerelease)
             {
-              jq -r '.[] | select(.isPrerelease | not) | .tagName' <<< "$releases" | sort -V -r | tail -n +4
-              jq -r '.[] | select(.isPrerelease) | .tagName' <<< "$releases" | sort -V -r | tail -n +2
+              jq -r '.[] | select(.isPrerelease | not) | .tagName' <<< "$releases" | sort -V -r | tail -n +5
+              jq -r '.[] | select(.isPrerelease) | .tagName' <<< "$releases" | sort -V -r | tail -n +4
             } | while read -r old; do
               [[ -n "$old" && "$old" != "$GITHUB_REF_NAME" ]] || continue
               echo "Entferne $old"

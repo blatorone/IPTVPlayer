@@ -17,6 +17,10 @@ struct PlayerView: View {
     var fallbacks: [() async throws -> URL] = []
     let resolve: () async throws -> URL
     @State private var remaining: [() async throws -> URL] = []
+    /// All streams of the channel playing (first the chosen one), for the second round of the automatic switch.
+    @State private var sources: [() async throws -> URL] = []
+    @State private var round = 0
+    @State private var switching = false
     @Environment(\.dismiss) private var dismiss
     @StateObject private var model = PlayerModel()
     @State private var shownTitle: String?
@@ -30,7 +34,7 @@ struct PlayerView: View {
             } else if let vlc = model.vlc {
                 VLCPlayerScreen(player: vlc, model: model, onSwipe: swiped)
             }
-            if let message = model.message, remaining.isEmpty {
+            if let message = model.message, remaining.isEmpty, !switching {
                 VStack(spacing: 16) {
                     Text(shownTitle ?? title).font(.headline)
                     Text(message).multilineTextAlignment(.center)
@@ -47,6 +51,14 @@ struct PlayerView: View {
             }
             .padding()
         }
+        .overlay(alignment: .bottom) {
+            // The automatic switch (like the Android app): the stream hung or broke off, the next portal takes over.
+            if switching {
+                Label("Wechsel zum nächsten Portal …", systemImage: "arrow.triangle.2.circlepath")
+                    .font(.callout).padding(.horizontal, 14).padding(.vertical, 8)
+                    .background(.ultraThinMaterial, in: Capsule()).padding(.bottom, 24)
+            }
+        }
         .overlay(alignment: .top) {
             if showTitle {
                 Text(shownTitle ?? title).font(.headline).padding(.horizontal, 14).padding(.vertical, 8)
@@ -57,14 +69,27 @@ struct PlayerView: View {
         .statusBarHidden()
         .task {
             remaining = fallbacks
+            sources = [resolve] + fallbacks
+            model.watchLive = resumeKey == nil
             await model.start(resolve: resolve, resumeKey: resumeKey, startAt: startAt)
         }
-        // Failed: the next portal with this stream, until none is left (then the message shows).
+        // Failed, hung or ended (Live-TV): the next portal with this stream; when all were tried, Live-TV
+        // goes through them once more (like the Android app), then the message shows.
         .onChange(of: model.message) { message in
-            guard message != nil, !remaining.isEmpty else { return }
+            guard message != nil else { return }
+            if remaining.isEmpty, resumeKey == nil, round == 0, !sources.isEmpty {
+                round = 1
+                remaining = sources
+            }
+            guard !remaining.isEmpty else { switching = false; return }
             let next = remaining.removeFirst()
+            switching = true
             model.stop()
-            Task { await model.start(resolve: next, resumeKey: resumeKey, startAt: 0) }
+            Task {
+                await model.start(resolve: next, resumeKey: resumeKey, startAt: 0)
+                try? await Task.sleep(nanoseconds: 2_500_000_000)
+                if model.message == nil { switching = false }
+            }
         }
         .onDisappear { model.stop() }
     }
@@ -75,6 +100,8 @@ struct PlayerView: View {
         guard let zap, direction == .up || direction == .down, let next = zap(direction == .up ? 1 : -1) else { return }
         shownTitle = next.0
         remaining = next.2
+        sources = [next.1] + next.2
+        round = 0
         withAnimation { showTitle = true }
         model.stop()
         Task {
@@ -114,6 +141,13 @@ final class PlayerModel: ObservableObject {
     @Published var time: Double = 0
     @Published var length: Double = 0
     @Published var playing = false
+    /// Live-TV: a stream that stands still for 10 s, breaks off or ends counts as failed (automatic switch).
+    var watchLive = false
+    private var watchdog: Timer?
+    private var lastPosition: Double = -1
+    private var lastAdvance = Date()
+    private var everPlayed = false
+    private var endObservers: [NSObjectProtocol] = []
 
     private var observation: NSKeyValueObservation?
     private var candidates: [URL] = []
@@ -136,6 +170,7 @@ final class PlayerModel: ObservableObject {
             original = url
             candidates = Self.appleCandidates(for: url)
             playNext()
+            startWatchdog()
         } catch {
             message = error.localizedDescription
         }
@@ -173,6 +208,14 @@ final class PlayerModel: ObservableObject {
             }
         }
         if let player { player.replaceCurrentItem(with: item) } else { player = AVPlayer(playerItem: item) }
+        if watchLive {
+            endObservers.forEach(NotificationCenter.default.removeObserver)
+            endObservers = [AVPlayerItem.didPlayToEndTimeNotification, AVPlayerItem.failedToPlayToEndTimeNotification].map { name in
+                NotificationCenter.default.addObserver(forName: name, object: item, queue: .main) { [weak self] _ in
+                    Task { @MainActor in self?.message = "Der Stream ist abgebrochen." }
+                }
+            }
+        }
         player?.play()
         // Apple's player sometimes never answers for formats it cannot read: give up after 12 s.
         readyTimeout = Task { [weak self] in
@@ -207,12 +250,41 @@ final class PlayerModel: ObservableObject {
         }
     }
 
+    private func startWatchdog() {
+        watchdog?.invalidate()
+        lastPosition = -1
+        lastAdvance = Date()
+        everPlayed = false
+        guard watchLive else { return }
+        watchdog = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.checkProgress() }
+        }
+    }
+
+    private func checkProgress() {
+        guard watchLive, message == nil else { return }
+        let position: Double
+        if let item = player?.currentItem { position = item.currentTime().seconds }
+        else if let vlc { position = Double(vlc.time.intValue) / 1000 }
+        else { return }
+        if position.isFinite, position > lastPosition + 0.2 {
+            if lastPosition >= 0 { everPlayed = true }
+            lastPosition = position
+            lastAdvance = Date()
+            return
+        }
+        // Standing still: 10 s while it already played, 20 s from the start (slow portals).
+        let limit: TimeInterval = everPlayed ? 10 : 20
+        if Date().timeIntervalSince(lastAdvance) > limit { message = "Der Stream hängt." }
+    }
+
     private func tick() {
         guard let vlc else { return }
         time = Double(vlc.time.intValue) / 1000
         length = Double(vlc.media?.length.intValue ?? 0) / 1000
         playing = vlc.isPlaying
         if vlc.state == .error { message = "Dieser Stream lässt sich nicht abspielen." }
+        if watchLive, vlc.state == .ended || vlc.state == .stopped, everPlayed, message == nil { message = "Der Stream ist abgebrochen." }
         if Date().timeIntervalSince(lastSave) > 10 { savePosition(); lastSave = Date() }
     }
 
@@ -242,6 +314,10 @@ final class PlayerModel: ObservableObject {
 
     func stop() {
         savePosition()
+        watchdog?.invalidate()
+        watchdog = nil
+        endObservers.forEach(NotificationCenter.default.removeObserver)
+        endObservers = []
         readyTimeout?.cancel()
         ticker?.invalidate()
         ticker = nil

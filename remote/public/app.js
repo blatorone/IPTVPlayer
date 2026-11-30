@@ -165,6 +165,7 @@ function applyAccent(hex) {
   if (!/^#[0-9A-Fa-f]{6}$/.test(hex || "")) return;
   const root = document.documentElement.style;
   root.setProperty("--accent", hex);
+  root.setProperty("--accent-fill", hex);
   const n = parseInt(hex.slice(1), 16);
   const lum = (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
   root.setProperty("--on-accent", lum > 0.6 ? "#111" : "#fff");
@@ -185,6 +186,9 @@ const switchButton = (on, label, onClick) =>
   el("button", { class: "switch", role: "switch", "aria-checked": String(!!on), "aria-label": label, onclick: onClick });
 // Visibility: an open eye = shown, a crossed-out eye = hidden (like on the TV).
 const EYE_OPEN = '<path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/>';
+// Launch choice: open here (arrow out of a box) and copy the link (two sheets).
+const ICON_OPEN = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>';
+const ICON_COPY = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/></svg>';
 const EYE_OFF = '<path d="M12 7a5 5 0 0 1 5 5c0 .65-.13 1.26-.36 1.83l2.92 2.92A11.8 11.8 0 0 0 23 12c-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.74 2.74A11.8 11.8 0 0 0 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zm5.53 5.53 1.55 1.55A3 3 0 0 0 12.65 14.92l1.55 1.55A5 5 0 0 1 7.53 9.8zm4.31-.78 3.15 3.15.02-.16a3 3 0 0 0-3-3l-.17.01z"/>';
 function eyeButton(shown, label, onClick) {
   const button = el("button", { class: "eye" + (shown ? " on" : ""), "aria-pressed": String(!!shown), "aria-label": label, title: label, onclick: onClick });
@@ -812,17 +816,36 @@ sourceForm.addEventListener("submit", (e) => {
     const link = location.href;
     history.replaceState(null, "", location.pathname);
     const open = await new Promise((resolve) => {
-      const note = el("p", { class: "hint" });
+      // A centred card in the app's look: logo, title in the app gradient, two buttons of equal width.
+      const note = el("p", { class: "launch-note", "aria-live": "polite" });
+      const logo = document.querySelector(".brand .mark").cloneNode(true);
+      logo.setAttribute("class", "launch-logo");
+      const withIcon = (icon, text) => {
+        const button = el("button", { class: "launch-btn" });
+        const glyph = el("span", { class: "launch-icon", "aria-hidden": "true" });
+        glyph.innerHTML = icon;
+        button.append(glyph, el("span", {}, text));
+        return button;
+      };
+      const openButton = withIcon(ICON_OPEN, t("launch.open"));
+      openButton.classList.add("launch-primary");
+      openButton.onclick = () => resolve(true);
+      const copyButton = withIcon(ICON_COPY, t("launch.copy"));
+      copyButton.classList.add("launch-secondary");
+      copyButton.onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(link);
+          note.textContent = t("launch.copied");
+          copyButton.classList.add("done");
+        } catch { note.textContent = link; }
+      };
       $("intro").replaceChildren(
-        el("h1", {}, t("launch.title")),
-        el("p", {}, t("launch.text")),
-        el("div", { class: "row-actions" },
-          el("button", { class: "primary", onclick: () => resolve(true) }, t("launch.open")),
-          el("button", { onclick: async () => {
-            try { await navigator.clipboard.writeText(link); note.textContent = t("launch.copied"); }
-            catch { note.textContent = link; }
-          } }, t("launch.copy"))),
-        note);
+        el("div", { class: "launch" },
+          logo,
+          el("h1", { class: "launch-title" }, t("launch.title")),
+          el("p", { class: "launch-text" }, t("launch.text")),
+          el("div", { class: "launch-actions" }, openButton, copyButton),
+          note));
       setStatus(t("launch.status"));
     });
     if (!open) return;

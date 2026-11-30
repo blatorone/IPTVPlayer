@@ -1,7 +1,9 @@
 :root {
   color-scheme: dark;
   --bg: #0b0b0d; --card: #17171b; --card2: #202026; --line: #2c2c33;
-  --text: #ececf0; --muted: #a0a0aa; --accent: #e50914; --ok: #2ead68; --warn: #ff8a24;
+  --text: #ececf0; --muted: #a0a0aa; --accent: #A855F7;
+  /* Before the app sends its colour: the StreamWatch gradient; afterwards the colour set in the app. */
+  --accent-fill: linear-gradient(90deg, #3B82F6, #A855F7 55%, #FF4D8D); --ok: #2ead68; --warn: #ff8a24;
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
@@ -16,7 +18,7 @@ nav { position: sticky; top: 53px; z-index: 1; display: flex; overflow-x: auto; 
   background: var(--bg); border-bottom: 1px solid var(--line); }
 nav button, .segments button { flex: none; background: var(--card); color: var(--text); border: 1px solid var(--line);
   border-radius: 999px; padding: 8px 14px; font: inherit; font-size: .9rem; }
-nav button.active, .segments button.active { background: var(--accent); border-color: var(--accent); }
+nav button.active, .segments button.active { background: var(--accent-fill); border-color: var(--accent); }
 main { max-width: 720px; margin: 0 auto; padding: 12px 12px 80px; }
 .panel { text-align: center; padding-top: 15vh; } .panel p { color: var(--muted); }
 h1 { font-size: 1.4rem; } h2 { font-size: 1.05rem; margin: 0 0 8px; }
@@ -34,7 +36,7 @@ input[type=search] { margin: 8px 0; }
 select { width: auto; max-width: 55%; margin: 0; }
 button { cursor: pointer; font: inherit; color: var(--text); background: var(--card2); border: 1px solid var(--line);
   border-radius: 10px; padding: 9px 14px; }
-button.primary { background: var(--accent); border-color: var(--accent); font-weight: 600; }
+button.primary { background: var(--accent-fill); border-color: var(--accent); font-weight: 600; }
 button.danger { color: #ff6b6b; }
 button:disabled { opacity: .5; }
 .row-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
@@ -87,7 +89,7 @@ button.primary, nav button.active, .segments button.active { color: var(--on-acc
 .pin-key { font-size: 1.7rem; font-weight: 600; min-height: 64px; padding: 0; border-radius: 18px;
   background: var(--card2); border: 1px solid var(--line); color: var(--text); touch-action: manipulation; user-select: none; }
 .pin-key:active { background: var(--line); transform: scale(.97); }
-.pin-key.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); font-size: 1.2rem; }
+.pin-key.primary { background: var(--accent-fill); border-color: var(--accent); color: var(--on-accent, #fff); font-size: 1.2rem; }
 .pin-key.pin-back { font-size: 1.4rem; color: var(--muted); }
 /* PIN page: covers the whole page including the tab bar; centred, thumb-friendly. */
 #pin-page { position: fixed; inset: 0; z-index: 20; background: var(--bg); overflow-y: auto;
@@ -168,3 +170,23 @@ header { flex-wrap: wrap; row-gap: 2px; }
 
 /* Hidden fields stay hidden (labels have their own display). */
 [hidden] { display: none !important; }
+
+/* Launch choice after scanning the QR code: a centred card in the app's colours. */
+.launch { max-width: 380px; margin: 0 auto; padding: 32px 24px 26px; text-align: center;
+  background: radial-gradient(120% 80% at 50% 0%, rgba(168,85,247,.18), transparent 60%), var(--card);
+  border: 1px solid rgba(168,85,247,.28); border-radius: 24px; box-shadow: 0 18px 50px rgba(0,0,0,.45); }
+.launch-logo { width: 72px; height: 72px; margin: 0 auto 14px; display: block; filter: drop-shadow(0 6px 18px rgba(168,85,247,.45)); }
+.launch-title { margin: 0 0 8px; font-size: 1.45rem; font-weight: 800; letter-spacing: -.02em;
+  background: linear-gradient(90deg, #3B82F6, #A855F7 55%, #FF4D8D); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.launch-text { margin: 0 auto 22px; max-width: 30ch; color: var(--muted); }
+.launch-actions { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
+.launch-btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 54px;
+  padding: 12px 18px; border-radius: 16px; font-size: 1.05rem; font-weight: 700; transition: transform .12s ease, filter .12s ease; }
+.launch-btn:active { transform: scale(.98); }
+.launch-icon { display: inline-flex; }
+.launch-primary { border: 0; color: #fff; background: linear-gradient(90deg, #3B82F6, #A855F7 55%, #FF4D8D);
+  box-shadow: 0 10px 26px rgba(168,85,247,.35); }
+.launch-secondary { color: var(--text); border: 2px solid transparent;
+  background: linear-gradient(var(--card2), var(--card2)) padding-box, linear-gradient(90deg, #3B82F6, #A855F7 55%, #FF4D8D) border-box; }
+.launch-secondary.done { color: var(--ok); }
+.launch-note { min-height: 1.4em; margin: 14px 0 0; font-size: .9rem; color: var(--muted); overflow-wrap: anywhere; }

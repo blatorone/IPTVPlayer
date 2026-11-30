@@ -730,6 +730,32 @@ $("portal-form").addEventListener("submit", (e) => {
     return;
   }
   const fromHash = new URLSearchParams(location.hash.slice(1)).get("s");
+  // Opened from the QR code: first the choice "Seite öffnen" or "Link kopieren" (e.g. to paste the link
+  // into another browser). Nothing is connected before, so the copied link still works.
+  if (fromHash && !sessionStorage.getItem("sw-chosen")) {
+    const link = location.href;
+    history.replaceState(null, "", location.pathname);
+    const open = await new Promise((resolve) => {
+      const note = el("p", { class: "hint" });
+      $("intro").replaceChildren(
+        el("h1", {}, t("launch.title")),
+        el("p", {}, t("launch.text")),
+        el("div", { class: "row-actions" },
+          el("button", { class: "primary", onclick: () => resolve(true) }, t("launch.open")),
+          el("button", { onclick: async () => {
+            try { await navigator.clipboard.writeText(link); note.textContent = t("launch.copied"); }
+            catch { note.textContent = link; }
+          } }, t("launch.copy"))),
+        note);
+      setStatus(t("launch.status"));
+    });
+    if (!open) return;
+    const intro = el("p");
+    intro.innerHTML = t("intro.text");
+    $("intro").replaceChildren(el("h1", {}, t("intro.title")), intro);
+    sessionStorage.setItem("sw-chosen", "1");
+    setStatus(t("status.connecting"));
+  }
   if (fromHash) sessionStorage.setItem("sw-secret", fromHash);
   // Keep the secret out of the address bar, history and screenshots.
   if (location.hash) history.replaceState(null, "", location.pathname);

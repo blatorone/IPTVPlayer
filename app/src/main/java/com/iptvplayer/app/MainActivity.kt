@@ -2456,7 +2456,8 @@ private fun PlayerHome(
 
     fun seriesKey(title: PortalTitle): String =
         titleIdentity(title) ?: titleKey(PortalSection.SERIES, title)
-    fun trackedSeries(title: PortalTitle): TrackedSeries? {
+    // All entries of one series (saved under several keys: from Trakt, from another source...).
+    fun trackedSeriesMatches(title: PortalTitle): List<TrackedSeries> {
         val titleImdb = title.imdbId?.takeIf { it.startsWith("tt") }
         val titleTmdb = title.tmdbId?.toLongOrNull()?.takeIf { it > 0 }?.toString()
         val normalizedTitle = normalizedLabel(displayVodTitle(title))
@@ -2484,10 +2485,14 @@ private fun PlayerHome(
             else -> {
                 if (named.size != 1 || named.mapNotNull { it.imdb }.distinct().size > 1 ||
                     named.mapNotNull { it.tmdb }.distinct().size > 1
-                ) return null
+                ) return emptyList()
                 named
             }
         }
+        return matches
+    }
+    fun trackedSeries(title: PortalTitle): TrackedSeries? {
+        val matches = trackedSeriesMatches(title)
         val first = matches.firstOrNull() ?: return null
         if (matches.size == 1) return first
         val watched = matches.flatMapTo(linkedSetOf()) { it.watchedEpisodes }
@@ -2550,7 +2555,12 @@ private fun PlayerHome(
             lastEpisode = watchedEpisode ?: initial.lastEpisode,
             isComplete = if (watchedEpisode == null) initial.isComplete else false
         )
+        // Removed from the Merkliste: also the same series saved under another key (it stayed saved and
+        // could not be removed).
+        val copies = if (saved == false) trackedSeriesMatches(title).map { it.key }.toSet() - key else emptySet()
         val remaining = seriesActivity.filterNot { it.key == key }
+            .map { if (it.key in copies) it.copy(saved = false) else it }
+            .filter { it.key !in copies || it.viewed }
         saveSeriesActivity(if (updated.saved || updated.viewed) remaining + updated else remaining)
     }
 
@@ -6095,6 +6105,7 @@ private fun PlayerHome(
             details = null
             if (myAreaSection != null) ui.areaRefocus = ui.areaPressed
         }
+        else if (selected == Destination.SOURCES && ui.mergedSourcesOpen) ui.mergedSourcesOpen = false
         else if (selected == Destination.SOURCES || selected == Destination.CATEGORIES) selected = Destination.SETTINGS
         // Films and series always keep a category (or "Mein Bereich") open: closing it only
         // left an empty, black area. Back asks whether to close the app, like on Live-TV (it went to
@@ -8628,6 +8639,15 @@ private fun PlayerHome(
             TextButton(onClick = { initialPortalPromptDismissed = true }) { Text(stringResource(R.string.later)) }
         }
     )
+    // How the sources are merged: shown in the settings and on the sources page alike.
+    val mergedSourcesPage: @Composable () -> Unit = {
+        MergedSourcesPage(allLiveCategories, origins = { channel ->
+            liveGroups[channel]?.variants.orEmpty().map { variant ->
+                val country = variant.description.country.takeIf { it != UNKNOWN_COUNTRY }?.uppercase() ?: "?"
+                "${portalName(variant.item.source)} · ${variant.item.value.name} · $country"
+            }
+        }) { ui.mergedSourcesOpen = false }
+    }
     val epgSettingsPage: @Composable () -> Unit = {
         SettingsDialog(stringResource(R.string.epg_settings), { ui.epgSettingsOpen = false }) {
                 SettingRow(stringResource(R.string.epg_provider), Modifier, selected = !useXmlTv) {
@@ -9086,14 +9106,7 @@ private fun PlayerHome(
                                         ui.touchSettingsOpen -> touchSettingsPage
                                         ui.remoteAccessOpen -> remoteAccessPage
                                         ui.metadataSettingsOpen -> metadataSettingsPage
-                                        ui.mergedSourcesOpen -> { {
-                                            MergedSourcesPage(allLiveCategories, origins = { channel ->
-                                                liveGroups[channel]?.variants.orEmpty().map { variant ->
-                                                    val country = variant.description.country.takeIf { it != UNKNOWN_COUNTRY }?.uppercase() ?: "?"
-                                                    "${portalName(variant.item.source)} · ${variant.item.value.name} · $country"
-                                                }
-                                            }) { ui.mergedSourcesOpen = false }
-                                        } }
+                                        ui.mergedSourcesOpen -> mergedSourcesPage
                                         ui.languageOpen -> { {
                                             SettingsDialog(stringResource(R.string.app_language), { ui.languageOpen = false }) {
                                                 AppLanguageSettings(remember { chosenLanguage(context) }, remember { mirrorLayout(context) }) { tag, mirror ->
@@ -9465,7 +9478,7 @@ private fun PlayerHome(
                     }
                     // "Abmelden" never becomes the selected page: it only opens the account selection.
                     Destination.PROFILES -> Unit
-                    Destination.SOURCES -> {
+                    Destination.SOURCES -> if (ui.mergedSourcesOpen) mergedSourcesPage() else {
                         Text(stringResource(R.string.destination_sources), style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.primary)
                         SettingRow(

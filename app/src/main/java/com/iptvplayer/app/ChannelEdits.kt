@@ -1,5 +1,9 @@
 package com.iptvplayer.app
 
+import kotlinx.coroutines.launch
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import com.iptvplayer.shared.data.*
 
 import com.iptvplayer.shared.ui.*
@@ -322,7 +326,20 @@ internal fun CategoryActionDialog(
 @Composable
 internal fun MovableEntry(id: Any, active: Boolean, vertical: Boolean, onStep: (Boolean) -> Unit, content: @Composable (Modifier) -> Unit) {
     androidx.compose.runtime.key(id) {
-        content(Modifier.moveKeys(active, vertical, onStep) { ChannelEdits.movingCategory = null })
+        // The moved category stays on screen (like a moved channel): after each step its list scrolls along.
+        val bring = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        val lastPlace = androidx.compose.runtime.remember { floatArrayOf(Float.NaN, Float.NaN) }
+        val follow = if (!active) Modifier else Modifier
+            .bringIntoViewRequester(bring)
+            .onGloballyPositioned { coordinates ->
+                val place = coordinates.positionInRoot()
+                val moved = !lastPlace[0].isNaN() && (place.x != lastPlace[0] || place.y != lastPlace[1])
+                lastPlace[0] = place.x
+                lastPlace[1] = place.y
+                if (moved) scope.launch { bring.bringIntoView() }
+            }
+        content(follow.then(Modifier.moveKeys(active, vertical, onStep) { ChannelEdits.movingCategory = null }))
     }
 }
 

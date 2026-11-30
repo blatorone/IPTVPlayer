@@ -2,6 +2,10 @@
 
 ## 2.0.6
 
+- Quellen → „Zusammengeführte Quellen“ öffnete keine Seite (sie erschien nur über Einstellungen). Jetzt öffnet sie sich direkt; Zurück führt wieder zu den Quellen.
+- Trakt verbinden: Der Fokus springt nicht mehr nach oben, wenn das Verbinden von selbst startet (z. B. nach dem Eintragen der API per Handy). Er geht auf den QR-Code, nach dem Verbinden auf „Jetzt synchronisieren“.
+- Merkliste: Serien, die mehrfach gespeichert waren (z. B. von Trakt und vom Portal), ließen sich nicht entfernen – es kam „hinzugefügt“. Jetzt wird jeder Eintrag der Serie entfernt.
+- Kategorien verschieben: Die Liste läuft mit, die verschobene Kategorie bleibt sichtbar – wie beim Verschieben von Sendern.
 - Handy-Seite: „Quelle hinzufügen“ zeigt je nach Art die passenden Felder wie in der App – Stalker mit http:// oder https:// und Server (oder eigener Adresse), MAC-Präfix aus der Liste (oder eigenem) plus Gerätestellen mit Vorschau der MAC-Adresse und optional Benutzername, Passwort, Seriennummer, Device ID und Device ID 2; Xtream mit Server, Benutzername und Passwort; M3U mit dem Link der Liste. Für alle: Programm (EPG) von der Quelle oder extern und eigener User-Agent.
 - Quellen: Der Knopf heißt jetzt „Quelle hinzufügen (Stalker, Xtream, M3U)“ (vorher „Stalker-Portal hinzufügen“, obwohl dahinter schon die Wahl der Art kam). Im Dialog steht neben „Stalker-Portal · Xtream · M3U“ jetzt „Per Handy einrichten“ – öffnet wie gewohnt den QR-Code; auf dem Handy lassen sich alle drei Arten bequem eintippen.
 - Pro Quelle: „Programm (EPG) dieser Quelle“ – von der Quelle selbst oder extern mit einer eigenen XMLTV-Adresse; die Sender dieser Quelle nehmen dann ihr Programm von dort, alle anderen weiter vom Portal. Dazu ein eigener User-Agent pro Quelle (optional).

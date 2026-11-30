@@ -27,6 +27,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -52,6 +58,16 @@ internal fun TraktSettings(
     remoteOnly: Boolean = false,
     onRemote: () -> Unit = {}
 ) {
+    // The row the focus was on disappears or locks (connecting starts by itself, the code arrives, the
+    // account connects): the focus moves to what is shown now and never jumps out of the page.
+    val codeFocus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    val accountFocus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(deviceCode != null) {
+        if (deviceCode != null) { kotlinx.coroutines.delay(80); runCatching { codeFocus.requestFocus() } }
+    }
+    LaunchedEffect(accountName != null) {
+        if (accountName != null) { kotlinx.coroutines.delay(80); runCatching { accountFocus.requestFocus() } }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(stringResource(R.string.trakt_intro), style = MaterialTheme.typography.bodyMedium)
         if (accountName == null) {
@@ -81,7 +97,7 @@ internal fun TraktSettings(
             Text(stringResource(R.string.trakt_connected_as, accountName), fontWeight = FontWeight.SemiBold)
             SettingRow(
                 stringResource(if (busy) R.string.trakt_syncing else R.string.trakt_sync_now),
-                enabled = !busy, onClick = onSync
+                Modifier.focusRequester(accountFocus), enabled = !busy, onClick = onSync
             )
             SettingRow(
                 stringResource(R.string.trakt_disconnect),
@@ -89,8 +105,15 @@ internal fun TraktSettings(
             )
         }
         if (deviceCode != null) {
+            var codeFocused by androidx.compose.runtime.remember { mutableStateOf(false) }
             Row(
-                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                Modifier.fillMaxWidth()
+                    .focusRequester(codeFocus)
+                    .onFocusChanged { codeFocused = it.isFocused }
+                    .focusable()
+                    .border(2.dp, if (codeFocused) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(14.dp))
+                    .padding(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 QrCode(deviceCode.qrUrl, Modifier.size(148.dp))

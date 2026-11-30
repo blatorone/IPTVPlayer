@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Shared
 
 /// The Live-TV list of all active portals, merged and sorted into categories with the rules of the
@@ -84,4 +85,38 @@ final class LiveMerge: ObservableObject {
 
     /// All streams of a channel of the merged list (best first); empty for an unknown channel.
     func streams(of channel: Channel) -> [(portal: Portal, channel: Channel)] { streams[channel.id] ?? [] }
+}
+
+/// The category list of Live-TV from the shared code (Android buttons and category menu).
+struct SharedCategoryPanel: UIViewControllerRepresentable {
+    let names: [String]
+    let counts: [Int]
+    let selected: String?
+    let onSelect: (String) -> Void
+    let onAction: (String, String) -> Void
+
+    final class Coordinator {
+        var panel: IosCategoryPanel?
+        var onSelect: ((String) -> Void)?
+        var onAction: ((String, String) -> Void)?
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIViewController(context: Context) -> UIViewController {
+        let coordinator = context.coordinator
+        coordinator.onSelect = onSelect
+        coordinator.onAction = onAction
+        let panel = IosCategoryPanel(onSelect: { coordinator.onSelect?($0) },
+                                     onAction: { name, action in coordinator.onAction?(name, action) })
+        coordinator.panel = panel
+        panel.show(list: names, channelCounts: counts.map { KotlinInt(int: Int32($0)) }, open: selected)
+        return panel.controller(accentKey: Theme.accentKey)
+    }
+
+    func updateUIViewController(_ controller: UIViewController, context: Context) {
+        context.coordinator.onSelect = onSelect
+        context.coordinator.onAction = onAction
+        context.coordinator.panel?.show(list: names, channelCounts: counts.map { KotlinInt(int: Int32($0)) }, open: selected)
+    }
 }

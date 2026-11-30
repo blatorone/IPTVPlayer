@@ -236,20 +236,13 @@ struct LiveView: View {
 
             HStack(alignment: .top, spacing: 8) {
                 if showCategories {
-                    Panel(corner: 12) {
-                        ScrollView {
-                            LazyVStack(spacing: 2) {
-                                ForEach(categories) { entry in
-                                    MenuRow(selected: entry.id == category?.id, action: {
-                                        category = entry
-                                        withAnimation { showCategories = false }
-                                    }) {
-                                        HStack { Text(entry.genre.name).lineLimit(1); Spacer(); Text("\(entry.channels.count)").font(.caption).foregroundStyle(Theme.onSurfaceVariant) }
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    // The category list of the Android app (shared buttons; long press: move, hide).
+                    SharedCategoryPanel(names: categories.map { $0.genre.name }, counts: categories.map { $0.channels.count },
+                                        selected: category?.genre.name, onSelect: { name in
+                                            category = categories.first { $0.genre.name == name }
+                                            withAnimation { showCategories = false }
+                                        }, onAction: { name, action in categoryAction(name, action) })
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
                     .frame(width: metrics.sidePanel)
                     .transition(.move(edge: .leading))
                 }
@@ -306,6 +299,17 @@ struct LiveView: View {
     /// The portal of each shown channel (merged list: the portal of its first stream).
     private func guideSources(fallback: Portal) -> [Portal] {
         (category?.channels ?? []).map { channel -> Portal in merge.streams(of: channel).first?.portal ?? fallback }
+    }
+
+    /// A row of the category menu (Android window) was chosen: move one step or hide (like on Android).
+    private func categoryAction(_ name: String, _ action: String) {
+        switch action {
+        case "up", "down":
+            IosLiveCatalog.shared.moveCategory(shown: categories.dropFirst().map { $0.genre.name }, name: name, up: action == "up")
+        case "hide": IosLiveCatalog.shared.setCategoryHidden(name: name, hide: true)
+        default: return
+        }
+        store.editsVersion += 1
     }
 
     /// A row of the channel menu (the Android window in the shared guide) was chosen.
@@ -562,6 +566,7 @@ struct SettingsView: View {
     @State private var importing = false
     @State private var countries: [IosLiveCountry] = []
     private var hiddenChannels: [String] { _ = store.editsVersion; return IosLiveCatalog.shared.hiddenNames() }
+    private var hiddenCategories: [String] { _ = store.editsVersion; return IosLiveCatalog.shared.hiddenCategoryNames() }
     private let sections = ["Quellen", "Länder", "Sender", "Darstellung", "Bedienung", "Sicherung", "Über"]
 
     var body: some View {
@@ -616,6 +621,14 @@ struct SettingsView: View {
                         if hiddenChannels.isEmpty { Text("Keine Sender ausgeblendet.").foregroundStyle(Theme.onSurfaceVariant) }
                         ForEach(hiddenChannels, id: \.self) { name in
                             SettingRow(title: name, value: "einblenden") { LiveMerge.setHidden(name, false, store: store) }
+                        }
+                        Text("Ausgeblendete Kategorien").font(.subheadline).foregroundStyle(Theme.onSurfaceVariant).padding(.top, 8)
+                        if hiddenCategories.isEmpty { Text("Keine Kategorien ausgeblendet.").foregroundStyle(Theme.onSurfaceVariant) }
+                        ForEach(hiddenCategories, id: .self) { name in
+                            SettingRow(title: name, value: "einblenden") {
+                                IosLiveCatalog.shared.setCategoryHidden(name: name, hide: false)
+                                store.editsVersion += 1
+                            }
                         }
                     case "Darstellung":
                         SharedAccentPalette().frame(height: 640)

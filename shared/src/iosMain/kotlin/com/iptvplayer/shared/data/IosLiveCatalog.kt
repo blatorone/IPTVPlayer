@@ -61,7 +61,16 @@ object IosLiveCatalog {
             val shown = ChannelEdits.arrange(name, byChannel.keys.toList(), false)
             return IosLiveCategory(name, shown.mapNotNull { byChannel[it]?.let(::channelOf) }, members.map { it.description.name })
         }
-        listOf(category("Alle Sender", groups)) + categories.map { (name, members) -> category(name, members) }
+        // The viewer's category order and hidden categories, stored like on Android ("catalog_visibility":
+        // "hidden" with "LIVE:<name>", "category_order_<combined|portal>_LIVE").
+        val store = KeyValueStore("catalog_visibility")
+        orderKey = "category_order_${if (combine) "combined" else saved.firstOrNull()?.identity.orEmpty()}_LIVE"
+        val hidden = store.getStringSet("hidden", emptySet()).orEmpty()
+        val stored = storedOrder(store)
+        val positions = stored.withIndex().associate { it.value to it.index }
+        val arranged = categories.filter { (name, _) -> "LIVE:$name" !in hidden }
+            .sortedBy { (name, _) -> positions[name] ?: Int.MAX_VALUE }
+        listOf(category("Alle Sender", groups)) + arranged.map { (name, members) -> category(name, members) }
     }
 
     /** The countries of all channels (like the country choice of the Android app), sorted by name. */
@@ -73,6 +82,33 @@ object IosLiveCatalog {
             IosLiveCountry(code, if (code == UNKNOWN_COUNTRY) "Ohne Länderangabe" else runCatching { countryLabel(code) }.getOrDefault(code))
         }.sortedWith(compareBy({ it.code == UNKNOWN_COUNTRY }, { it.name }))
     }
+
+    /** The order key of the last built list (portal or merged), for moving categories. */
+    private var orderKey = "category_order_combined_LIVE"
+
+    private fun storedOrder(store: KeyValueStore): List<String> = runCatching {
+        val data = JSONArray(store.getString(orderKey, null) ?: "[]")
+        List(data.length()) { data.getString(it) }
+    }.getOrDefault(emptyList())
+
+    /** Category menu "Verschieben": one step up or down among the [shown] categories. */
+    fun moveCategory(shown: List<String>, name: String, up: Boolean) {
+        val store = KeyValueStore("catalog_visibility")
+        val stored = storedOrder(store)
+        val order = com.iptvplayer.shared.ui.moveAmong(stored + shown.filter { it !in stored }, shown, name, up) ?: return
+        store.edit { putString(orderKey, JSONArray(order).toString()) }
+    }
+
+    /** Category menu "Ausblenden" / settings "Einblenden" (key "LIVE:<name>" like on Android). */
+    fun setCategoryHidden(name: String, hide: Boolean) {
+        val store = KeyValueStore("catalog_visibility")
+        val hidden = store.getStringSet("hidden", emptySet()).orEmpty()
+        store.edit { putStringSet("hidden", if (hide) hidden + "LIVE:$name" else hidden - "LIVE:$name") }
+    }
+
+    fun hiddenCategoryNames(): List<String> =
+        KeyValueStore("catalog_visibility").getStringSet("hidden", emptySet()).orEmpty()
+            .filter { it.startsWith("LIVE:") }.map { it.removePrefix("LIVE:") }.sorted()
 
     private fun named(name: String) = StalkerChannel(name, "", null, null, null, null, false, null, null)
 

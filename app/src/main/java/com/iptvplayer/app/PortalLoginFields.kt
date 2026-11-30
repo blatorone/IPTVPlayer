@@ -28,12 +28,13 @@ internal fun PortalLoginFields(login: PortalLogin, onChange: (PortalLogin) -> Un
     SettingRow(stringResource(R.string.portal_login_more), selected = open) { open = !open }
     if (!open) return
     Text(stringResource(R.string.portal_login_hint), style = MaterialTheme.typography.bodySmall)
-    LoginField(login.login, R.string.portal_login_user) { onChange(PortalLogin(it, login.password, login.serial, login.deviceId, login.deviceId2)) }
-    SecretField(login.password, { onChange(PortalLogin(login.login, it, login.serial, login.deviceId, login.deviceId2)) },
+    LoginField(login.login, R.string.portal_login_user) { onChange(login.copy(login = it)) }
+    SecretField(login.password, { onChange(login.copy(password = it)) },
         stringResource(R.string.portal_login_password), Modifier.fillMaxWidth())
-    LoginField(login.serial, R.string.portal_login_serial) { onChange(PortalLogin(login.login, login.password, it, login.deviceId, login.deviceId2)) }
-    LoginField(login.deviceId, R.string.portal_login_device_id) { onChange(PortalLogin(login.login, login.password, login.serial, it, login.deviceId2)) }
-    LoginField(login.deviceId2, R.string.portal_login_device_id2) { onChange(PortalLogin(login.login, login.password, login.serial, login.deviceId, it)) }
+    LoginField(login.serial, R.string.portal_login_serial) { onChange(login.copy(serial = it)) }
+    LoginField(login.deviceId, R.string.portal_login_device_id) { onChange(login.copy(deviceId = it)) }
+    LoginField(login.deviceId2, R.string.portal_login_device_id2) { onChange(login.copy(deviceId2 = it)) }
+    SourceExtraFields(login, onChange)
 }
 
 @Composable
@@ -92,6 +93,7 @@ internal fun OtherSourceEditor(
     val saved = remember(initialAddress, initialMac) { runCatching { PortalLogins.of(initialAddress, initialMac) }.getOrNull() }
     var user by remember { mutableStateOf(saved?.login.orEmpty()) }
     var password by remember { mutableStateOf(saved?.password.orEmpty()) }
+    var extra by remember { mutableStateOf(saved ?: PortalLogin()) }
     var link by remember { mutableStateOf(known.takeIf { kind == com.iptvplayer.shared.data.SourceKind.M3U }.orEmpty()) }
     // A link with user name and password in it (get.php?username=…): split into the Xtream fields.
     fun takeAccess(text: String): Boolean {
@@ -110,20 +112,22 @@ internal fun OtherSourceEditor(
             java.io.File(directory, com.iptvplayer.shared.data.sha256Hex(bytes).take(16) + ".m3u").also { it.writeBytes(bytes) }
         }.getOrNull() ?: return@rememberLauncherForActivityResult
         val address = "m3u+" + file.toURI().toString()
-        onSubmit(address, com.iptvplayer.shared.data.sourcePseudoMac("m3u:$address"), PortalLogin())
+        onSubmit(address, com.iptvplayer.shared.data.sourcePseudoMac("m3u:$address"), extra)
     }
     if (kind == com.iptvplayer.shared.data.SourceKind.XTREAM) {
         Text(stringResource(R.string.xtream_hint), style = MaterialTheme.typography.bodySmall)
         LoginField(server, R.string.xtream_server) { if (!takeAccess(it)) server = it }
         LoginField(user, R.string.xtream_user) { user = it }
         SecretField(password, { password = it.trim() }, stringResource(R.string.xtream_password), Modifier.fillMaxWidth())
+        SourceExtraFields(extra) { extra = it }
         val ready = server.startsWith("http", ignoreCase = true) && user.isNotBlank() && password.isNotBlank()
         com.iptvplayer.shared.ui.MenuButton(stringResource(R.string.source_add), Modifier.fillMaxWidth(), enabled = ready) {
             val base = server.trim().trimEnd('/').substringBefore("/player_api.php").substringBefore("/get.php")
-            onSubmit("xtream+$base", com.iptvplayer.shared.data.sourcePseudoMac("xtream:$base:$user"), PortalLogin(user, password))
+            onSubmit("xtream+$base", com.iptvplayer.shared.data.sourcePseudoMac("xtream:$base:$user"), extra.copy(login = user, password = password))
         }
     } else {
         LoginField(link, R.string.m3u_url) { link = it }
+        SourceExtraFields(extra) { extra = it }
         if (com.iptvplayer.shared.data.xtreamAccessOf(link) != null) {
             SettingRow(stringResource(R.string.m3u_is_xtream)) { takeAccess(link); onKind(com.iptvplayer.shared.data.SourceKind.XTREAM) }
         }
@@ -131,10 +135,29 @@ internal fun OtherSourceEditor(
             stringResource(R.string.source_add), Modifier.fillMaxWidth(), enabled = link.startsWith("http", ignoreCase = true)
         ) {
             val address = "m3u+" + link.trim()
-            onSubmit(address, com.iptvplayer.shared.data.sourcePseudoMac("m3u:$address"), PortalLogin())
+            onSubmit(address, com.iptvplayer.shared.data.sourcePseudoMac("m3u:$address"), extra)
         }
         com.iptvplayer.shared.ui.MenuButton(stringResource(R.string.m3u_local), Modifier.fillMaxWidth()) {
             runCatching { picker.launch(arrayOf("*/*")) }
         }
     }
+}
+
+/**
+ * Per source: where its guide comes from (the source itself or an own XMLTV address) and its own
+ * User-Agent (empty: the general one).
+ */
+@Composable
+internal fun SourceExtraFields(login: PortalLogin, onChange: (PortalLogin) -> Unit) {
+    var external by remember { mutableStateOf(login.epgUrl.isNotBlank()) }
+    Text(stringResource(R.string.source_epg), style = MaterialTheme.typography.bodySmall)
+    androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+        com.iptvplayer.shared.ui.MenuButton(stringResource(R.string.source_epg_portal), Modifier, selected = !external) {
+            external = false
+            onChange(login.copy(epgUrl = ""))
+        }
+        com.iptvplayer.shared.ui.MenuButton(stringResource(R.string.source_epg_external), Modifier, selected = external) { external = true }
+    }
+    if (external) LoginField(login.epgUrl, R.string.source_epg_url) { onChange(login.copy(epgUrl = it)) }
+    LoginField(login.userAgent, R.string.user_agent_source) { onChange(login.copy(userAgent = it)) }
 }

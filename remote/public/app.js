@@ -712,13 +712,57 @@ $("category-hide-all").addEventListener("click", () => {
   const ids = visibleCategories().map((c) => c.id);
   if (ids.length && confirm(t("cat.hideConfirm", ids.length))) send({ t: "categories", section: categorySection, ids, hidden: true });
 });
+// The kind of a new source: Stalker (address and MAC), Xtream (server, user name, password) or M3U
+// (playlist link). Only the fields of that kind are shown.
+let sourceKind = "stalker";
+function setSourceKind(kind) {
+  sourceKind = kind;
+  for (const button of document.querySelectorAll("#source-kind button")) button.classList.toggle("active", button.dataset.kind === kind);
+  for (const label of document.querySelectorAll("[data-kind-only]")) label.hidden = label.dataset.kindOnly !== kind;
+  $("source-address-label").textContent = t(kind === "xtream" ? "source.server" : kind === "m3u" ? "source.playlist" : "portal.address");
+  $("portal-form").address.placeholder = kind === "xtream" ? "http://provider.tv:8080" : kind === "m3u" ? "http://provider.tv/playlist.m3u" : "http://portal.example:8080/c/";
+  $("source-hint").textContent = kind === "xtream" ? t("source.xtreamHint") : "";
+}
+for (const button of document.querySelectorAll("#source-kind button")) button.addEventListener("click", () => setSourceKind(button.dataset.kind));
+
+// A link with user name and password in it (…/get.php?username=…&password=…): an Xtream account.
+function xtreamAccess(text) {
+  try {
+    const url = new URL(text.trim());
+    const user = url.searchParams.get("username"), password = url.searchParams.get("password");
+    if (user && password) return { server: url.origin, user, password };
+    const parts = url.pathname.split("/").filter(Boolean);
+    if (parts.length >= 4 && ["live", "movie", "series"].includes(parts[0])) return { server: url.origin, user: parts[1], password: parts[2] };
+  } catch {}
+  return null;
+}
+$("portal-form").address.addEventListener("input", (e) => {
+  const access = sourceKind !== "stalker" && xtreamAccess(e.target.value);
+  if (!access) return;
+  setSourceKind("xtream");
+  const form = $("portal-form");
+  form.address.value = access.server;
+  form.user.value = access.user;
+  form.password.value = access.password;
+  toast(t("source.xtreamFound"));
+});
+
 $("portal-form").addEventListener("submit", (e) => {
   e.preventDefault();
   const form = e.target;
   const address = form.address.value.trim();
-  const mac = form.mac.value.trim();
   if (!/^https?:\/\//i.test(address)) { toast(t("portal.addrInvalid"), true); return; }
-  send({ t: "portalAdd", address, mac });
+  if (sourceKind === "xtream") {
+    const user = form.user.value.trim(), password = form.password.value;
+    if (!user || !password) { toast(t("source.xtreamMissing"), true); return; }
+    send({ t: "portalAdd", kind: "xtream", address, user, password });
+  } else if (sourceKind === "m3u") {
+    send({ t: "portalAdd", kind: "m3u", address });
+  } else {
+    const mac = form.mac.value.trim();
+    if (!mac) { toast(t("portal.macMissing"), true); return; }
+    send({ t: "portalAdd", address, mac });
+  }
   form.reset();
 });
 

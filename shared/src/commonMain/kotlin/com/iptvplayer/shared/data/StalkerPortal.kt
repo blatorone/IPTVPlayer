@@ -30,6 +30,18 @@ class StalkerPortal(address: String, macAddress: String) {
     val kind = sourceKind(address)
     private val sourceAddress = address
     private val m3uUrl = if (kind == SourceKind.M3U) sourceTarget(address) else null
+    /** M3U: the guide address the playlist names (url-tvg), known after its channels were loaded. */
+    var guideUrl: String? = null
+        private set
+    // The playlist text, loaded once per refresh (categories and channels both come from it).
+    @Volatile private var m3uText: String? = null
+    @Volatile private var m3uLoadedAt = 0L
+    // Kept for ten minutes: channels, films and series of one refresh come from one download.
+    private suspend fun playlist(): String {
+        m3uText?.takeIf { currentTimeMillis() - m3uLoadedAt < 600_000L }?.let { return it }
+        return sourceText(requireNotNull(m3uUrl)).also { m3uText = it; m3uLoadedAt = currentTimeMillis() }
+    }
+
     // Xtream: user name and password from the optional access data (read each time, they can change).
     private val xtream: XtreamSource?
         get() = if (kind != SourceKind.XTREAM) null else PortalLogins.of(sourceAddress, mac).let { login ->
@@ -60,7 +72,11 @@ class StalkerPortal(address: String, macAddress: String) {
     /** When the cached guide of this portal was fetched (the age that counts for refreshing), or null. */
     val programmeFetchedAt: Long? get() = programmeCache?.fetchedAt
 
+    /** The User-Agent of this source (its own, empty: the general one is used). */
+    private fun agent(): String? = PortalLogins.of(sourceAddress, mac)?.userAgent?.takeIf { it.isNotBlank() }
+
     suspend fun openSession(): String = sessionMutex.withLock {
+        UserAgents.register(if (kind == SourceKind.STALKER) sourceAddress else sourceTarget(sourceAddress), agent())
         sessionToken ?: withContext(Dispatchers.IO) {
             when (kind) {
                 SourceKind.STALKER -> authenticate()
@@ -102,7 +118,10 @@ class StalkerPortal(address: String, macAddress: String) {
             SourceKind.XTREAM -> return@withContext requireNotNull(xtream).catalog(section, category).let { catalog ->
                 if (search.isNullOrBlank()) catalog else catalog.copy(titles = catalog.titles.filter { it.name.contains(search, ignoreCase = true) })
             }
-            SourceKind.M3U -> return@withContext PortalCatalog(emptyList(), 0, null)
+            SourceKind.M3U -> return@withContext M3uSource.titles(playlist(), section)
+                .filter { category == "*" || it.categoryId == category }
+                .filter { search.isNullOrBlank() || it.name.contains(search, ignoreCase = true) }
+                .let { PortalCatalog(it, it.size, null) }
             SourceKind.STALKER -> Unit
         }
         val response = request(
@@ -150,7 +169,8 @@ class StalkerPortal(address: String, macAddress: String) {
     suspend fun loadCatalogGroups(section: PortalSection, token: String): List<PortalGroup> =
         withContext(Dispatchers.IO) {
             if (kind == SourceKind.XTREAM) return@withContext requireNotNull(xtream).groups(section)
-            if (kind == SourceKind.M3U) return@withContext emptyList()
+            if (kind == SourceKind.M3U) return@withContext M3uSource.titles(playlist(), section)
+                .map { PortalGroup(it.categoryId ?: "-", it.categoryName ?: "Ohne Kategorie") }.distinctBy { it.id }
             val entries = entriesFrom(request(section.type, "get_categories", token))
             buildList {
                 for (index in 0 until entries.length()) {
@@ -165,7 +185,7 @@ class StalkerPortal(address: String, macAddress: String) {
     suspend fun loadSeasons(series: PortalTitle, token: String): List<PortalSeason> =
         withContext(Dispatchers.IO) {
             if (kind == SourceKind.XTREAM) return@withContext requireNotNull(xtream).seasons(series)
-            if (kind == SourceKind.M3U) return@withContext emptyList()
+            if (kind == SourceKind.M3U) return@withContext M3uSource.seasons(playlist(), series)
             val id = series.id ?: return@withContext emptyList()
             val result = linkedMapOf<String, PortalSeason>()
             var rows = 0
@@ -241,7 +261,7 @@ class StalkerPortal(address: String, macAddress: String) {
 
     suspend fun loadGenres(token: String): Map<String, String> = withContext(Dispatchers.IO) {
         if (kind == SourceKind.XTREAM) return@withContext requireNotNull(xtream).genres()
-        if (kind == SourceKind.M3U) return@withContext M3uSource.load(requireNotNull(m3uUrl)).second
+        if (kind == SourceKind.M3U) return@withContext M3uSource.parse(playlist()).second
         val entries = entriesFrom(request("itv", "get_genres", token))
         buildMap {
             for (index in 0 until entries.length()) {
@@ -258,7 +278,11 @@ class StalkerPortal(address: String, macAddress: String) {
         onProgress: suspend (Int, Int?) -> Unit
     ): ChannelImport = withContext(Dispatchers.IO) {
         if (kind == SourceKind.XTREAM) return@withContext ChannelImport(requireNotNull(xtream).channels())
-        if (kind == SourceKind.M3U) return@withContext ChannelImport(M3uSource.load(requireNotNull(m3uUrl)).first)
+        if (kind == SourceKind.M3U) {
+            val text = playlist()
+            guideUrl = M3uSource.guideUrl(text)
+            return@withContext ChannelImport(M3uSource.parse(text).first)
+        }
         val allChannels = try {
             streamChannels(token, onProgress)
         } catch (error: Exception) {
@@ -476,7 +500,11 @@ class StalkerPortal(address: String, macAddress: String) {
         }
     }
 
-    suspend fun resolve(channel: StalkerChannel, token: String): String {
+    // The stream host gets the source's User-Agent too (streams often come from another server).
+    suspend fun resolve(channel: StalkerChannel, token: String): String =
+        resolveStream(channel, token).also { UserAgents.register(it, agent()) }
+
+    private suspend fun resolveStream(channel: StalkerChannel, token: String): String {
         if (channel.direct) {
             val direct = runCatching { portalUriOrNull(cleanPlaybackCommand(channel.command)) }.getOrNull()
             if (direct?.scheme in listOf("http", "https") && direct?.host != null &&
@@ -486,7 +514,9 @@ class StalkerPortal(address: String, macAddress: String) {
         return resolveLink("itv", channel.command, "", token)
     }
 
-    suspend fun resolveVod(title: PortalTitle, token: String): String =
+    suspend fun resolveVod(title: PortalTitle, token: String): String = resolveVodLink(title, token).also { UserAgents.register(it, agent()) }
+
+    private suspend fun resolveVodLink(title: PortalTitle, token: String): String =
         // Xtream films and episodes have their link already.
         if (kind != SourceKind.STALKER) requireNotNull(title.command)
         else resolveLink("vod", requireNotNull(title.command), title.episode.orEmpty(), token)

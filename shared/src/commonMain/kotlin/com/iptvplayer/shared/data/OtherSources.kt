@@ -148,9 +148,65 @@ class XtreamSource(private val base: String, private val user: String, private v
 
 /** An M3U playlist: channels with group (category), logo and guide id. */
 object M3uSource {
+    /** Where an entry belongs: films and episodes by their link (…/movie/…, …/series/…, video files), else Live-TV. */
+    fun sectionOf(link: String): PortalSection {
+        val path = link.substringBefore('?').lowercase()
+        return when {
+            "/series/" in path -> PortalSection.SERIES
+            "/movie/" in path || "/movies/" in path -> PortalSection.MOVIES
+            path.substringAfterLast('.', "") in setOf("mp4", "mkv", "avi", "mov", "m4v", "wmv") -> PortalSection.MOVIES
+            else -> PortalSection.LIVE
+        }
+    }
+
+    /** The films or episodes of a playlist as titles (category = group). */
+    fun titles(text: String, section: PortalSection): List<PortalTitle> {
+        val items = entries(text).filter { sectionOf(it.command) == section }
+        if (section != PortalSection.SERIES) return items.map {
+            PortalTitle(it.name, id = it.id, command = it.command, categoryId = it.genreId ?: "-", categoryName = it.genreName, poster = it.logo)
+        }
+        // Every episode is an entry of its own ("Serie S01E02"): one title per series, its episodes as seasons.
+        return items.groupBy { episodeOf(it.name).first }.map { (name, episodes) ->
+            val first = episodes.first()
+            PortalTitle(name, id = "m3useries:$name", categoryId = first.genreId ?: "-", categoryName = first.genreName, poster = first.logo)
+        }
+    }
+
+    /** The seasons of a series of a playlist (see [titles]). */
+    fun seasons(text: String, series: PortalTitle): List<PortalSeason> = entries(text)
+        .filter { sectionOf(it.command) == PortalSection.SERIES && episodeOf(it.name).first == series.name }
+        .groupBy { episodeOf(it.name).second }
+        .entries.sortedBy { it.key }
+        .map { (season, episodes) ->
+            PortalSeason(season, PortalTitle("${series.name} – $season", id = "${series.id}:$season", poster = series.poster),
+                episodes.sortedBy { episodeOf(it.name).third }.map {
+                    PortalTitle(it.name, id = it.id, command = it.command, episode = episodeOf(it.name).third.toString(), poster = it.logo ?: series.poster)
+                })
+        }
+
+    /** Series name, season and episode of "Name S01E02" (without that: the name, season 1, episode 0). */
+    fun episodeOf(name: String): Triple<String, Int, Int> {
+        val match = Regex("""^(.*?)[\s._-]*[Ss](\d{1,2})\s*[Ee](\d{1,3})""").find(name)
+            ?: return Triple(name.trim(), 1, 0)
+        return Triple(match.groupValues[1].trim().ifEmpty { name.trim() }, match.groupValues[2].toInt(), match.groupValues[3].toInt())
+    }
+
+    /** The guide address a playlist names in its first line (url-tvg or x-tvg-url), if any. */
+    fun guideUrl(text: String): String? {
+        val header = text.lineSequence().firstOrNull { it.trim().startsWith("#EXTM3U", ignoreCase = true) } ?: return null
+        return Regex("""(?:url-tvg|x-tvg-url)="([^"]+)"""", RegexOption.IGNORE_CASE).find(header)?.groupValues?.get(1)
+            ?.split(',')?.firstOrNull()?.trim()?.takeIf { it.startsWith("http", ignoreCase = true) }
+    }
+
     suspend fun load(url: String): Pair<List<StalkerChannel>, Map<String, String>> = parse(sourceText(url))
 
     fun parse(text: String): Pair<List<StalkerChannel>, Map<String, String>> {
+        val channels = entries(text).filter { sectionOf(it.command) == PortalSection.LIVE }
+        return channels to channels.mapNotNull { it.genreId }.distinct().associateWith { it }
+    }
+
+    /** Every entry of the playlist (channels, films, episodes). */
+    fun entries(text: String): List<StalkerChannel> {
         val channels = mutableListOf<StalkerChannel>()
         var info: String? = null
         for (raw in text.lineSequence()) {
@@ -172,8 +228,7 @@ object M3uSource {
                 }
             }
         }
-        val genres = channels.mapNotNull { it.genreId }.distinct().associateWith { it }
-        return channels to genres
+        return channels
     }
 }
 

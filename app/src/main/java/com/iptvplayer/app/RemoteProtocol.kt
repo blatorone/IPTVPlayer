@@ -166,7 +166,8 @@ internal sealed interface RemoteCommand {
     /** PIN typed on the phone (PIN-only session, so people nearby cannot see it). */
     data class PinEntry(val pin: String) : RemoteCommand
     data class PortalEdit(val id: String, val address: String, val mac: String) : RemoteCommand
-    data class PortalAdd(val address: String, val mac: String) : RemoteCommand
+    /** A new source; Xtream comes with its user name and password ([login]). */
+    data class PortalAdd(val address: String, val mac: String, val login: com.iptvplayer.shared.data.PortalLogin? = null) : RemoteCommand
     data class PortalEnabled(val id: String, val enabled: Boolean) : RemoteCommand
     data class PortalRemove(val id: String) : RemoteCommand
     data class Pin(val pin: String, val current: String?) : RemoteCommand
@@ -363,10 +364,23 @@ internal object RemoteProtocol {
             )
             "portalAdd" -> {
                 val address = root.text("address")?.trim() ?: return null
-                val mac = root.text("mac")?.trim() ?: return null
                 if (!address.startsWith("http://") && !address.startsWith("https://")) return null
-                if (mac.isEmpty()) return null
-                RemoteCommand.PortalAdd(address, mac)
+                // Stalker (address and MAC), Xtream (server, user name, password) or M3U (playlist link).
+                when (root.text("kind")) {
+                    "xtream" -> {
+                        val user = root.text("user")?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+                        val password = root.text("password")?.takeIf { it.isNotEmpty() } ?: return null
+                        val base = address.trimEnd('/').substringBefore("/player_api.php").substringBefore("/get.php")
+                        RemoteCommand.PortalAdd("xtream+$base", com.iptvplayer.shared.data.sourcePseudoMac("xtream:$base:$user"),
+                            com.iptvplayer.shared.data.PortalLogin(user, password))
+                    }
+                    "m3u" -> ("m3u+$address").let { RemoteCommand.PortalAdd(it, com.iptvplayer.shared.data.sourcePseudoMac("m3u:$it")) }
+                    else -> {
+                        val mac = root.text("mac")?.trim() ?: return null
+                        if (mac.isEmpty()) return null
+                        RemoteCommand.PortalAdd(address, mac)
+                    }
+                }
             }
             "countriesLater" -> RemoteCommand.CountriesLater
             "finish" -> RemoteCommand.Finish

@@ -12,9 +12,20 @@ class PortalLogin(
     val password: String = "",
     val serial: String = "",
     val deviceId: String = "",
-    val deviceId2: String = ""
+    val deviceId2: String = "",
+    /** Name the app sends to this source's servers (empty: the general one). */
+    val userAgent: String = "",
+    /** Guide of this source from an XMLTV address instead of the source itself (empty: from the source). */
+    val epgUrl: String = ""
 ) {
-    val isEmpty: Boolean get() = login.isBlank() && password.isBlank() && serial.isBlank() && deviceId.isBlank() && deviceId2.isBlank()
+    val isEmpty: Boolean get() = login.isBlank() && password.isBlank() && serial.isBlank() && deviceId.isBlank() &&
+        deviceId2.isBlank() && userAgent.isBlank() && epgUrl.isBlank()
+
+    fun copy(
+        login: String = this.login, password: String = this.password, serial: String = this.serial,
+        deviceId: String = this.deviceId, deviceId2: String = this.deviceId2, userAgent: String = this.userAgent,
+        epgUrl: String = this.epgUrl
+    ) = PortalLogin(login, password, serial, deviceId, deviceId2, userAgent, epgUrl)
 
     fun encode(): String = JSONObject().apply {
         if (login.isNotBlank()) put("login", login)
@@ -22,6 +33,8 @@ class PortalLogin(
         if (serial.isNotBlank()) put("serial", serial)
         if (deviceId.isNotBlank()) put("deviceId", deviceId)
         if (deviceId2.isNotBlank()) put("deviceId2", deviceId2)
+        if (userAgent.isNotBlank()) put("userAgent", userAgent)
+        if (epgUrl.isNotBlank()) put("epgUrl", epgUrl)
     }.toString()
 
     companion object {
@@ -29,7 +42,7 @@ class PortalLogin(
             val json = JSONObject(text)
             PortalLogin(
                 json.optString("login"), json.optString("password"), json.optString("serial"),
-                json.optString("deviceId"), json.optString("deviceId2")
+                json.optString("deviceId"), json.optString("deviceId2"), json.optString("userAgent"), json.optString("epgUrl")
             )
         }.getOrDefault(PortalLogin())
     }
@@ -48,4 +61,24 @@ object PortalLogins {
         sha256Hex("$address\n${normalizePortalMac(mac)}".encodeToByteArray())
 
     fun of(address: String, mac: String): PortalLogin? = all[identity(address, mac)]?.takeUnless { it.isEmpty }
+}
+
+/**
+ * The User-Agent each request carries: the one of its source (by host), else the general one; null keeps
+ * the default. Sources register their hosts when they sign in or hand out a stream link.
+ */
+object UserAgents {
+    @kotlin.concurrent.Volatile
+    var general: String = ""
+    private val byHost = HashMap<String, String>()
+
+    fun register(url: String, agent: String?) {
+        val host = runCatching { portalUriOrNull(url)?.host?.lowercase() }.getOrNull() ?: return
+        synchronizedBlock(byHost) { if (agent.isNullOrBlank()) byHost.remove(host) else byHost[host] = agent }
+    }
+
+    fun forUrl(url: String): String? {
+        val host = runCatching { portalUriOrNull(url)?.host?.lowercase() }.getOrNull()
+        return host?.let { synchronizedBlock(byHost) { byHost[it] } } ?: general.takeIf { it.isNotBlank() }
+    }
 }

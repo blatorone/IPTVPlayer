@@ -30,6 +30,30 @@ class OtherSourcesTest {
     }
 
     @Test
+    fun sortsFilmsAndSeries() {
+        val text = """
+            #EXTM3U
+            #EXTINF:-1 group-title="News",Nachrichten 24
+            http://p.tv/live/u/p/1.ts
+            #EXTINF:-1 group-title="Action",Ein Film (2020)
+            http://p.tv/movie/u/p/7.mkv
+            #EXTINF:-1 group-title="Krimi",Die Serie S01E02
+            http://p.tv/series/u/p/9.mp4
+            #EXTINF:-1 group-title="Krimi",Die Serie S01 E01
+            http://p.tv/series/u/p/8.mp4
+            #EXTINF:-1 group-title="Krimi",Die Serie S02E01
+            http://p.tv/series/u/p/10.mp4
+        """.trimIndent()
+        assertEquals(listOf("Nachrichten 24"), M3uSource.parse(text).first.map { it.name })
+        assertEquals(listOf("Ein Film (2020)"), M3uSource.titles(text, com.iptvplayer.shared.data.PortalSection.MOVIES).map { it.name })
+        val series = M3uSource.titles(text, com.iptvplayer.shared.data.PortalSection.SERIES)
+        assertEquals(listOf("Die Serie"), series.map { it.name })
+        val seasons = M3uSource.seasons(text, series.first())
+        assertEquals(listOf(1, 2), seasons.map { it.number })
+        assertEquals(listOf("1", "2"), seasons.first().episodes.map { it.episode })
+    }
+
+    @Test
     fun recognisesXtreamLinks() {
         val access = xtreamAccessOf("http://provider.tv:8080/get.php?username=max&password=12%2034&type=m3u_plus")!!
         assertEquals("http://provider.tv:8080", access.server)

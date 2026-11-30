@@ -234,3 +234,26 @@ internal fun SourceBadgeSettingRow(preferences: android.content.SharedPreference
         preferences?.edit()?.putBoolean("source_badge_shown", SourceBadgeSetting.shown)?.apply()
     }
 }
+
+/** "User-Agent (alle Quellen)": the name StreamWatch sends to every source without its own; empty: default. */
+@Composable
+internal fun GeneralUserAgentRow(preferences: android.content.SharedPreferences?) {
+    var value by remember { mutableStateOf(com.iptvplayer.shared.data.UserAgents.general) }
+    androidx.compose.material3.Text(
+        androidx.compose.ui.res.stringResource(R.string.user_agent_hint),
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    TvTyping(Modifier.fillMaxWidth()) {
+        androidx.compose.material3.OutlinedTextField(
+            value = value, singleLine = true,
+            onValueChange = { text ->
+                value = text.take(300)
+                com.iptvplayer.shared.data.UserAgents.general = value.trim()
+                preferences?.edit()?.putString("user_agent", value.trim())?.apply()
+            },
+            label = { androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.user_agent_general)) },
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions { finish() },
+            modifier = fieldModifier
+        )
+    }
+}

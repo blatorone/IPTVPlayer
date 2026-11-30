@@ -108,6 +108,7 @@ internal class TimeshiftRecorder(
         // refused the recording (HTTP 406) while they let the player in.
         try {
             val opened = (URL(url).openConnection() as HttpURLConnection).apply {
+                com.iptvplayer.shared.data.UserAgents.forUrl(this.url.toString())?.let { setRequestProperty("User-Agent", it) }
                 connectTimeout = 15_000
                 readTimeout = 20_000
                 instanceFollowRedirects = true

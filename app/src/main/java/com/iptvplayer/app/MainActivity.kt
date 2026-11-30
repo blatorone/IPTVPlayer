@@ -285,7 +285,8 @@ class MainActivity : ComponentActivity() {
             cacheDir.listFiles { file -> file.isDirectory && file.name.startsWith("standby-") }?.forEach { it.deleteRecursively() }
         }.start()
         // Optional buffer (Wiedergabe → Puffer); off keeps the player's usual values.
-        player = ExoPlayer.Builder(this, renderers).setLoadControl(bufferLoadControl(chosenBuffer(this))).build().also { activePlayer ->
+        player = ExoPlayer.Builder(this, renderers).setMediaSourceFactory(userAgentMediaSourceFactory(this))
+            .setLoadControl(bufferLoadControl(chosenBuffer(this))).build().also { activePlayer ->
             activePlayer.trackSelectionParameters = activePlayer.trackSelectionParameters
                 .buildUpon()
                 .setPreferredAudioLanguage(java.util.Locale.getDefault().language)
@@ -970,6 +971,7 @@ private fun PlayerHome(
     var epgAtStartup by remember(preferences) { mutableStateOf(preferences?.getBoolean("epg_at_startup", true) ?: true) }
     LaunchedEffect(preferences) { KeyboardSetting.automatic = preferences?.getBoolean("keyboard_auto_open", false) ?: false }
     LaunchedEffect(preferences) { SourceBadgeSetting.shown = preferences?.getBoolean("source_badge_shown", true) ?: true }
+    LaunchedEffect(preferences) { com.iptvplayer.shared.data.UserAgents.general = preferences?.getString("user_agent", null).orEmpty() }
     LaunchedEffect(preferences) {
         ui.merklisteSort = MerklisteSort.entries.firstOrNull { it.name == preferences?.getString("merkliste_sort", null) } ?: MerklisteSort.ADDED
     }
@@ -2302,19 +2304,24 @@ private fun PlayerHome(
             }
         } else secondarySessions.getOrPut(source.identity) { StalkerPortal(source.address, source.mac) }
 
-    // "Quelle 2 · anbieter.tv (Xtream)": the kind is named, so Stalker, Xtream and M3U can be told apart.
-    fun portalName(source: SavedPortal): String {
-        val index = savedSources.indexOfFirst { it.identity == source.identity }
-        val kind = com.iptvplayer.shared.data.sourceKind(source.address)
-        val target = com.iptvplayer.shared.data.sourceTarget(source.address)
-        val host = runCatching { java.net.URI(target).host }.getOrNull()?.takeIf { it.isNotBlank() }
-            ?: if (target.startsWith("file:")) resources.getString(R.string.source_local_list) else ""
-        val label = resources.getString(when (kind) {
+    // " (Xtream)": the kind of a source, named only when sources of different kinds are there (with only
+    // Stalker portals everything looks as before).
+    fun kindSuffix(source: SavedPortal): String {
+        if (savedSources.map { com.iptvplayer.shared.data.sourceKind(it.address) }.distinct().size < 2) return ""
+        return " (" + resources.getString(when (com.iptvplayer.shared.data.sourceKind(source.address)) {
             com.iptvplayer.shared.data.SourceKind.STALKER -> R.string.source_kind_stalker
             com.iptvplayer.shared.data.SourceKind.XTREAM -> R.string.source_kind_xtream
             com.iptvplayer.shared.data.SourceKind.M3U -> R.string.source_kind_m3u
-        })
-        return resources.getString(R.string.saved_portal_label, index + 1, host) + " ()"
+        }) + ")"
+    }
+
+    // "Quelle 2 · anbieter.tv (Xtream)".
+    fun portalName(source: SavedPortal): String {
+        val index = savedSources.indexOfFirst { it.identity == source.identity }
+        val target = com.iptvplayer.shared.data.sourceTarget(source.address)
+        val host = runCatching { java.net.URI(target).host }.getOrNull()?.takeIf { it.isNotBlank() }
+            ?: if (target.startsWith("file:")) resources.getString(R.string.source_local_list) else ""
+        return resources.getString(R.string.saved_portal_label, index + 1, host) + kindSuffix(source)
     }
 
     // The streams of a channel as in the player: portal number, quality and portal. A function of its
@@ -2322,13 +2329,13 @@ private fun PlayerHome(
     fun liveVariantLabels(channel: StalkerChannel?): List<String> =
         channel?.let { liveGroups[it] }?.variants.orEmpty().map { variant ->
             val number = savedSources.indexOfFirst { it.identity == variant.item.source.identity } + 1
-            liveStreamLabel(number, variant.description.qualities.joinToString(" / "), sessionFor(variant.item.source).sourceLabel)
+            liveStreamLabel(number, variant.description.qualities.joinToString(" / "), sessionFor(variant.item.source).sourceLabel + kindSuffix(variant.item.source))
         }
 
     fun playbackSourceLabel(source: SavedPortal, portal: StalkerPortal): String {
         val index = savedSources.indexOfFirst { it.identity == source.identity }
         return if (index < 0) portal.sourceLabel else
-            resources.getString(R.string.saved_portal_label, index + 1, portal.sourceLabel)
+            resources.getString(R.string.saved_portal_label, index + 1, portal.sourceLabel) + kindSuffix(source)
     }
 
     // A guide name chosen for a channel ("EPG-Name ändern"): with the portal guide the schedule of the
@@ -2952,8 +2959,15 @@ private fun PlayerHome(
         }
     }
 
+    // A source with its own XMLTV address ("Extern"): its channels take their guide from there.
+    fun sourceGuideUrls(): List<String> = savedSources.mapNotNull { source ->
+        PortalLogins.of(source.address, source.mac)?.epgUrl?.trim()?.takeIf { it.startsWith("http", ignoreCase = true) }
+    }.distinct()
+    fun usesSourceGuide(channel: StalkerChannel): Boolean = liveVariants[channel].orEmpty().any { item ->
+        PortalLogins.of(item.source.address, item.source.mac)?.epgUrl?.isNotBlank() == true
+    }
     fun rawProgrammes(channel: StalkerChannel): List<PortalProgramme>? =
-        if (useXmlTv) {
+        if (useXmlTv || usesSourceGuide(channel)) {
             externalGuides.firstNotNullOfOrNull { guide ->
                 liveVariants[channel].orEmpty().firstNotNullOfOrNull { item ->
                     guide.programmes(item.value, channel.name, ChannelEdits.epgName(channel)?.takeIf { !isPickedGuide(it) }).takeIf { it.isNotEmpty() }
@@ -3084,15 +3098,18 @@ private fun PlayerHome(
             }
         }
     }
+    // Only a changed XMLTV address of a source loads the guide again (not every change of the sources).
+    val sourceGuideKey = remember(savedSources) { sourceGuideUrls().joinToString(" ") }
     LaunchedEffect(restoring, hasPortal, liveSession, useXmlTv, xmlTvSources, xmlTvSourcesLoaded, guideCacheLoaded,
-        epgHorizonHours, epgRefreshRequest, epgRefreshHours, epgStaleCheck) {
+        epgHorizonHours, epgRefreshRequest, epgRefreshHours, epgStaleCheck, sourceGuideKey) {
         if (restoring || !hasPortal || !xmlTvSourcesLoaded || !guideCacheLoaded) return@LaunchedEffect
         val refresh = epgAtStartup || epgRefreshRequest > 0 || epgStaleCheck > 0
         ui.epgUpdateFailed = false
         ui.epgUpdating = true
         try {
-            if (useXmlTv) {
-                val sources = xmlTvSources.mapNotNull(::guideSourceUri)
+            val ownGuides = sourceGuideUrls()
+            if (useXmlTv || ownGuides.isNotEmpty()) {
+                val sources = ((if (useXmlTv) xmlTvSources else emptyList()) + ownGuides).distinct().mapNotNull(::guideSourceUri)
                 val maxAge = if (epgRefreshHours > 0) epgRefreshHours * 3_600_000L else Long.MAX_VALUE
                 val cached = coroutineScope {
                     sources.map { uri -> async {
@@ -3113,7 +3130,9 @@ private fun PlayerHome(
                 }
                 externalGuides = results.mapNotNull { it.guide }
                 ui.epgUpdateFailed = results.any { it.failed }
-            } else if (refresh) {
+            }
+            // The portal guide of all other sources (also next to sources with their own XMLTV address).
+            if (!useXmlTv && refresh) {
                 val available = liveCategories.entries
                     .filter { visibleCategory(PortalSection.LIVE, it.key, it.key) }.flatMap { it.value }
                 val selected = sequenceOf(playing, programmeChannel).filterNotNull()
@@ -4831,6 +4850,10 @@ private fun PlayerHome(
                                                 (section to ImportStatus.Progress(loaded, total))
                                         }
                                     }
+                                }
+                                // An M3U list that names its guide (url-tvg): taken over into the EPG sources once.
+                                source.guideUrl?.takeIf { it !in xmlTvSources && xmlTvSourcesLoaded }?.let { guide ->
+                                    withContext(Dispatchers.Main) { saveEpgSources(xmlTvSources + guide) }
                                 }
                                 imported to labels.await()
                             }
@@ -7153,7 +7176,7 @@ private fun PlayerHome(
                 portals = savedSources.mapIndexed { index, source ->
                     val host = runCatching { java.net.URI(source.address).host }.getOrNull().orEmpty()
                     RemotePortal(
-                        source.identity, context.getString(R.string.remote_portal_label, index + 1, host), source.address, source.mac,
+                        source.identity, portalName(source), source.address, source.mac,
                         source.enabled, source.reachable,
                         source.subscriptionExpiry?.toJavaLocalDate()?.format(DateTimeFormatter.ofPattern("dd.MM.uuuu")),
                         source.identity == storedSource?.identity,
@@ -7237,6 +7260,7 @@ private fun PlayerHome(
                 else {
                     address = command.address
                     mac = command.mac
+                    command.login?.let { savePortalLogin(scope, storage, command.address, command.mac, it) }
                     ui.sourceError = null
                     importPortal()
                     RemoteReply(true, text(R.string.remote_msg_portal_loading))
@@ -9283,6 +9307,7 @@ private fun PlayerHome(
                                 }
                                 SettingsSection.PLAYBACK -> {
                                     SourceBadgeSettingRow(preferences)
+                                    GeneralUserAgentRow(preferences)
                                     BufferSettings()
                                     TimeshiftSettings()
                                     StreamSwitchSettings()

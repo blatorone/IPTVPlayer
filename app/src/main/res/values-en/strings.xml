@@ -1108,4 +1108,11 @@
     <string name="source_add">Add source and load</string>
     <string name="source_local_list">Local list</string>
     <string name="source_badge_setting">Show the source when switching channels (top right)</string>
+    <string name="user_agent_general">User agent for all sources (optional)</string>
+    <string name="user_agent_hint">The name StreamWatch uses towards the servers. Leave it empty unless a provider asks for a specific one (e.g. VLC/3.0.20 LibVLC/3.0.20). A source with its own user agent uses that one.</string>
+    <string name="user_agent_source">User agent of this source (optional)</string>
+    <string name="source_epg">Guide (EPG) of this source</string>
+    <string name="source_epg_portal">From the source</string>
+    <string name="source_epg_external">External (XMLTV)</string>
+    <string name="source_epg_url">XMLTV address for this source</string>
 </resources>

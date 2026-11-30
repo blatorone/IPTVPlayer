@@ -53,9 +53,17 @@
       <div id="portal-merge"></div>
       <div id="portal-list"></div>
       <form id="portal-form" class="card" autocomplete="off">
-        <h2 data-i18n="portal.addTitle">Portal hinzufügen</h2>
-        <label><span data-i18n="portal.address">Portal-Adresse</span> <input name="address" type="url" inputmode="url" placeholder="http://portal.example:8080/c/" required></label>
-        <label><span data-i18n="portal.mac">MAC-Adresse</span> <input name="mac" placeholder="00:1A:79:XX:XX:XX" required autocapitalize="characters"></label>
+        <h2 data-i18n="source.addTitle">Quelle hinzufügen</h2>
+        <div class="segments" id="source-kind">
+          <button type="button" data-kind="stalker" class="active" data-i18n="source.kindStalker">Stalker-Portal</button>
+          <button type="button" data-kind="xtream" data-i18n="source.kindXtream">Xtream</button>
+          <button type="button" data-kind="m3u" data-i18n="source.kindM3u">M3U</button>
+        </div>
+        <label><span id="source-address-label" data-i18n="portal.address">Portal-Adresse</span> <input name="address" type="url" inputmode="url" placeholder="http://portal.example:8080/c/" required></label>
+        <label data-kind-only="stalker"><span data-i18n="portal.mac">MAC-Adresse</span> <input name="mac" placeholder="00:1A:79:XX:XX:XX" autocapitalize="characters"></label>
+        <label data-kind-only="xtream" hidden><span data-i18n="source.user">Benutzername</span> <input name="user" autocapitalize="off" autocomplete="off"></label>
+        <label data-kind-only="xtream" hidden><span data-i18n="source.password">Passwort</span> <input name="password" type="password" autocomplete="off"></label>
+        <p class="hint" id="source-hint"></p>
         <button type="submit" class="primary" data-i18n="portal.addBtn">Hinzufügen und laden</button>
       </form>
     </section>

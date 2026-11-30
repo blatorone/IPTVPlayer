@@ -40,6 +40,7 @@ private fun portalConnection(url: String, mac: String, token: String?): HttpURLC
         connectTimeout = 8_000
         readTimeout = 8_000
         setRequestProperty("Cookie", "mac=$mac")
+        UserAgents.forUrl(url)?.let { setRequestProperty("User-Agent", it) }
         if (token != null) setRequestProperty("Authorization", "Bearer $token")
     }
 
@@ -192,7 +193,7 @@ actual suspend fun sourceText(url: String): String = kotlinx.coroutines.withCont
             instanceFollowRedirects = false
             connectTimeout = 15_000
             readTimeout = 60_000
-            setRequestProperty("User-Agent", "StreamWatch")
+            setRequestProperty("User-Agent", UserAgents.forUrl(target) ?: "StreamWatch")
         }
         try {
             val status = connection.responseCode

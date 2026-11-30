@@ -2,6 +2,7 @@
 
 ## 2.0.4
 
+- Filme und Serien: Der StreamWatch-Rahmen und die Kategorien stehen wieder an ihrem gewohnten Platz. Der Ladebalken (Start, Portale, Trakt) nimmt keinen eigenen Platz mehr ein, sondern läuft als dünner Streifen im Rand über dem Rahmen; Kategoriename und Poster rücken dadurch nach oben.
 - Mein Bereich: Ein von dort geöffneter Film zeigt auf seiner Seite jetzt richtig „auf der Merkliste“ (vorher wirkte er nicht markiert), und Entfernen dort trifft auch den gespeicherten Eintrag.
 - Mein Bereich: Zurück von einem geöffneten Film oder einer Serie führt wieder auf die Karte, von der aus er geöffnet wurde – Schritt für Schritt, statt zu einer Kategorie oder nach ganz oben zu springen.
 - Filme und Serien: Weitere Titel einer Kategorie laden jetzt von selbst, wenn du ans Ende der Reihe kommst (der Knopf „Weitere Titel laden“ ist weg). Ein Pfeil nach dem letzten Titel zeigt, dass noch welche kommen; gibt es keine mehr, ist er weg.

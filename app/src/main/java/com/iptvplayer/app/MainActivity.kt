@@ -58,6 +58,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.LazyListState
@@ -10258,11 +10259,11 @@ private fun PlayerHome(
                 }
             } else if (vodSectionForScreen != null) {
                 val section = vodSectionForScreen
-                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    // Films and series: the loading strip (start, portals, Trakt, a category loading) sits above the
-                    // StreamWatch frame in a fixed place; below it the menu, the categories, the category name and
-                    // the posters, nothing moves.
-                    header()
+                // Films and series: the StreamWatch frame and the categories keep their place; the loading strip
+                // (start, portals, Trakt) takes no room of its own but runs in the free edge above the frame,
+                // so nothing moves while it shows.
+                Box(Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     topNavigation()
                     Row(
                         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -10309,6 +10310,13 @@ private fun PlayerHome(
                         // menu (also with all categories). With every category hidden the list below keeps it.
                     }
                     androidx.compose.runtime.CompositionLocalProvider(com.iptvplayer.shared.ui.LocalTitlePoster provides titlePosterOf) { content() }
+                }
+                val stripBusy = restoring || connecting || ui.liveGroupsLoading || ui.traktBusy && !ui.traktQuiet ||
+                    ui.startupPortalRefresh != null || ui.startupPortalCheck != null ||
+                    ui.importStatuses.values.any { it == ImportStatus.Loading || it is ImportStatus.Progress }
+                if (stripBusy) LinearProgressIndicator(
+                    Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = 24.dp).offset(y = (-9).dp).height(3.dp)
+                )
                 }
             } else {
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {

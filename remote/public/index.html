@@ -59,11 +59,52 @@
           <button type="button" data-kind="xtream" data-i18n="source.kindXtream">Xtream</button>
           <button type="button" data-kind="m3u" data-i18n="source.kindM3u">M3U</button>
         </div>
-        <label><span id="source-address-label" data-i18n="portal.address">Portal-Adresse</span> <input name="address" type="url" inputmode="url" placeholder="http://portal.example:8080/c/" required></label>
-        <label data-kind-only="stalker"><span data-i18n="portal.mac">MAC-Adresse</span> <input name="mac" placeholder="00:1A:79:XX:XX:XX" autocapitalize="characters"></label>
-        <label data-kind-only="xtream" hidden><span data-i18n="source.user">Benutzername</span> <input name="user" autocapitalize="off" autocomplete="off"></label>
-        <label data-kind-only="xtream" hidden><span data-i18n="source.password">Passwort</span> <input name="password" type="password" autocomplete="off"></label>
-        <p class="hint" id="source-hint"></p>
+        <div data-kind-only="stalker">
+          <label><span data-i18n="source.addressMode">Adresse</span>
+            <select name="mode">
+              <option value="http://">http://… /c</option>
+              <option value="https://">https://… /c</option>
+              <option value="custom" data-i18n="source.modeCustom">Eigene Adresse</option>
+            </select></label>
+          <label data-mode="host"><span data-i18n="source.host">Server (ohne http:// und /c)</span> <input name="host" placeholder="portal.example:8080" autocapitalize="off"></label>
+          <label data-mode="custom" hidden><span data-i18n="portal.address">Portal-Adresse</span> <input name="custom" type="url" inputmode="url" placeholder="http://portal.example:8080/c/"></label>
+          <label><span data-i18n="source.macPrefix">MAC-Präfix</span>
+            <select name="prefix">
+              <option>00:1A:78</option><option selected>00:1A:79</option><option>00:1B:78</option><option>00:1B:79</option>
+              <option>00:1C:78</option><option>00:1C:79</option><option>00:2A:01</option><option>00:2A:78</option><option>00:2A:79</option>
+              <option value="custom" data-i18n="source.prefixCustom">Eigener Präfix</option>
+            </select></label>
+          <label data-prefix="custom" hidden><span data-i18n="source.prefixDigits">Eigener Präfix (6 Zeichen 0–9, A–F)</span> <input name="prefixCustom" maxlength="6" autocapitalize="characters"></label>
+          <label><span data-i18n="source.macDevice">Gerätestellen (6 Zeichen 0–9, A–F)</span> <input name="device" maxlength="6" placeholder="AB12CD" autocapitalize="characters"></label>
+          <p class="hint" id="mac-preview"></p>
+          <details>
+            <summary data-i18n="source.more">Weitere Zugangsdaten (optional)</summary>
+            <label><span data-i18n="source.loginUser">Benutzername (optional)</span> <input name="login" autocapitalize="off"></label>
+            <label><span data-i18n="source.loginPassword">Passwort (optional)</span> <input name="loginPassword" type="password"></label>
+            <label><span data-i18n="source.serial">Seriennummer (optional)</span> <input name="serial" autocapitalize="characters"></label>
+            <label><span>Device ID (optional)</span> <input name="deviceId"></label>
+            <label><span>Device ID 2 (optional)</span> <input name="deviceId2"></label>
+          </details>
+        </div>
+        <div data-kind-only="xtream" hidden>
+          <p class="hint" data-i18n="source.xtreamHint">Ein Link mit Benutzername und Passwort darin (…/get.php?username=…) wird erkannt und aufgeteilt.</p>
+          <label><span data-i18n="source.server">Server-Adresse</span> <input name="server" type="url" inputmode="url" placeholder="http://provider.tv:8080"></label>
+          <label><span data-i18n="source.user">Benutzername</span> <input name="user" autocapitalize="off"></label>
+          <label><span data-i18n="source.password">Passwort</span> <input name="password" type="password"></label>
+        </div>
+        <div data-kind-only="m3u" hidden>
+          <label><span data-i18n="source.playlist">Adresse der Wiedergabeliste</span> <input name="playlist" type="url" inputmode="url" placeholder="http://provider.tv/playlist.m3u"></label>
+        </div>
+        <details>
+          <summary data-i18n="source.epgUa">Programm (EPG) und User-Agent (optional)</summary>
+          <label><span data-i18n="source.epg">Programm (EPG) dieser Quelle</span>
+            <select name="epgMode">
+              <option value="source" data-i18n="source.epgSource">Von der Quelle</option>
+              <option value="external" data-i18n="source.epgExternal">Extern (XMLTV)</option>
+            </select></label>
+          <label data-epg="external" hidden><span data-i18n="source.epgUrl">XMLTV-Adresse für diese Quelle</span> <input name="epgUrl" type="url" inputmode="url"></label>
+          <label><span data-i18n="source.userAgent">User-Agent dieser Quelle (optional)</span> <input name="userAgent" autocapitalize="off"></label>
+        </details>
         <button type="submit" class="primary" data-i18n="portal.addBtn">Hinzufügen und laden</button>
       </form>
     </section>

@@ -222,7 +222,7 @@
     <string name="playback_stream_denied">The stream server denied access.</string>
     <string name="playback_stream_http_error">The stream server answered the playback link with an HTTP error.</string>
     <string name="playback_format_error">The stream server\'s response could not be read as a supported video format.</string>
-    <string name="add_portal">Add Stalker portal</string>
+    <string name="add_portal">Add source (Stalker, Xtream, M3U)</string>
     <string name="first_portal_title">Set up portal</string>
     <string name="first_portal_message">Add your Stalker portal to load channels, movies and series.</string>
     <string name="edit_portal">Edit or reload Stalker portal</string>
@@ -247,8 +247,8 @@
     <string name="refresh_all_progress">Refreshing source %1$d of %2$d …</string>
     <string name="refresh_all_summary">Sources fully refreshed: %1$d · with errors or incomplete: %2$d</string>
     <string name="merge_sources">Merge sources</string>
-    <string name="sources_combined">Combined view. All saved portals are used automatically.</string>
-    <string name="sources_separate">Single view. The active portal is shown.</string>
+    <string name="sources_combined">Combined view. All saved sources are used automatically.</string>
+    <string name="sources_separate">Single view. The active source is shown.</string>
     <string name="playback_switching_source">Switching to %1$s …</string>
     <string name="playback_switching_source_at">Switching to %1$s and resuming at %2$s …</string>
     <string name="playback_all_variants_failed">No available source could play this content.</string>

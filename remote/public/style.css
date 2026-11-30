@@ -165,3 +165,6 @@ header { flex-wrap: wrap; row-gap: 2px; }
 /* Eye button for visibility: open and accent-coloured = shown, crossed out and muted = hidden. */
 .eye { background: none; border: 0; padding: 6px; color: var(--muted); cursor: pointer; line-height: 0; }
 .eye.on { color: var(--accent); }
+
+/* Hidden fields stay hidden (labels have their own display). */
+[hidden] { display: none !important; }

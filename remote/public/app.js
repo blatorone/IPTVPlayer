@@ -712,18 +712,36 @@ $("category-hide-all").addEventListener("click", () => {
   const ids = visibleCategories().map((c) => c.id);
   if (ids.length && confirm(t("cat.hideConfirm", ids.length))) send({ t: "categories", section: categorySection, ids, hidden: true });
 });
-// The kind of a new source: Stalker (address and MAC), Xtream (server, user name, password) or M3U
-// (playlist link). Only the fields of that kind are shown.
+// ---------- add a source (like in the app) ----------
+// Stalker: address kind (http/https + server + /c, or an own address), MAC prefix and device digits, and
+// optional access data. Xtream: server, user name, password. M3U: playlist link. All: guide and User-Agent.
+const sourceForm = $("portal-form");
 let sourceKind = "stalker";
+function showOnly(selector, attribute, value) {
+  for (const node of sourceForm.querySelectorAll(selector)) node.hidden = node.getAttribute(attribute) !== value;
+}
 function setSourceKind(kind) {
   sourceKind = kind;
   for (const button of document.querySelectorAll("#source-kind button")) button.classList.toggle("active", button.dataset.kind === kind);
-  for (const label of document.querySelectorAll("[data-kind-only]")) label.hidden = label.dataset.kindOnly !== kind;
-  $("source-address-label").textContent = t(kind === "xtream" ? "source.server" : kind === "m3u" ? "source.playlist" : "portal.address");
-  $("portal-form").address.placeholder = kind === "xtream" ? "http://provider.tv:8080" : kind === "m3u" ? "http://provider.tv/playlist.m3u" : "http://portal.example:8080/c/";
-  $("source-hint").textContent = kind === "xtream" ? t("source.xtreamHint") : "";
+  showOnly("[data-kind-only]", "data-kind-only", kind);
+}
+function stalkerMac() {
+  const prefix = sourceForm.prefix.value === "custom" ? sourceForm.prefixCustom.value : sourceForm.prefix.value;
+  const hex = (prefix + sourceForm.device.value).toUpperCase().replace(/[^0-9A-F]/g, "");
+  return hex.length === 12 ? hex.match(/../g).join(":") : null;
+}
+function updateStalker() {
+  showOnly("[data-mode]", "data-mode", sourceForm.mode.value === "custom" ? "custom" : "host");
+  showOnly("[data-prefix]", "data-prefix", sourceForm.prefix.value === "custom" ? "custom" : "none");
+  showOnly("[data-epg]", "data-epg", sourceForm.epgMode.value);
+  $("mac-preview").textContent = t("source.macPreview", stalkerMac() || "–");
 }
 for (const button of document.querySelectorAll("#source-kind button")) button.addEventListener("click", () => setSourceKind(button.dataset.kind));
+for (const name of ["mode", "prefix", "prefixCustom", "device", "epgMode"]) {
+  sourceForm[name].addEventListener("input", updateStalker);
+  sourceForm[name].addEventListener("change", updateStalker);
+}
+updateStalker();
 
 // A link with user name and password in it (…/get.php?username=…&password=…): an Xtream account.
 function xtreamAccess(text) {
@@ -736,34 +754,48 @@ function xtreamAccess(text) {
   } catch {}
   return null;
 }
-$("portal-form").address.addEventListener("input", (e) => {
-  const access = sourceKind !== "stalker" && xtreamAccess(e.target.value);
+for (const name of ["server", "playlist"]) sourceForm[name].addEventListener("input", (e) => {
+  const access = xtreamAccess(e.target.value);
   if (!access) return;
   setSourceKind("xtream");
-  const form = $("portal-form");
-  form.address.value = access.server;
-  form.user.value = access.user;
-  form.password.value = access.password;
+  sourceForm.server.value = access.server;
+  sourceForm.user.value = access.user;
+  sourceForm.password.value = access.password;
   toast(t("source.xtreamFound"));
 });
 
-$("portal-form").addEventListener("submit", (e) => {
+sourceForm.addEventListener("submit", (e) => {
   e.preventDefault();
-  const form = e.target;
-  const address = form.address.value.trim();
-  if (!/^https?:\/\//i.test(address)) { toast(t("portal.addrInvalid"), true); return; }
+  const form = sourceForm;
+  const extra = {
+    userAgent: form.userAgent.value.trim(),
+    epgUrl: form.epgMode.value === "external" ? form.epgUrl.value.trim() : "",
+  };
+  const isLink = (value) => /^https?:\/\//i.test(value);
   if (sourceKind === "xtream") {
-    const user = form.user.value.trim(), password = form.password.value;
+    const address = form.server.value.trim(), user = form.user.value.trim(), password = form.password.value;
+    if (!isLink(address)) { toast(t("portal.addrInvalid"), true); return; }
     if (!user || !password) { toast(t("source.xtreamMissing"), true); return; }
-    send({ t: "portalAdd", kind: "xtream", address, user, password });
+    send({ t: "portalAdd", kind: "xtream", address, user, password, ...extra });
   } else if (sourceKind === "m3u") {
-    send({ t: "portalAdd", kind: "m3u", address });
+    const address = form.playlist.value.trim();
+    if (!isLink(address)) { toast(t("portal.addrInvalid"), true); return; }
+    send({ t: "portalAdd", kind: "m3u", address, ...extra });
   } else {
-    const mac = form.mac.value.trim();
+    let address = form.custom.value.trim();
+    if (form.mode.value !== "custom") {
+      const host = form.host.value.trim().replace(/^https?:\/\//i, "").replace(/^\/+|\/+$/g, "").replace(/\/c$/i, "");
+      address = host ? form.mode.value + host + "/c" : "";
+    }
+    if (!isLink(address)) { toast(t("portal.addrInvalid"), true); return; }
+    const mac = stalkerMac();
     if (!mac) { toast(t("portal.macMissing"), true); return; }
-    send({ t: "portalAdd", address, mac });
+    send({ t: "portalAdd", address, mac, login: form.login.value.trim(), password: form.loginPassword.value,
+      serial: form.serial.value.trim(), deviceId: form.deviceId.value.trim(), deviceId2: form.deviceId2.value.trim(), ...extra });
   }
   form.reset();
+  setSourceKind("stalker");
+  updateStalker();
 });
 
 // ---------- start ----------

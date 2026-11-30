@@ -1,6 +1,7 @@
 package com.iptvplayer.app
 
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -58,8 +59,11 @@ internal fun savePortalLogin(scope: CoroutineScope, storage: PortalStorage?, add
 
 /** "Stalker-Portal", "Xtream" or "M3U": the kind of a new source; only its fields follow. */
 @Composable
-internal fun SourceKindChoice(kind: com.iptvplayer.shared.data.SourceKind, onKind: (com.iptvplayer.shared.data.SourceKind) -> Unit) {
-    androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+internal fun SourceKindChoice(kind: com.iptvplayer.shared.data.SourceKind, onRemote: (() -> Unit)? = null, onKind: (com.iptvplayer.shared.data.SourceKind) -> Unit) {
+    androidx.compose.foundation.layout.Row(
+        Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
+    ) {
         listOf(
             com.iptvplayer.shared.data.SourceKind.STALKER to R.string.source_kind_stalker,
             com.iptvplayer.shared.data.SourceKind.XTREAM to R.string.source_kind_xtream,
@@ -67,6 +71,8 @@ internal fun SourceKindChoice(kind: com.iptvplayer.shared.data.SourceKind, onKin
         ).forEach { (entry, label) ->
             com.iptvplayer.shared.ui.MenuButton(stringResource(label), Modifier, selected = kind == entry) { onKind(entry) }
         }
+        // Beside the kinds: everything on the phone (QR code, as usual).
+        onRemote?.let { com.iptvplayer.shared.ui.MenuButton(stringResource(R.string.remote_setup_portal), Modifier, onClick = it) }
     }
 }
 

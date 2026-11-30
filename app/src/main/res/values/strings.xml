@@ -222,7 +222,7 @@
     <string name="playback_stream_denied">Der Streamserver hat den Zugriff verweigert.</string>
     <string name="playback_stream_http_error">Der Streamserver hat den Wiedergabelink mit einem HTTP-Fehler beantwortet.</string>
     <string name="playback_format_error">Die Antwort des Streamservers konnte nicht als unterstütztes Videoformat gelesen werden.</string>
-    <string name="add_portal">Stalker-Portal hinzufügen</string>
+    <string name="add_portal">Quelle hinzufügen (Stalker, Xtream, M3U)</string>
     <string name="first_portal_title">Portal einrichten</string>
     <string name="first_portal_message">Füge dein Stalker-Portal hinzu, um Sender, Filme und Serien zu laden.</string>
     <string name="edit_portal">Stalker-Portal bearbeiten oder neu laden</string>
@@ -247,8 +247,8 @@
     <string name="refresh_all_progress">Aktualisiere Quelle %1$d von %2$d …</string>
     <string name="refresh_all_summary">Quellen vollständig aktualisiert: %1$d · mit Fehlern oder unvollständig: %2$d</string>
     <string name="merge_sources">Quellen zusammenführen</string>
-    <string name="sources_combined">Gemeinsame Ansicht. Alle gespeicherten Portale werden automatisch verwendet.</string>
-    <string name="sources_separate">Einzelansicht. Es wird das aktive Portal angezeigt.</string>
+    <string name="sources_combined">Gemeinsame Ansicht. Alle gespeicherten Quellen werden automatisch verwendet.</string>
+    <string name="sources_separate">Einzelansicht. Es wird die aktive Quelle angezeigt.</string>
     <string name="playback_switching_source">Wechsle zu %1$s …</string>
     <string name="playback_switching_source_at">Wechsle zu %1$s und setze bei %2$s fort …</string>
     <string name="playback_all_variants_failed">Keine verfügbare Quelle konnte diesen Inhalt abspielen.</string>

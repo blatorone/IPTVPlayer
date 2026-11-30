@@ -9479,6 +9479,8 @@ private fun PlayerHome(
                                 }
                             }
                         )
+                        // Sources on the phone (address, MAC, user name and password are easier to type there).
+                        SettingRow(stringResource(R.string.remote_setup_portal), Modifier.fillMaxWidth()) { openRemoteAccess() }
                         SettingRow(
                             stringResource(R.string.refresh_all_sources),
                             Modifier.fillMaxWidth(),
@@ -10649,7 +10651,7 @@ private fun PortalEditor(
                     )
                     // Stalker portal, Xtream account or M3U playlist: only the fields of that kind follow.
                     var sourceKind by remember { mutableStateOf(com.iptvplayer.shared.data.sourceKind(address)) }
-                    SourceKindChoice(sourceKind) { sourceKind = it }
+                    SourceKindChoice(sourceKind, onRemote) { sourceKind = it }
                     if (sourceKind != com.iptvplayer.shared.data.SourceKind.STALKER) {
                         OtherSourceEditor(sourceKind, address, mac, onKind = { sourceKind = it }) { newAddress, newMac, login ->
                             onAddressChange(newAddress)
@@ -10814,7 +10816,6 @@ private fun PortalEditor(
                         enabled = addressReady && macReady,
                         onClick = { onSubmit(login) }
                     )
-                    onRemote?.let { MenuButton(stringResource(R.string.remote_setup_portal), Modifier.fillMaxWidth(), onClick = it) }
                     MenuButton(stringResource(android.R.string.cancel), Modifier, onClick = onDismiss)
                 }
             }

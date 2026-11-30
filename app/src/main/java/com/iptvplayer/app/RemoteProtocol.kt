@@ -366,19 +366,25 @@ internal object RemoteProtocol {
                 val address = root.text("address")?.trim() ?: return null
                 if (!address.startsWith("http://") && !address.startsWith("https://")) return null
                 // Stalker (address and MAC), Xtream (server, user name, password) or M3U (playlist link).
+                // Optional for all: guide address and User-Agent; for Stalker also account, serial number, device ids.
+                fun extra(login: String = root.text("login").orEmpty(), password: String = root.text("password").orEmpty()) =
+                    com.iptvplayer.shared.data.PortalLogin(
+                        login, password, root.text("serial").orEmpty(), root.text("deviceId").orEmpty(), root.text("deviceId2").orEmpty(),
+                        root.text("userAgent").orEmpty(), root.text("epgUrl").orEmpty()
+                    ).takeUnless { it.isEmpty }
                 when (root.text("kind")) {
                     "xtream" -> {
                         val user = root.text("user")?.trim()?.takeIf { it.isNotEmpty() } ?: return null
                         val password = root.text("password")?.takeIf { it.isNotEmpty() } ?: return null
                         val base = address.trimEnd('/').substringBefore("/player_api.php").substringBefore("/get.php")
                         RemoteCommand.PortalAdd("xtream+$base", com.iptvplayer.shared.data.sourcePseudoMac("xtream:$base:$user"),
-                            com.iptvplayer.shared.data.PortalLogin(user, password))
+                            extra(user, password))
                     }
-                    "m3u" -> ("m3u+$address").let { RemoteCommand.PortalAdd(it, com.iptvplayer.shared.data.sourcePseudoMac("m3u:$it")) }
+                    "m3u" -> ("m3u+$address").let { RemoteCommand.PortalAdd(it, com.iptvplayer.shared.data.sourcePseudoMac("m3u:$it"), extra("", "")) }
                     else -> {
                         val mac = root.text("mac")?.trim() ?: return null
                         if (mac.isEmpty()) return null
-                        RemoteCommand.PortalAdd(address, mac)
+                        RemoteCommand.PortalAdd(address, mac, extra())
                     }
                 }
             }

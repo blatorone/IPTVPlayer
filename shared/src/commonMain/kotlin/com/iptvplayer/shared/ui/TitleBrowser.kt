@@ -264,7 +264,7 @@ private fun FeaturedTitle(
     ) {
         Box(Modifier.fillMaxSize()) {
             Text(title.name.take(1), Modifier.align(Alignment.Center), style = MaterialTheme.typography.displayLarge)
-            PortalImage(title.poster, Modifier.fillMaxSize())
+            PortalImage(titlePoster(title), Modifier.fillMaxSize())
             Box(
                 Modifier.fillMaxSize().background(
                     Brush.horizontalGradient(
@@ -378,7 +378,7 @@ fun PosterShelfCard(
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
                     Text(title.name.take(1), style = MaterialTheme.typography.headlineMedium)
                 }
-                PortalImage(title.poster, Modifier.fillMaxSize())
+                PortalImage(titlePoster(title), Modifier.fillMaxSize())
                 if (unseen > 0) Surface(
                     Modifier.align(Alignment.TopStart).padding(5.dp),
                     color = MaterialTheme.colorScheme.primary, shape = RoundedCornerShape(6.dp)
@@ -407,7 +407,7 @@ fun Poster(title: PortalTitle, modifier: Modifier) {
         contentAlignment = Alignment.Center
     ) {
         Text(title.name.take(1), style = MaterialTheme.typography.headlineLarge)
-        PortalImage(title.poster, Modifier.fillMaxSize())
+        PortalImage(titlePoster(title), Modifier.fillMaxSize())
     }
 }
 
@@ -711,3 +711,12 @@ private fun ratingText(value: Double): String {
     val text = "${tenths / 10}.${kotlin.math.abs(tenths % 10)}"
     return if (androidx.compose.ui.text.intl.Locale.current.language == "en") text else text.replace('.', ',')
 }
+
+/**
+ * The poster a film or series card shows. By default the portal's; the Android app puts in its order
+ * TMDB, then Trakt, then TVmaze, the portal's only last (the same picture on every device).
+ */
+val LocalTitlePoster = androidx.compose.runtime.staticCompositionLocalOf<@Composable (PortalTitle) -> String?> { { it.poster } }
+
+@Composable
+fun titlePoster(title: PortalTitle): String? = LocalTitlePoster.current(title)

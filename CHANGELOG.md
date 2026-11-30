@@ -2,6 +2,8 @@
 
 ## 2.0.4
 
+- Poster überall (alle Kategorien, Mein Bereich, Detailseiten, Suche): zuerst TMDB, dann Trakt, dann TVmaze (Serien), das Portal-Poster nur noch als Letztes. Gefundene Poster werden gemerkt; Trakt und TVmaze werden dabei so gebremst, dass ihre Anfragegrenzen nicht erreicht werden.
+- Trakt: Statt der Zwei-Minuten-Regel merkt sich die App, welche Merklisten-Änderungen auf diesem Gerät noch zu Trakt unterwegs sind oder nach dem Laden der Trakt-Liste gemacht wurden – diese bleiben beim Abgleich so, wie du sie gesetzt hast. Hinzufügen und gleich wieder entfernen wird so richtig übertragen.
 - Trakt im Hintergrund (Kategoriewechsel, jede Minute, Rückkehr in die App) läuft jetzt still – ohne Ladebalken und ohne Meldung. Balken und „Synchronisierung abgeschlossen“ kommen nur beim Start, nach eigenen Änderungen (hinzufügen, entfernen, gesehen …) und beim Synchronisieren von Hand.
 - Mein Bereich: Poster kommen zuerst von TMDB, dann Trakt, dann TVmaze (Serien) und erst zuletzt vom Portal. Gefundene Poster werden gemerkt. Vorher wurde zuerst in den Portalen gesucht, und ein langsames Portal ließ das Poster leer.
 - Mein Bereich: Nach dem Entfernen von der Merkliste bleibt der Fokus in der Reihe – auf dem Titel, der jetzt an der Stelle steht (beim letzten auf dem davor), statt hoch zur Kategorie zu springen.

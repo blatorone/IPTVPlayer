@@ -1497,6 +1497,18 @@ private fun PlayerHome(
         }
     }
 
+    // Merkliste changes made on this device: when (by title) and which are still on their way to Trakt.
+    // A sync takes Trakt's list only for titles not changed here since that list was loaded, so adding and
+    // removing right away is kept as it is (before, a fixed two-minute rule).
+    val watchlistChangedAt = remember { java.util.concurrent.ConcurrentHashMap<String, Long>() }
+    val watchlistSending = remember { java.util.concurrent.ConcurrentHashMap.newKeySet<String>() }
+    fun watchKeys(imdb: String?, tmdb: String?, name: String, year: Int?): List<String> =
+        listOfNotNull(imdb, tmdb?.let { "tmdb:$it" }, "${normalizedLabel(name)}:$year")
+    fun noteWatchlistChange(keys: List<String>) {
+        val now = System.currentTimeMillis()
+        keys.forEach { watchlistChangedAt[it] = now; watchlistSending += it }
+    }
+
     // [quiet]: a sync in the background (category change, every minute, back in front) shows no progress
     // bar and no notice; only the app start, own changes and "Synchronisieren" show them.
     fun syncTrakt(forceSeriesHistory: Boolean = false, quiet: Boolean = false) {
@@ -1528,6 +1540,10 @@ private fun PlayerHome(
                 // The local Merkliste was sent whole in this sync: nothing is removed by comparing (Trakt
                 // did not have the new titles yet when its list was loaded).
                 var uploadedWatchlist = false
+                // When Trakt's lists were loaded: local changes after that win.
+                var listLoadedAt = Long.MAX_VALUE
+                fun localWatchlistWins(keys: List<String>) =
+                    keys.any { it in watchlistSending || (watchlistChangedAt[it] ?: 0L) >= listLoadedAt }
                 val library = withTraktSession { api, session ->
                     val activityKey = "trakt_last_activities:${session.username.lowercase()}"
                     val dirtyKey = "trakt_watchlist_dirty:${session.username.lowercase()}"
@@ -1550,6 +1566,7 @@ private fun PlayerHome(
                     withContext(Dispatchers.Main) {
                         ui.traktStatus = context.getString(R.string.trakt_checking_changes)
                     }
+                    listLoadedAt = System.currentTimeMillis()
                     val remote = api.loadLibrary(
                         session.accessToken,
                         onProgress = { progress -> withContext(Dispatchers.Main) { ui.traktStatus = progress } },
@@ -1725,6 +1742,8 @@ private fun PlayerHome(
                 }
                 ui.traktStatus = context.getString(R.string.trakt_import_watchlist)
                 for ((index, media) in library.watchlist.withIndex()) {
+                    // Removed here meanwhile (or still on its way to Trakt): not added back.
+                    if (localWatchlistWins(watchKeys(media.imdbId, media.tmdbId, media.name, media.year))) continue
                     val entries = localMatches(media, searchPortalIfMissing = false)
                         .ifEmpty { knownEntries(media) }
                     matched++
@@ -1965,25 +1984,25 @@ private fun PlayerHome(
                     reportImportProgress(context.getString(R.string.trakt_import_series_progress), index, library.seriesProgress.size)
                 }
                 // Removed on Trakt (or on another device): what is no longer on the loaded Merkliste goes here
-                // too. Before, the sync only added, so a title removed elsewhere stayed. Titles added in the
-                // last two minutes stay (their message to Trakt may still be on the way).
+                // too. Before, the sync only added, so a title removed elsewhere stayed. Titles changed here after
+                // the list was loaded (or still on their way to Trakt) stay as they are.
                 if (!uploadedWatchlist) for (section in library.watchlistSections) {
                     val remote = library.watchlist.filter { it.section == section }
                     val remoteImdb = remote.mapNotNullTo(hashSetOf()) { it.imdbId }
                     val remoteTmdb = remote.mapNotNullTo(hashSetOf()) { it.tmdbId }
-                    fun removedOnTrakt(imdb: String?, tmdb: String?, addedAt: Long): Boolean =
+                    fun removedOnTrakt(imdb: String?, tmdb: String?, name: String, year: Int?): Boolean =
                         (imdb != null || tmdb != null) && imdb !in remoteImdb && tmdb !in remoteTmdb &&
-                            System.currentTimeMillis() - addedAt > 120_000L
+                            !localWatchlistWins(watchKeys(imdb, tmdb, name, year))
                     fun portalKeys(refs: List<SeriesPortalRef>) = refs.map { ":${section.name}:${it.portalTitleId}" }
                     if (section == PortalSection.MOVIES) {
-                        updatedMovieBookmarks.values.filter { it.progressKey in updatedWatchlist && removedOnTrakt(it.imdb, it.tmdb, it.watchedAt) }
+                        updatedMovieBookmarks.values.filter { it.progressKey in updatedWatchlist && removedOnTrakt(it.imdb, it.tmdb, it.name, it.year) }
                             .forEach { gone ->
                                 updatedMovieBookmarks.remove(gone.progressKey)
                                 val suffixes = portalKeys(gone.refs)
                                 updatedWatchlist.removeAll { key -> key == gone.progressKey || suffixes.any { key.endsWith(it) } }
                             }
                     } else {
-                        updatedSeries.values.filter { it.saved && removedOnTrakt(it.imdb, it.tmdb, it.savedAt) }.forEach { gone ->
+                        updatedSeries.values.filter { it.saved && removedOnTrakt(it.imdb, it.tmdb, it.name, it.year) }.forEach { gone ->
                             updatedSeries[gone.key] = gone.copy(saved = false)
                             val suffixes = portalKeys(gone.refs)
                             updatedWatchlist.removeAll { key -> key == gone.key || suffixes.any { key.endsWith(it) } }
@@ -2662,6 +2681,8 @@ private fun PlayerHome(
                 // Added to or removed from the Merkliste: sent to the Trakt watchlist right away (a removal
                 // was never sent before, so the title came back with the next sync), then synchronised.
                 val media = TraktMedia(section, displayVodTitle(title), title.year, title.imdbId, title.tmdbId, null)
+                val keys = watchKeys(media.imdbId, media.tmdbId, media.name, media.year)
+                noteWatchlistChange(keys)
                 scope.launch {
                     try {
                         withTraktSession { api, session -> api.setWatchlistItem(session.accessToken, media, saved) }
@@ -2670,6 +2691,8 @@ private fun PlayerHome(
                     } catch (_: Exception) {
                         // Not sent (no connection or no Trakt ids): the next sync sends the whole Merkliste.
                         preferences?.edit { putBoolean("trakt_watchlist_dirty:$username", true) }
+                    } finally {
+                        watchlistSending -= keys.toSet()
                     }
                     ui.traktSyncRequested = true
                 }
@@ -3954,13 +3977,69 @@ private fun PlayerHome(
     // Keep multi-portal season requests bounded; a catalog can contain thousands
     // of episodes and must not open one network request per source at once.
     val episodeCatalogRequests = remember { Semaphore(2) }
+    // Posters of films and series everywhere: first TMDB, then Trakt, then TVmaze (series), the portal's only
+    // last. They are independent of the portals and the same on every device. Found and missing ones are
+    // remembered, so every title is looked up once.
+    val externalPosterMissing = remember { java.util.concurrent.ConcurrentHashMap.newKeySet<String>() }
+    val externalPosterRequests = remember { Semaphore(4) }
+    // Trakt allows about 1000 requests in five minutes, TVmaze 20 in ten seconds: posters from them are
+    // asked one after the other with a short pause, so scrolling through many titles stays within that.
+    val traktPosterGate = remember { kotlinx.coroutines.sync.Mutex() }
+    val tvmazePosterGate = remember { kotlinx.coroutines.sync.Mutex() }
+    fun posterKey(section: PortalSection, title: PortalTitle) =
+        "${section.name}:${title.imdbId}:${title.tmdbId}:${normalizedLabel(displayVodTitle(title))}:${vodReleaseYear(title)}"
+    suspend fun externalPoster(section: PortalSection, title: PortalTitle): PortalTitle? {
+        val key = posterKey(section, title)
+        historyArtworkFound[key]?.let { return it }
+        if (key in externalPosterMissing) return null
+        suspend fun attempt(source: suspend () -> PortalTitle?): PortalTitle? = try {
+            externalPosterRequests.withPermit { source() }?.takeIf { it.poster != null }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            null
+        }
+        val found = metadataClient?.let { client -> attempt { client.lookup(section, title)?.applyTo(title) } }
+            ?: traktSession?.let { session ->
+                // The loaded account directly (no storage read per poster); an expired token just skips Trakt.
+                attempt {
+                    traktPosterGate.withLock {
+                        delay(400)
+                        TraktApi(session.clientId, session.clientSecret) { id, args -> context.getString(id, *args) }
+                            .poster(section, title, session.accessToken)?.let { title.copy(poster = it) }
+                    }
+                }
+            }
+            ?: (if (section == PortalSection.SERIES) attempt {
+                tvmazePosterGate.withLock {
+                    delay(550)
+                    TvmazeClient.lookupTitleMetadata(title)?.poster?.let { title.copy(poster = it) }
+                }
+            } else null)
+        if (found != null) historyArtworkFound[key] = found else externalPosterMissing += key
+        return found
+    }
+    /** The poster of a card: TMDB, Trakt or TVmaze first, the portal's only when none of them has one. */
+    @Composable
+    fun resolvedPoster(section: PortalSection, title: PortalTitle): String? {
+        val key = posterKey(section, title)
+        val known = historyArtworkFound[key]?.poster ?: title.poster.takeIf { key in externalPosterMissing }
+        val poster by produceState(known, key) {
+            if (value == null) value = externalPoster(section, title)?.poster ?: title.poster
+        }
+        return poster
+    }
+    // For the shared cards: the section of the page that is open (films unless series are shown).
+    val titlePosterOf: @Composable (PortalTitle) -> String? = { title ->
+        resolvedPoster(if (selected == Destination.SERIES || details?.first == PortalSection.SERIES) PortalSection.SERIES else PortalSection.MOVIES, title)
+    }
+
     /** A history entry stores no poster: it comes from the portal (looked up once). */
     @Composable
     fun historyArtwork(section: PortalSection, title: PortalTitle, refs: List<SeriesPortalRef>): PortalTitle {
         val artwork by produceState<PortalTitle?>(null, section, title, refs, savedSources) {
-            val cacheKey = "${section.name}:${title.imdbId}:${title.tmdbId}:${normalizedLabel(displayVodTitle(title))}:${title.year}"
-            historyArtworkFound[cacheKey]?.let { value = it; return@produceState }
             value = null
+            externalPoster(section, title)?.let { value = it; return@produceState }
             suspend fun attempt(source: suspend () -> PortalTitle?): Boolean {
                 val found = try {
                     historyArtworkRequests.withPermit { source() }
@@ -3970,19 +4049,9 @@ private fun PlayerHome(
                     null
                 }
                 if (found?.poster == null) return false
-                historyArtworkFound[cacheKey] = found
                 value = found
                 return true
             }
-            // Posters first from TMDB, then Trakt, then TVmaze (series), the portal's only last: they are
-            // independent of the portals and the same on every device.
-            metadataClient?.let { client -> if (attempt { client.lookup(section, title)?.applyTo(title) }) return@produceState }
-            if (traktSession != null && attempt {
-                    withTraktSession { api, session -> api.poster(section, title, session.accessToken) }?.let { title.copy(poster = it) }
-                }) return@produceState
-            if (section == PortalSection.SERIES && attempt {
-                    TvmazeClient.lookupTitleMetadata(title)?.poster?.let { title.copy(poster = it) }
-                }) return@produceState
             // Last the portals: a poster the saved catalogues already have, then the title in its portals.
             for (ref in refs) {
                 val source = savedSources.firstOrNull { it.identity == ref.sourceId && it.enabled } ?: continue
@@ -4221,6 +4290,8 @@ private fun PlayerHome(
         progressPreferences?.edit { putString("movie_bookmarks", encodeMovieHistory(movieBookmarks)) }
         traktSession?.username?.lowercase()?.let { username ->
             val media = TraktMedia(PortalSection.MOVIES, entry.name, entry.year, entry.imdb, entry.tmdb, null)
+            val keys = watchKeys(media.imdbId, media.tmdbId, media.name, media.year)
+            noteWatchlistChange(keys)
             scope.launch {
                 try {
                     withTraktSession { api, session -> api.setWatchlistItem(session.accessToken, media, saved) }
@@ -4228,6 +4299,8 @@ private fun PlayerHome(
                     throw error
                 } catch (_: Exception) {
                     preferences?.edit { putBoolean("trakt_watchlist_dirty:$username", true) }
+                } finally {
+                    watchlistSending -= keys.toSet()
                 }
                 ui.traktSyncRequested = true
             }
@@ -10216,7 +10289,7 @@ private fun PlayerHome(
                     // Always in its place (before it only came while loading, e.g. with every Trakt sync, and
                     // pushed the labels and posters down): the progress strip just appears in it.
                     header()
-                    content()
+                    androidx.compose.runtime.CompositionLocalProvider(com.iptvplayer.shared.ui.LocalTitlePoster provides titlePosterOf) { content() }
                 }
             } else {
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -10315,7 +10388,7 @@ private fun PlayerHome(
                             settingsFocusMemory.section = if (destination == Destination.SETTINGS) settingsSection else destination
                             settingsFocusMemory.pageOpen = settingsPageOpen()
                             androidx.compose.runtime.CompositionLocalProvider(LocalSettingsFocusMemory provides settingsFocusMemory) {
-                                content()
+                                androidx.compose.runtime.CompositionLocalProvider(com.iptvplayer.shared.ui.LocalTitlePoster provides titlePosterOf) { content() }
                             }
                         }
                         LaunchedEffect(settingsContentFocusRequest) {

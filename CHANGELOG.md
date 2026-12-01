@@ -2,6 +2,8 @@
 
 ## 2.0.7
 
+- Neue Kategorie „Krimi“ bei Live-TV (Sky Krimi, Sky Crime, 13th Street, RTL Crime, Crime + Investigation, „Polisiye“ …).
+- Kategorien bei Live-TV werden besser erkannt, auch in anderen Sprachen (Türkisch, Englisch, Französisch, Italienisch, Spanisch, Polnisch, Niederländisch, Portugiesisch – z. B. „Spor“, „Haber“, „Çocuk“, „Infos“, „Notizie“) und an bekannten Sendern ohne passendes Wort im Namen (n-tv, Welt, Kika, Nickelodeon, MTV, Bibel TV, Discovery, Sport1, Eurosport …).
 - „Alle Sender zeigen“: „Mehrere auswählen“ – Sender abhaken (✓) und mit „Ausgewählte zuordnen“ gemeinsam einem Sender zuordnen oder zusammen als neuen eigenen Sender anlegen.
 - Eigener Sender: Beim Anlegen (in der bisherigen, einer anderen oder einer neuen Kategorie) wird nach dem Namen gefragt – vorausgefüllt, frei änderbar.
 - Sendernamen mit ausgeschriebenem Land davor („Germany: ProSieben“, „DEUTSCHLAND - ZDF“) werden jetzt wie „DE: ProSieben“ erkannt und mit den gleichen Sendern zusammengeführt (vorher blieb das Land im Namen stehen).

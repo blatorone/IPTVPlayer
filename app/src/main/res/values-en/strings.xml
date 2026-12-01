@@ -264,6 +264,7 @@
     <string name="live_category_hockey">Ice hockey</string>
     <string name="live_category_american_football">American football</string>
     <string name="live_category_movies">Movies and series</string>
+    <string name="live_category_crime">Crime</string>
     <string name="live_category_kids">Kids</string>
     <string name="live_category_documentary">Documentaries and knowledge</string>
     <string name="live_category_music">Music</string>

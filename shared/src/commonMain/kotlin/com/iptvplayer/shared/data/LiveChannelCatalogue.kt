@@ -12,7 +12,11 @@ import com.iptvplayer.shared.normalizedLabel
 
 enum class LiveCategory(val label: StringResource, val terms: String) {
     GENERAL(Res.string.live_category_general, "allgemein(?:es)?|general|entertainment|unterhaltung|hauptsender"),
-    NEWS(Res.string.live_category_news, "news|nachrichten|nachrichtensender|information|info"),
+    // Words in the languages of the selectable countries (TR, EN, FR, IT, ES, PL, NL, PT) and well-known
+    // stations, so channels without a telling word are sorted too.
+    NEWS(Res.string.live_category_news, "news|nachrichten|nachrichtensender|information|info|infos|haber|haberler|actualités|actualites|notizie|noticias|notícias|wiadomości|wiadomosci|nieuws|" +
+        "n-?tv|welt(?![ -]?doku)|tagesschau|euronews|cnn|bbc news|sky news|cnbc|bloomberg|al jazeera|france ?24|franceinfo|bfm ?tv|lci|rainews|tgcom ?24|" +
+        "habertürk|haberturk|tgrt haber|a haber|trt haber|halk tv|tvn ?24|polsat news"),
     DAZN(Res.string.live_category_dazn, "dazn"),
     MAGENTA(Res.string.live_category_magenta, "magenta[ -]?sport"),
     TENNIS(Res.string.live_category_tennis, "tennis|wimbledon|atp|wta|roland garros"),
@@ -21,14 +25,20 @@ enum class LiveCategory(val label: StringResource, val terms: String) {
     HOCKEY(Res.string.live_category_hockey, "eishockey|ice hockey|nhl"),
     AMERICAN_FOOTBALL(Res.string.live_category_american_football, "american football|nfl"),
     FOOTBALL(Res.string.live_category_football, "fußball|fussball|football|soccer|bundesliga|champions league|premier league|la liga"),
-    SPORTS(Res.string.live_category_sports, "sport|sports|sportkanäle"),
-    MOVIES(Res.string.live_category_movies, "filme?|movies?|kino|cinema|serien|series|sky atlantic"),
-    KIDS(Res.string.live_category_kids, "kinder|kids|cartoons?|children|jugend"),
-    DOCUMENTARY(Res.string.live_category_documentary, "doku|dokus|dokumentation(?:en)?|documentar(?:y|ies)|wissen|sky nature"),
-    MUSIC(Res.string.live_category_music, "musik|music|radio"),
+    SPORTS(Res.string.live_category_sports, "sport|sports|sportkanäle|spor|deportes?|desporto|esportes?|sportowy|sport ?1|eurosport ?[12]?|sportdigital|bein( sports?)?|" +
+        "s sport|tivibu spor|trt spor|a spor|polsat sport|canal\\+ sport|sky sport"),
+    CRIME(Res.string.live_category_crime, "krimi|crime|investigation|polisiye|crimen|policier|giallo|kryminał|kryminal|misdaad|true crime|" +
+        "13th street|rtl crime|sky krimi|sky crime|crime ?\\+ ?investigation|investigation discovery"),
+    MOVIES(Res.string.live_category_movies, "filme?|filmes|films?|movies?|kino|cinema|cinéma|cine|sinema|serien|series|séries|serie|dizi|seriale|" +
+        "sky atlantic|sky cinema|tele ?5|axn|syfy|universal|warner tv|comedy central"),
+    KIDS(Res.string.live_category_kids, "kinder|kids|cartoons?|children|jugend|çocuk|cocuk|enfants|jeunesse|bambini|ragazzi|infantil|niños|ninos|dzieci|bajki|kinderen|jeugd|" +
+        "kika|ki\\.ka|nickelodeon|nick( jr)?|toggo|disney( channel| junior| jr)?|cartoon network|cartoonito|boomerang|baby ?tv|junior|minika|trt çocuk|gulli|tiji|rai yoyo|rai gulp|clan|teletoon"),
+    DOCUMENTARY(Res.string.live_category_documentary, "doku|dokus|dokumentation(?:en)?|documentar(?:y|ies)|documentaire|documentari|documentales|documental|dokument|belgesel|docu|wissen|sky nature|" +
+        "discovery|national geographic|nat ?geo|animal planet|history|dmax|n24 doku|welt doku|spiegel ?tv|love nature|curiosity"),
+    MUSIC(Res.string.live_category_music, "musik|music|radio|müzik|muzik|musique|musica|música|muzyka|muziek|mtv|vh1|viva|deluxe music|kral( pop)?|power ?türk|power ?turk|number ?one|nrj hits|mcm|trace"),
     REGIONAL(Res.string.live_category_regional, "regional|lokal|local"),
     SHOPPING(Res.string.live_category_shopping, "shopping|teleshopping"),
-    RELIGION(Res.string.live_category_religion, "religion|religious|kirche"),
+    RELIGION(Res.string.live_category_religion, "religion|religious|kirche|dini|religione|religión|bibel ?tv|k-tv|ewtn|hope ?tv|gospel|diyanet|god ?tv"),
     SKY(Res.string.live_category_sky, "sky");
 
     val words = Regex("(?:^|[^\\p{L}\\p{N}])(?:$terms)(?=$|[^\\p{L}\\p{N}])", RegexOption.IGNORE_CASE)
@@ -138,7 +148,7 @@ fun describeChannel(channel: StalkerChannel, providerCategory: String?): Channel
 private const val DESCRIPTION_FILE_FORMAT = "channel-descriptions 1"
 
 /** Raise when parseChannelDescription changes its results: saved descriptions are then rebuilt. */
-const val CHANNEL_DESCRIPTION_RULES = "2"
+const val CHANNEL_DESCRIPTION_RULES = "4"
 
 /** Whether descriptions were added since the last export. */
 fun channelDescriptionsChanged(): Boolean = descriptionCacheDirty

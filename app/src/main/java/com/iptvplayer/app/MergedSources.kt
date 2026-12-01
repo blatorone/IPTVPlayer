@@ -11,6 +11,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import com.iptvplayer.shared.data.StalkerChannel
@@ -20,13 +24,50 @@ import com.iptvplayer.shared.ui.SettingRow
 import com.iptvplayer.shared.ui.SettingsDialog
 
 /** One source entry of a merged channel: what is shown, its key, and whether it was matched by hand. */
-internal class MergedEntry(val label: String, val key: String, val manual: Boolean)
+internal class MergedEntry(val label: String, val key: String, val manual: Boolean, val name: String = label)
 
 /** Marks an entry split off as a channel of its own into a chosen category (no entry key starts so). */
 internal const val OWN_IN_CATEGORY = "category:"
 
 /** Where a wrongly merged entry goes: a channel of the same category, or of another one. */
 private enum class EntryMove { SAME, OTHER }
+
+/** "Alle Sender zeigen": one source with its channels as the source lists them. */
+internal class SourceEntries(val source: String, val rows: List<SourceRow>)
+
+/** A channel as the source lists it, the merged channel it is in, and that channel's category. */
+internal class SourceRow(val entry: MergedEntry, val channel: StalkerChannel, val category: String?)
+
+/** How many rows "Alle Sender zeigen" builds at once (the page is not a lazy list). */
+private const val ALL_ROWS_STEP = 300
+
+/** A channel of a source with where it is now (category: channel) in green brackets. */
+@Composable
+private fun AssignedEntryRow(name: String, assigned: String, modifier: Modifier, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    val colors = MaterialTheme.colorScheme
+    androidx.compose.material3.Surface(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+        color = if (focused) colors.surfaceContainerHighest else colors.surfaceContainerHigh,
+        border = if (focused) androidx.compose.foundation.BorderStroke(2.dp, colors.primary) else null
+    ) {
+        Text(
+            androidx.compose.ui.text.buildAnnotatedString {
+                append(name)
+                if (assigned.isNotEmpty()) {
+                    append("  ")
+                    withStyle(androidx.compose.ui.text.SpanStyle(color = androidx.compose.ui.graphics.Color(0xFF4CAF50))) {
+                        append("($assigned)")
+                    }
+                }
+            },
+            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            style = MaterialTheme.typography.bodyLarge
+        )
+    }
+}
 
 /**
  * Einstellungen > Quellen > "Zusammengeführte Quellen", step by step:
@@ -41,9 +82,22 @@ internal fun MergedSourcesPage(
     categories: Map<String, List<StalkerChannel>>,
     entries: (StalkerChannel) -> List<MergedEntry>,
     anchor: (StalkerChannel) -> String?,
+    allEntries: () -> List<SourceEntries>,
     onDismiss: () -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    // "Alle Sender zeigen": every channel of the chosen countries per source, without the merging.
+    var showAll by remember { mutableStateOf(false) }
+    var fromAll by remember { mutableStateOf(false) }
+    var allSearch by remember { mutableStateOf("") }
+    var allLimit by remember { mutableStateOf(ALL_ROWS_STEP) }
+    var lastAll by remember { mutableStateOf<String?>(null) }
+    var newCategory by remember { mutableStateOf(false) }
+    // Several channels chosen in "Alle Sender zeigen" are assigned together.
+    var picking by remember { mutableStateOf(false) }
+    val picked = remember { androidx.compose.runtime.mutableStateListOf<SourceRow>() }
+    // A new channel of its own is being named; the value is where it goes ("" = its category).
+    var naming by remember { mutableStateOf<String?>(null) }
     var category by remember { mutableStateOf<String?>(null) }
     var channel by remember { mutableStateOf<StalkerChannel?>(null) }
     var entry by remember { mutableStateOf<MergedEntry?>(null) }
@@ -65,26 +119,41 @@ internal fun MergedSourcesPage(
         when {
             target != null -> target = null
             moving != null -> moving = null
+            naming != null -> naming = null
+            newCategory -> newCategory = false
             pickCategory != null -> pickCategory = null
             entryMove != null -> entryMove = null
+            entry != null && fromAll -> {
+                // Opened from "Alle Sender zeigen": back to that list.
+                entry = null
+                channel = null
+                category = null
+                fromAll = false
+            }
             entry != null -> entry = null
             channel != null -> channel = null
             category != null -> category = null
+            picking -> {
+                picking = false
+                picked.clear()
+            }
+            showAll -> showAll = false
             else -> onDismiss()
         }
     }
     // Back goes one step at a time, then out of the page.
-    androidx.activity.compose.BackHandler(enabled = category != null || moving != null) { back() }
+    androidx.activity.compose.BackHandler(enabled = category != null || moving != null || showAll) { back() }
     val title = when {
         moving != null -> ChannelEdits.label(moving!!)
-        entry != null -> entry!!.label
+        entry != null -> if (picked.size > 1) stringResource(R.string.merged_picked_title, picked.size) else entry!!.label
+        showAll -> stringResource(R.string.merged_show_all)
         channel != null -> ChannelEdits.label(channel!!)
         category != null -> ChannelEdits.categoryLabel(category!!, category!!)
         else -> stringResource(R.string.merged_sources_title)
     }
     // The row that gets the focus on each step (not "Zurück", not the search).
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
-    androidx.compose.runtime.LaunchedEffect(category, channel, entry, entryMove, pickCategory, moving, target) {
+    androidx.compose.runtime.LaunchedEffect(category, channel, entry, entryMove, pickCategory, moving, target, showAll, newCategory, naming, picking) {
         androidx.compose.runtime.withFrameNanos { }
         runCatching { focus.requestFocus() }
     }
@@ -94,9 +163,19 @@ internal fun MergedSourcesPage(
         entryTarget = null
         pickCategory = null
         entryMove = null
+        newCategory = false
+        naming = null
+        picked.clear()
+        picking = false
         entry = null
         channel = null
+        if (fromAll) {
+            category = null
+            fromAll = false
+        }
     }
+    // The entries an action applies to: the chosen ones, else the one entry.
+    fun acting(): List<String> = picked.map { it.entry.key }.ifEmpty { listOfNotNull(entry?.key) }
     val ownCategories = categories.filterKeys { it != ChannelEdits.favoritesCategory }
     SettingsDialog(title, back) {
         val movingChannel = moving
@@ -120,6 +199,24 @@ internal fun MergedSourcesPage(
                     SettingRow(ChannelEdits.categoryLabel(name, name), Modifier.focusHere(index == 0)) { target = name }
                 }
             }
+            shownEntry != null && naming != null -> {
+                // The new channel's name (the cleaned name of the first entry, can be changed); the other
+                // chosen entries join it.
+                NamePage(shownEntry.name, stringResource(R.string.merged_channel_name), focus, onReset = null) { name ->
+                    val keys = acting()
+                    ChannelEdits.setVariantHome(keys.first(), naming!!)
+                    keys.drop(1).forEach { ChannelEdits.setVariantHome(it, keys.first()) }
+                    ChannelEdits.setVariantName(keys.first(), name.takeIf { it.trim() != shownEntry.name })
+                    entryDone()
+                }
+            }
+            shownEntry != null && newCategory -> {
+                // A new category with this entry as a channel of its own in it.
+                NamePage("", stringResource(R.string.new_category_name), focus, onReset = null) { name ->
+                    ChannelEdits.addCategory(name)?.let { naming = OWN_IN_CATEGORY + it }
+                    newCategory = false
+                }
+            }
             shownEntry != null && move == EntryMove.OTHER && pickCategory == null -> {
                 // Another category: the categories with their channel count, like at the start.
                 Text(stringResource(R.string.merged_move_choose_category), style = MaterialTheme.typography.bodySmall)
@@ -137,7 +234,7 @@ internal fun MergedSourcesPage(
                 Text(stringResource(R.string.merged_variant_choose, shownEntry.label), style = MaterialTheme.typography.bodySmall)
                 val from = if (move == EntryMove.SAME) shownCategory else pickCategory
                 val choices = categories[from].orEmpty().filter { it != shownChannel }
-                if (move == EntryMove.OTHER && from != null) SettingRow(stringResource(R.string.merged_variant_own_here)) { ownInto = from }
+                if (move == EntryMove.OTHER && from != null) SettingRow(stringResource(R.string.merged_variant_own_here)) { naming = OWN_IN_CATEGORY + from }
                 JumpChannelList(choices, lastPick?.takeIf { it in choices } ?: choices.firstOrNull(), focus) {
                     lastPick = it
                     entryTarget = it
@@ -147,9 +244,10 @@ internal fun MergedSourcesPage(
                 val options = listOfNotNull(
                     stringResource(R.string.merged_variant_same) to { lastPick = null; entryMove = EntryMove.SAME },
                     stringResource(R.string.merged_variant_other) to { entryMove = EntryMove.OTHER },
-                    stringResource(R.string.merged_variant_own) to { ChannelEdits.setVariantHome(shownEntry.key, ""); entryDone() },
-                    if (shownEntry.manual) stringResource(R.string.merged_variant_auto) to {
-                        ChannelEdits.setVariantHome(shownEntry.key, null); entryDone()
+                    stringResource(R.string.merged_variant_new_category) to { newCategory = true },
+                    stringResource(R.string.merged_variant_own) to { naming = "" },
+                    if (shownEntry.manual || picked.any { it.entry.manual }) stringResource(R.string.merged_variant_auto) to {
+                        acting().forEach { ChannelEdits.setVariantHome(it, null) }; entryDone()
                     } else null
                 )
                 options.forEachIndexed { index, (label, action) ->
@@ -158,6 +256,61 @@ internal fun MergedSourcesPage(
                         action()
                     }
                 }
+            }
+            showAll -> {
+                // Every channel as its source lists it (only the chosen countries), per source; in green
+                // where it is now. The search filters here.
+                Text(stringResource(R.string.merged_all_hint), style = MaterialTheme.typography.bodySmall)
+                TvTyping(Modifier.fillMaxWidth()) {
+                    androidx.compose.material3.OutlinedTextField(
+                        value = allSearch, onValueChange = { allSearch = it; allLimit = ALL_ROWS_STEP }, singleLine = true,
+                        label = { Text(stringResource(R.string.merged_search_filter)) },
+                        keyboardActions = androidx.compose.foundation.text.KeyboardActions { finish() },
+                        modifier = fieldModifier
+                    )
+                }
+                if (!picking) SettingRow(stringResource(R.string.merged_pick_several)) { picking = true } else {
+                    SettingRow(stringResource(R.string.merged_pick_assign, picked.size), enabled = picked.isNotEmpty()) {
+                        val first = picked.first()
+                        lastOption = 0
+                        fromAll = true
+                        category = first.category
+                        channel = first.channel
+                        entry = first.entry
+                    }
+                    SettingRow(stringResource(R.string.merged_pick_cancel)) { picking = false; picked.clear() }
+                }
+                val sources = remember(categories, ChannelEdits.variantHomes) { allEntries() }
+                val shown = sources.map { source ->
+                    source.source to source.rows.filter { allSearch.isBlank() || com.iptvplayer.shared.matchesSearch(it.entry.label, allSearch) }
+                }.filter { it.second.isNotEmpty() }
+                val total = shown.sumOf { it.second.size }
+                val focused = shown.flatMap { it.second }.firstOrNull { it.entry.key == lastAll }?.entry?.key
+                    ?: shown.firstOrNull()?.second?.firstOrNull()?.entry?.key
+                var budget = allLimit
+                for ((source, rows) in shown) {
+                    if (budget <= 0) break
+                    Text(source, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
+                    rows.take(budget).forEach { row ->
+                        val assigned = row.category?.let { ChannelEdits.categoryLabel(it, it) + ": " }.orEmpty() + ChannelEdits.label(row.channel)
+                        val chosen = picking && picked.any { it.entry.key == row.entry.key }
+                        AssignedEntryRow((if (chosen) "✓ " else "") + row.entry.label, assigned, Modifier.focusHere(row.entry.key == focused)) {
+                            lastAll = row.entry.key
+                            if (picking) {
+                                if (chosen) picked.removeAll { it.entry.key == row.entry.key } else picked += row
+                                return@AssignedEntryRow
+                            }
+                            lastOption = 0
+                            fromAll = true
+                            category = row.category
+                            channel = row.channel
+                            entry = row.entry
+                        }
+                    }
+                    budget -= rows.size
+                }
+                if (total > allLimit) SettingRow(stringResource(R.string.merged_more, total - allLimit)) { allLimit += ALL_ROWS_STEP }
             }
             shownChannel != null -> {
                 Text(stringResource(R.string.merged_variant_hint), style = MaterialTheme.typography.bodySmall)
@@ -183,6 +336,7 @@ internal fun MergedSourcesPage(
             }
             else -> {
                 Text(stringResource(R.string.merged_sources_hint), style = MaterialTheme.typography.bodySmall)
+                SettingRow(stringResource(R.string.merged_show_all)) { showAll = true }
                 val focused = lastCategory?.takeIf { it in categories } ?: categories.keys.firstOrNull()
                 categories.forEach { (name, items) ->
                     SettingRow("${ChannelEdits.categoryLabel(name, name)}: ${items.size}", Modifier.focusHere(name == focused)) {
@@ -199,10 +353,10 @@ internal fun MergedSourcesPage(
         if (pickedEntry == null) return@let
         AlertDialog(
             onDismissRequest = { entryTarget = null },
-            text = { Text(stringResource(R.string.merged_variant_confirm, pickedEntry.label, ChannelEdits.label(into))) },
+            text = { Text(stringResource(R.string.merged_variant_confirm, if (picked.size > 1) stringResource(R.string.merged_picked_title, picked.size) else pickedEntry.label, ChannelEdits.label(into))) },
             confirmButton = {
                 TextButton(onClick = {
-                    anchor(into)?.let { ChannelEdits.setVariantHome(pickedEntry.key, it) }
+                    anchor(into)?.let { target -> acting().forEach { ChannelEdits.setVariantHome(it, target) } }
                     entryDone()
                 }) { Text(stringResource(R.string.merged_move_yes)) }
             },
@@ -362,3 +516,28 @@ internal fun arrangeLiveCategories(
         liveGroups.getValue(it).description.country in countries
     }, showHidden)
 }.filter { (name, items) -> items.isNotEmpty() || name in ChannelEdits.customCategories || name == ChannelEdits.favoritesCategory }
+
+/**
+ * "Alle Sender zeigen": every entry of the merged list (only the chosen countries are in it) per source,
+ * as the source names it, with the merged channel it is in and that channel's category.
+ */
+internal fun mergedSourceEntries(
+    liveGroups: Map<StalkerChannel, com.iptvplayer.shared.data.LiveChannelGroup>,
+    categories: Map<String, List<StalkerChannel>>,
+    sourceName: (com.iptvplayer.shared.data.SavedPortal) -> String
+): List<SourceEntries> {
+    val homeOf = HashMap<StalkerChannel, String>()
+    categories.forEach { (category, channels) ->
+        if (category != ChannelEdits.favoritesCategory) channels.forEach { homeOf.putIfAbsent(it, category) }
+    }
+    val bySource = LinkedHashMap<String, Pair<com.iptvplayer.shared.data.SavedPortal, MutableList<SourceRow>>>()
+    liveGroups.forEach { (channel, group) ->
+        group.variants.forEach { variant ->
+            val source = variant.item.source
+            val key = com.iptvplayer.shared.data.variantKey(variant)
+            bySource.getOrPut(source.identity) { source to mutableListOf() }.second +=
+                SourceRow(MergedEntry(variant.item.value.name, key, key in ChannelEdits.variantHomes, variant.description.name), channel, homeOf[channel])
+        }
+    }
+    return bySource.values.map { (source, rows) -> SourceEntries(sourceName(source), rows) }
+}

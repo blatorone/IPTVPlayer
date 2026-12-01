@@ -423,6 +423,13 @@
     <string name="season_watched_status">Staffelstatus</string>
     <string name="mark_watched">Als gesehen markieren</string>
     <string name="mark_unwatched">Als ungesehen markieren</string>
+    <string name="earlier_episodes_title">Frühere Folgen auch?</string>
+    <string name="earlier_episodes_only">Nur diese Folge</string>
+    <string name="earlier_episodes_all">Auch alle davor</string>
+    <plurals name="earlier_episodes_text">
+        <item quantity="one">%1$d frühere Folge ist noch nicht als gesehen markiert. Soll sie auch als gesehen gelten?</item>
+        <item quantity="other">%1$d frühere Folgen sind noch nicht als gesehen markiert. Sollen sie auch als gesehen gelten?</item>
+    </plurals>
     <string name="trakt_manual_history_description">Bei verbundenem Trakt-Konto wird die Auswahl auch dort übernommen. „Ungesehen“ entfernt die Wiedergaben der ausgewählten Titel oder Folgen aus dem Trakt-Verlauf.</string>
     <string name="trakt_manual_history_added">Als gesehen an Trakt übertragen.</string>
     <string name="trakt_manual_history_removed">Aus dem Trakt-Verlauf entfernt.</string>
@@ -1127,6 +1134,16 @@
     <string name="merged_search_channel">Sender suchen (springt zum Sender)</string>
     <string name="merged_variant_own_here">Als eigenen Sender in diese Kategorie</string>
     <string name="merged_variant_own_confirm">„%1$s“ wirklich als eigenen Sender nach „%2$s“ verschieben?</string>
+    <string name="merged_channel_name">Name des Senders</string>
+    <string name="merged_pick_several">Mehrere auswählen</string>
+    <string name="merged_pick_assign">Ausgewählte zuordnen (%1$d)</string>
+    <string name="merged_pick_cancel">Auswahl beenden</string>
+    <string name="merged_picked_title">%1$d Sender</string>
+    <string name="merged_show_all">Alle Sender zeigen</string>
+    <string name="merged_all_hint">Alle Sender der gewählten Länder so, wie sie in der Quelle heißen. In Grün: wo sie gerade eingeordnet sind (Kategorie: Sender). Einen Sender wählen, um ihn neu zuzuordnen.</string>
+    <string name="merged_search_filter">Sender suchen</string>
+    <string name="merged_more">Weitere anzeigen (%1$d)</string>
+    <string name="merged_variant_new_category">In neue Kategorie (als eigener Sender)</string>
     <string name="merged_variant_own">Als eigenen Sender führen</string>
     <string name="merged_variant_auto">Automatische Zuordnung wiederherstellen</string>
     <string name="merged_variant_manual">(von Hand zugeordnet)</string>

@@ -48,6 +48,13 @@ class VariantHomesTest {
             listOf(listOf("DE: Das Erste"), listOf("DE: Das Erste HD"), listOf("DE: ZDF")),
             names(applyVariantHomes(groups, mapOf(wrong to "category:Sport")))
         )
+        // Several entries form a new channel together: the first on its own, the next one joins it.
+        val first = variantKey(entry(groups, "DE: Das Erste"))
+        assertEquals(
+            listOf(listOf("DE: Das Erste HD", "DE: Das Erste"), listOf("DE: ZDF")),
+            names(applyVariantHomes(groups, mapOf(wrong to "category:Sport", first to wrong))).map { it.sortedDescending() }
+                .sortedBy { it.first() }
+        )
         // Nothing set: the same groups.
         assertSame(groups, applyVariantHomes(groups, emptyMap()))
     }

@@ -764,6 +764,10 @@ private class PlayerHomeFlags {
     /** "EPG beim Start aktualisieren" ran once in this app start (it loads anew, not from the cache). */
     var epgStartupForced = false
     var watchStatusAction by mutableStateOf<((Boolean) -> Unit)?>(null)
+    // An episode marked as watched while earlier ones are not: only this one or all before as well?
+    var earlierEpisodes by mutableStateOf<EarlierEpisodesAsk?>(null)
+    // Live-TV, films or series opened last: Back from the search (or another page) returns there.
+    var lastContent: Destination = Destination.LIVE
     var fullscreenOverlayContent by mutableStateOf(GuidePanel.CHANNELS)
     var guideProgramme by mutableStateOf<Pair<StalkerChannel, PortalProgramme>?>(null)
     var metadataSettingsOpen by mutableStateOf<Boolean>(false)
@@ -2169,8 +2173,9 @@ private fun PlayerHome(
     var liveGroups: Map<StalkerChannel, LiveChannelGroup> by remember {
         mutableStateOf(emptyMap())
     }
-    LaunchedEffect(sourcesForBrowsing, combine, mergePortalChannels, countries, ChannelEdits.variantHomes) {
+    LaunchedEffect(sourcesForBrowsing, combine, mergePortalChannels, countries, ChannelEdits.variantHomes, ChannelEdits.variantNames) {
         val variantHomes = ChannelEdits.variantHomes
+        val variantNames = ChannelEdits.variantNames
         // Large portals can contain thousands of channels. Grouping and normalizing
         // them on Compose's main dispatcher made cold start and remote navigation
         // feel frozen even though the source data had already been restored locally.
@@ -2202,9 +2207,11 @@ private fun PlayerHome(
             displayChannels.keys.retainAll(originals)
             liveGroups = groups.associateBy { group ->
                 val original = group.variants.first().item.value
-                if (!combine && !mergePortalChannels) original else displayChannels.getOrPut(original) {
+                // A channel formed by hand can carry its own name ("Zusammengeführte Quellen").
+                val name = variantNames[com.iptvplayer.shared.data.variantKey(group.variants.first())] ?: group.description.name
+                if (!combine && !mergePortalChannels) original else displayChannels[original]?.takeIf { it.name == name } ?: displayChannels.getOrPut(original.also { displayChannels.remove(it) }) {
                     StalkerChannel(
-                        group.description.name, original.command, original.genreId, original.genreName,
+                        name, original.command, original.genreId, original.genreName,
                         original.id, original.logo, original.direct, original.epgIdentity, original.number
                     )
                 }
@@ -4255,25 +4262,7 @@ private fun PlayerHome(
         }
     }
 
-    ui.watchStatusAction?.let { update ->
-        AlertDialog(
-            onDismissRequest = { ui.watchStatusAction = null },
-            title = { Text(stringResource(R.string.watched_status)) },
-            text = if (traktSession != null) {
-                { Text(stringResource(R.string.trakt_manual_history_description)) }
-            } else null,
-            confirmButton = {
-                MaterialTextButton(enabled = !ui.sendingWatchStatus && !ui.traktBusy, onClick = { update(true); ui.watchStatusAction = null }) {
-                    Text(stringResource(R.string.mark_watched))
-                }
-            },
-            dismissButton = {
-                MaterialTextButton(enabled = !ui.sendingWatchStatus && !ui.traktBusy, onClick = { update(false); ui.watchStatusAction = null }) {
-                    Text(stringResource(R.string.mark_unwatched))
-                }
-            }
-        )
-    }
+    WatchStatusDialogs(ui, traktSession != null)
 
     /** Age rating from TMDB (FSK) or Trakt; cached per title for this session. */
     suspend fun titleAge(section: PortalSection, title: PortalTitle): Int? {
@@ -6031,6 +6020,7 @@ private fun PlayerHome(
             return
         }
         lastFocused = start
+        if (start == Destination.LIVE || start == Destination.MOVIES || start == Destination.SERIES) ui.lastContent = start
         guidePanel = GuidePanel.GRID
         lastBack = 0L
         if (start == Destination.LIVE) restoreGuideEntryFocus()
@@ -6123,7 +6113,16 @@ private fun PlayerHome(
         // left an empty, black area. Back asks whether to close the app, like on Live-TV (it went to
         // Live-TV before, which was unexpected).
         else if (selected == Destination.MOVIES || selected == Destination.SERIES) requestAppExit()
-        else openMainMenu()
+        else {
+            // Search and other pages: back to Live-TV, films or series, whichever was open last (the old side
+            // menu is gone).
+            val back = ui.lastContent.takeIf { it in visibleDestinations } ?: Destination.LIVE
+            guidePanel = GuidePanel.GRID
+            lastFocused = back
+            if (back == Destination.MOVIES || back == Destination.SERIES) pendingVodCategory = back
+            selected = back
+            if (back == Destination.LIVE) restoreGuideEntryFocus()
+        }
     }
     ui.portalCategoriesFor?.let { source ->
         PortalCategoriesDialog(
@@ -8657,11 +8656,11 @@ private fun PlayerHome(
             liveGroups[channel]?.variants.orEmpty().map { variant ->
                 val country = variant.description.country.takeIf { it != UNKNOWN_COUNTRY }?.uppercase() ?: "?"
                 val key = com.iptvplayer.shared.data.variantKey(variant)
-                MergedEntry("${portalName(variant.item.source)} · ${variant.item.value.name} · $country", key, key in ChannelEdits.variantHomes)
+                MergedEntry("${portalName(variant.item.source)} · ${variant.item.value.name} · $country", key, key in ChannelEdits.variantHomes, variant.description.name)
             }
         }, anchor = { channel ->
             liveGroups[channel]?.variants?.firstOrNull()?.let { com.iptvplayer.shared.data.variantKey(it) }
-        }) { ui.mergedSourcesOpen = false }
+        }, allEntries = { mergedSourceEntries(liveGroups, allLiveCategories, ::portalName) }) { ui.mergedSourcesOpen = false }
     }
     val epgSettingsPage: @Composable () -> Unit = {
         SettingsDialog(stringResource(R.string.epg_settings), { ui.epgSettingsOpen = false }) {
@@ -8907,6 +8906,7 @@ private fun PlayerHome(
                                 guidePanel = GuidePanel.GRID
                                 if (item == Destination.LIVE) restoreGuideEntryFocus()
                                 pendingVodCategory = item.takeIf { it == Destination.MOVIES || it == Destination.SERIES }
+                                if (item == Destination.LIVE || item == Destination.MOVIES || item == Destination.SERIES) ui.lastContent = item
                                 selected = item
                             }
                         }
@@ -8961,6 +8961,7 @@ private fun PlayerHome(
                                         pendingVodCategory = item.takeIf {
                                             it == Destination.MOVIES || it == Destination.SERIES
                                         }
+                                        if (item == Destination.LIVE || item == Destination.MOVIES || item == Destination.SERIES) ui.lastContent = item
                                         selected = item
                                     }
                                 }
@@ -10156,7 +10157,22 @@ private fun PlayerHome(
                                         }
                                     },
                                     onEpisodeWatchStatus = { season, episode ->
-                                        ui.watchStatusAction = { watched -> setWatched(section, title, listOf(season to episode), watched) }
+                                        ui.watchStatusAction = { watched ->
+                                            // Watched: earlier episodes (also of earlier seasons) not watched yet are offered too.
+                                            val watchedKeys = trackedSeries(title)?.watchedEpisodes.orEmpty()
+                                            val earlier = if (!watched) emptyList() else seasons.orEmpty()
+                                                .filter { s -> s.number.let { n -> n != null && n >= 1 && n < (season.number ?: 0) } }.flatMap { s -> s.episodes.map { s to it } } +
+                                                season.episodes.takeWhile { it != episode }.map { season to it }
+                                            val open = earlier.filterNot { (s, e) ->
+                                                isPlaybackCompleted(titleSelection(section, e, s).progressKey, seriesEpisodeKey(s, e) in watchedKeys)
+                                            }
+                                            if (open.isEmpty()) setWatched(section, title, listOf(season to episode), watched)
+                                            else ui.earlierEpisodes = EarlierEpisodesAsk(
+                                                open.size,
+                                                onlyThis = { setWatched(section, title, listOf(season to episode), true) },
+                                                withEarlier = { setWatched(section, title, open + (season to episode), true) }
+                                            )
+                                        }
                                     },
                                     episodeProgress = { season, episode ->
                                         val key = titleSelection(section, episode, season).progressKey
@@ -12464,4 +12480,37 @@ private fun <T : Enum<T>> ChoiceRow(label: String, options: List<T>, current: T,
             )
         }
     }
+}
+
+/** Remembers Live-TV, films or series whenever one of them is opened (kept out of PlayerHome for its size). */
+@Composable
+private fun TrackLastContent(selected: Destination?, onContent: (Destination) -> Unit) {
+    LaunchedEffect(selected) {
+        if (selected == Destination.LIVE || selected == Destination.MOVIES || selected == Destination.SERIES) onContent(selected)
+    }
+}
+
+/** "Gesehen-Status" of a title, season or episode, and the question about earlier episodes (outside PlayerHome for its size). */
+@Composable
+private fun WatchStatusDialogs(ui: PlayerHomeFlags, traktConnected: Boolean) {
+    ui.earlierEpisodes?.let { ask -> EarlierEpisodesDialog(ask) { ui.earlierEpisodes = null } }
+    val update = ui.watchStatusAction ?: return
+    val enabled = !ui.sendingWatchStatus && !ui.traktBusy
+    AlertDialog(
+        onDismissRequest = { ui.watchStatusAction = null },
+        title = { Text(stringResource(R.string.watched_status)) },
+        text = if (traktConnected) {
+            { Text(stringResource(R.string.trakt_manual_history_description)) }
+        } else null,
+        confirmButton = {
+            MaterialTextButton(enabled = enabled, onClick = { update(true); ui.watchStatusAction = null }) {
+                Text(stringResource(R.string.mark_watched))
+            }
+        },
+        dismissButton = {
+            MaterialTextButton(enabled = enabled, onClick = { update(false); ui.watchStatusAction = null }) {
+                Text(stringResource(R.string.mark_unwatched))
+            }
+        }
+    )
 }

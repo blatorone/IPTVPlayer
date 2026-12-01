@@ -20,8 +20,8 @@ android {
         applicationId = "com.iptvplayer.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 187
-        versionName = "2.0.6"
+        versionCode = 188
+        versionName = "2.0.7-beta.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

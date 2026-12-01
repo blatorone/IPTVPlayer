@@ -45,6 +45,17 @@ object ChannelEdits {
     var variantHomes by mutableStateOf<Map<String, String>>(emptyMap())
         private set
 
+    /** Own names of channels formed by hand, by the key of their first entry. */
+    var variantNames by mutableStateOf<Map<String, String>>(emptyMap())
+        private set
+
+    /** The name of the channel whose first entry is [entry]; null or blank: the name the source gives. */
+    fun setVariantName(entry: String, name: String?) {
+        val value = name?.trim()?.takeIf { it.isNotEmpty() }
+        variantNames = if (value == null) variantNames - entry else variantNames + (entry to value)
+        prefs?.edit { putString("variant_names", JSONObject(variantNames).toString()) }
+    }
+
     /** [entry] into the channel of [target] ("" = on its own); null restores the automatic match. */
     fun setVariantHome(entry: String, target: String?) {
         variantHomes = if (target == null) variantHomes - entry else variantHomes + (entry to target)
@@ -90,6 +101,7 @@ object ChannelEdits {
         categoryNames = readMap(store, "category_renames")
         channelHomes = readMap(store, "channel_homes")
         variantHomes = readMap(store, "variant_homes")
+        variantNames = readMap(store, "variant_names")
         favorites = readList(store, "channel_favorites")
         favoritesCategory = store.getString("favorites_category", null)
         customCategories = runCatching {

@@ -423,6 +423,13 @@
     <string name="season_watched_status">Season status</string>
     <string name="mark_watched">Mark as watched</string>
     <string name="mark_unwatched">Mark as unwatched</string>
+    <string name="earlier_episodes_title">Earlier episodes too?</string>
+    <string name="earlier_episodes_only">Only this episode</string>
+    <string name="earlier_episodes_all">All before as well</string>
+    <plurals name="earlier_episodes_text">
+        <item quantity="one">%1$d earlier episode is not marked as watched yet. Mark it as watched too?</item>
+        <item quantity="other">%1$d earlier episodes are not marked as watched yet. Mark them as watched too?</item>
+    </plurals>
     <string name="trakt_manual_history_description">If a Trakt account is connected, your selection is applied there too. “Unwatched” removes the plays of the selected titles or episodes from your Trakt history.</string>
     <string name="trakt_manual_history_added">Sent to Trakt as watched.</string>
     <string name="trakt_manual_history_removed">Removed from Trakt history.</string>
@@ -1086,6 +1093,16 @@
     <string name="merged_search_channel">Search channel (jumps to it)</string>
     <string name="merged_variant_own_here">As a channel of its own in this category</string>
     <string name="merged_variant_own_confirm">Really move “%1$s” as a channel of its own to “%2$s”?</string>
+    <string name="merged_channel_name">Name of the channel</string>
+    <string name="merged_pick_several">Choose several</string>
+    <string name="merged_pick_assign">Assign chosen (%1$d)</string>
+    <string name="merged_pick_cancel">End choosing</string>
+    <string name="merged_picked_title">%1$d channels</string>
+    <string name="merged_show_all">Show all channels</string>
+    <string name="merged_all_hint">All channels of the chosen countries as their source names them. In green: where they are now (category: channel). Choose a channel to assign it anew.</string>
+    <string name="merged_search_filter">Search channels</string>
+    <string name="merged_more">Show more (%1$d)</string>
+    <string name="merged_variant_new_category">Into a new category (as a channel of its own)</string>
     <string name="merged_variant_own">Keep as a channel of its own</string>
     <string name="merged_variant_auto">Restore the automatic match</string>
     <string name="merged_variant_manual">(matched by hand)</string>

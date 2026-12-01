@@ -31,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.FileProvider
@@ -289,29 +290,43 @@ internal fun rememberAppUpdates(): AppUpdateUi {
         }
     }
     release?.takeIf { dialogOpen }?.let { available ->
+        // The focus starts on "Herunterladen"; left is "Abbrechen"; Up from either goes into the notes, which
+        // scroll with Up/Down; Down at their end returns to "Herunterladen".
+        val notesFocus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+        val installFocus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+        val cancelFocus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
         AlertDialog(
             onDismissRequest = { if (!busy) dialogOpen = false },
             title = { Text(stringResource(R.string.update_available, available.tag) + if (available.beta) " (Beta)" else "") },
             text = {
-                // The notes scroll with the remote: Up from the button leads into them.
                 Column {
                     RemoteScrollText(
                         available.notes.ifBlank { stringResource(R.string.update_confirm_hint) },
-                        Modifier.weight(1f, fill = false).heightIn(max = 340.dp)
+                        Modifier.weight(1f, fill = false).heightIn(max = 340.dp),
+                        focus = notesFocus,
+                        onEnd = { if (!busy) runCatching { installFocus.requestFocus() } }
                     )
                     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                     result?.let { Text(if (it == R.string.update_rate_limited) stringResource(it, rateLimitMinutes) else stringResource(it)) }
                 }
             },
             confirmButton = {
-                val installFocus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
                 if (!busy) {
-                    MenuButton(stringResource(R.string.update_install), Modifier.focusRequester(installFocus)) { install(available) }
-                    LaunchedEffect(Unit) { runCatching { installFocus.requestFocus() } }
+                    MenuButton(
+                        stringResource(R.string.update_install),
+                        Modifier.focusRequester(installFocus).focusProperties { up = notesFocus; left = cancelFocus }
+                    ) { install(available) }
+                    LaunchedEffect(Unit) {
+                        androidx.compose.runtime.withFrameNanos { }
+                        runCatching { installFocus.requestFocus() }
+                    }
                 }
             },
             dismissButton = {
-                if (!busy) MenuButton(stringResource(android.R.string.cancel), Modifier) { dialogOpen = false }
+                if (!busy) MenuButton(
+                    stringResource(android.R.string.cancel),
+                    Modifier.focusRequester(cancelFocus).focusProperties { up = notesFocus; right = installFocus }
+                ) { dialogOpen = false }
             }
         )
     }

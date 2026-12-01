@@ -1,5 +1,17 @@
 # Änderungen
 
+## 2.0.7
+
+- „Alle Sender zeigen“: „Mehrere auswählen“ – Sender abhaken (✓) und mit „Ausgewählte zuordnen“ gemeinsam einem Sender zuordnen oder zusammen als neuen eigenen Sender anlegen.
+- Eigener Sender: Beim Anlegen (in der bisherigen, einer anderen oder einer neuen Kategorie) wird nach dem Namen gefragt – vorausgefüllt, frei änderbar.
+- Sendernamen mit ausgeschriebenem Land davor („Germany: ProSieben“, „DEUTSCHLAND - ZDF“) werden jetzt wie „DE: ProSieben“ erkannt und mit den gleichen Sendern zusammengeführt (vorher blieb das Land im Namen stehen).
+- Serien: Wird eine Folge als gesehen markiert und davor (auch in früheren Staffeln) sind noch ungesehene Folgen, fragt die App „Nur diese Folge“ oder „Auch alle davor“. Als ungesehen markieren bleibt ohne Rückfrage bei der einzelnen Folge.
+- Zurück in der Suche führt zur zuletzt geöffneten Seite (Live-TV, Filme oder Serien) statt ins alte Seitenmenü.
+- Update-Fenster: Der Fokus steht auf „Herunterladen“, links ist „Abbrechen“. Mit Hoch geht es in den Changelog, der sich mit Hoch/Runter lesen lässt; am Ende führt Runter zurück auf „Herunterladen“.
+- „Zusammengeführte Quellen“ → „Alle Sender zeigen“: alle Sender der gewählten Länder so, wie sie in der Quelle heißen, nach Quelle geordnet; in Grün dahinter, wo sie gerade eingeordnet sind (Kategorie: Sender). Die Suche filtert. Einen Sender wählen öffnet dieselben Möglichkeiten wie beim Zuordnen.
+- Zuordnen eines Eintrags: neu „In neue Kategorie (als eigener Sender)“ – Name eingeben, die Kategorie wird angelegt und der Eintrag kommt als eigener Sender hinein.
+- Handy-Seite: Die MAC-Adresse steht in einer Zeile (Präfix aus der Liste oder eigener, dann die Gerätestellen); die Doppelpunkte kommen beim Tippen von selbst. Die Startauswahl nach dem QR-Code ist neu gestaltet, und vor dem Verbinden nutzt die Seite die Farben der App. Beispiele in den Feldern verschwinden beim Antippen.
+
 ## 2.0.6
 
 - „Zusammengeführte Quellen“ → „In eine andere Kategorie verschieben“: Über der Senderliste der gewählten Kategorie steht „Als eigenen Sender in diese Kategorie“ – der Eintrag wird abgetrennt und kommt als eigener Sender dorthin (nach Rückfrage).

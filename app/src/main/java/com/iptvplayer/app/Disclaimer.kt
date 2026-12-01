@@ -119,7 +119,11 @@ internal fun DisclaimerText(modifier: Modifier = Modifier, focus: FocusRequester
 
 /** Longer text that the remote can scroll: Down/Up scroll while there is more, then move on. */
 @Composable
-internal fun RemoteScrollText(text: String, modifier: Modifier = Modifier, focus: FocusRequester = remember { FocusRequester() }) {
+internal fun RemoteScrollText(
+    text: String, modifier: Modifier = Modifier, focus: FocusRequester = remember { FocusRequester() },
+    /** Down at the end of the text (e.g. back to the button below); null: the focus search decides. */
+    onEnd: (() -> Unit)? = null
+) {
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     var focused by remember { mutableStateOf(false) }
@@ -140,6 +144,7 @@ internal fun RemoteScrollText(text: String, modifier: Modifier = Modifier, focus
                 when {
                     event.key == Key.DirectionDown && scroll.canScrollForward -> { scope.launch { scroll.animateScrollBy(step) }; true }
                     event.key == Key.DirectionUp && scroll.canScrollBackward -> { scope.launch { scroll.animateScrollBy(-step) }; true }
+                    event.key == Key.DirectionDown && onEnd != null -> { onEnd(); true }
                     else -> false
                 }
             }

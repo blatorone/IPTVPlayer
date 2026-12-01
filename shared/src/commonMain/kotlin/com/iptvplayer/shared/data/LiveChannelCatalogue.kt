@@ -73,6 +73,8 @@ private val separatorSegments = Regex("\\s*[|¦┃│]\\s*")
 private val leftMarker = Regex("^\\s*(?:[\\[({<【]([^\\])}>】]+)[\\])}>】]|[|¦┃│]\\s*([^|¦┃│]+?)\\s*[|¦┃│])\\s*")
 private val rightMarker = Regex("\\s*[\\[({<【]([^\\])}>】]+)[\\])}>】]\\s*$")
 private val leadingCode = Regex("^([A-Za-z]{2,3})(?:\\s*[-_:·/]+\\s*|\\s+)(?=\\S)")
+// A country written out before the name ("Germany: ProSieben", "DEUTSCHLAND - ZDF"); needs a separator mark.
+private val leadingCountryWord = Regex("^(\\p{L}{4,}(?: \\p{L}{2,})?)\\s*[-_:·/]+\\s*(?=\\S)")
 /**
  * A flag emoji at the start (two regional indicators, U+1F1E6..U+1F1FF) with the spaces around it:
  * the text up to its end, or null. Written by hand: iOS cannot read the regex form `\x{1F1E6}`.
@@ -136,7 +138,7 @@ fun describeChannel(channel: StalkerChannel, providerCategory: String?): Channel
 private const val DESCRIPTION_FILE_FORMAT = "channel-descriptions 1"
 
 /** Raise when parseChannelDescription changes its results: saved descriptions are then rebuilt. */
-const val CHANNEL_DESCRIPTION_RULES = "1"
+const val CHANNEL_DESCRIPTION_RULES = "2"
 
 /** Whether descriptions were added since the last export. */
 fun channelDescriptionsChanged(): Boolean = descriptionCacheDirty
@@ -214,6 +216,7 @@ private fun parseChannelDescription(channel: StalkerChannel, providerCategory: S
             }) && isCountryMarker(marker, country)
         }
         val flag = leadingFlag(trimmed)?.takeIf { isCountryMarker(it, country) }
+        val word = leadingCountryWord.find(trimmed)?.takeIf { isCountryMarker(it.groupValues[1], country) }
         val suffix = qualitySuffix.find(trimmed)?.takeIf { it.range.first > 0 }
         val prefix = qualityPrefix.find(trimmed)
         name = when {
@@ -221,6 +224,7 @@ private fun parseChannelDescription(channel: StalkerChannel, providerCategory: S
             right != null -> trimmed.take(right.range.first)
             flag != null -> trimmed.drop(flag.length)
             code != null -> trimmed.drop(code.range.last + 1)
+            word != null -> trimmed.drop(word.range.last + 1)
             suffix != null -> {
                 qualities.add(qualityName(suffix.groupValues[1]))
                 trimmed.take(suffix.range.first)
@@ -341,11 +345,33 @@ fun applyVariantHomes(groups: List<LiveChannelGroup>, homes: Map<String, String>
     val kept = groups.map { group -> group to group.variants.filterNot { variantKey(it) in movedKeys } }
     val lists = kept.map { it.second }.toMutableList()
     val alone = mutableListOf<List<LiveStreamVariant>>()
-    for (variant in moved) {
-        val target = homes.getValue(variantKey(variant))
-        val index = if (target.isEmpty()) -1 else lists.indexOfFirst { list -> list.any { variantKey(it) == target } }
-        if (index >= 0) lists[index] = lists[index] + variant else alone += listOf(variant)
+    // An entry may point to another moved entry (several entries form a new channel together), so the
+    // entries are placed in rounds until nothing changes; what is left (target gone, a loop) stands alone.
+    val pending = moved.toMutableList()
+    var placedOne = true
+    while (pending.isNotEmpty() && placedOne) {
+        placedOne = false
+        val iterator = pending.iterator()
+        while (iterator.hasNext()) {
+            val variant = iterator.next()
+            val target = homes.getValue(variantKey(variant))
+            val own = target.isEmpty() || target !in movedKeys && lists.none { list -> list.any { variantKey(it) == target } }
+            if (own) {
+                alone += listOf(variant)
+            } else {
+                val index = lists.indexOfFirst { list -> list.any { variantKey(it) == target } }
+                val aloneIndex = alone.indexOfFirst { list -> list.any { variantKey(it) == target } }
+                when {
+                    index >= 0 -> lists[index] = lists[index] + variant
+                    aloneIndex >= 0 -> alone[aloneIndex] = alone[aloneIndex] + variant
+                    else -> continue
+                }
+            }
+            iterator.remove()
+            placedOne = true
+        }
     }
+    pending.forEach { alone += listOf(it) }
     // Unchanged channels keep their group (and its computed name and identity).
     val result = lists.mapIndexedNotNull { index, list ->
         val original = kept[index].first

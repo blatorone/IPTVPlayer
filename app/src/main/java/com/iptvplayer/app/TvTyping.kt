@@ -257,3 +257,30 @@ internal fun GeneralUserAgentRow(preferences: android.content.SharedPreferences?
         )
     }
 }
+
+/** An episode is marked as watched while [count] earlier ones are not. */
+internal class EarlierEpisodesAsk(val count: Int, val onlyThis: () -> Unit, val withEarlier: () -> Unit)
+
+/** "Nur diese Folge" or "Auch alle davor" (only asked when marking as watched). */
+@androidx.compose.runtime.Composable
+internal fun EarlierEpisodesDialog(ask: EarlierEpisodesAsk, onClose: () -> Unit) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onClose,
+        title = { androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.earlier_episodes_title)) },
+        text = {
+            androidx.compose.material3.Text(
+                androidx.compose.ui.res.pluralStringResource(R.plurals.earlier_episodes_text, ask.count, ask.count)
+            )
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = { onClose(); ask.withEarlier() }) {
+                androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.earlier_episodes_all))
+            }
+        },
+        dismissButton = {
+            androidx.compose.material3.TextButton(onClick = { onClose(); ask.onlyThis() }) {
+                androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.earlier_episodes_only))
+            }
+        }
+    )
+}

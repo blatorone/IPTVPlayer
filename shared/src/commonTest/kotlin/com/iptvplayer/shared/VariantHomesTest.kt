@@ -94,6 +94,29 @@ class VariantHomesTest {
     }
 
     @Test
+    fun channelsNamedLikeTheirPortalCategoryStayApart() {
+        fun channel(name: String, category: String, index: Int) = StalkerChannel(name, "cmd-$index", null, category)
+        val portal = SavedPortal(
+            "http://a.tv/c", "00:1A:79:00:00:01",
+            listOf(
+                channel("DE: DAZN 1", "DAZN", 1), channel("DAZN 1", "DAZN", 2), channel("DE: DAZN 1 Bar", "DAZN", 3),
+                channel("DE: DAZN 2 Bar", "DAZN", 4), channel("DE: Sport 1", "Sport", 5), channel("Sport 1", "Sport", 6),
+                channel("DE: Sky Premium Horror 1", "Sky", 7), channel("Sky Premium Horror 1", "Sky", 8)
+            ),
+            emptyMap(), emptyMap()
+        )
+        assertEquals(
+            listOf(
+                listOf("DE: DAZN 1", "DAZN 1", "DE: DAZN 1 Bar"),
+                listOf("DE: DAZN 2 Bar"),
+                listOf("DE: Sky Premium Horror 1", "Sky Premium Horror 1"),
+                listOf("DE: Sport 1", "Sport 1")
+            ),
+            names(buildLiveChannelGroups(listOf(portal), combine = true))
+        )
+    }
+
+    @Test
     fun entryEditsSurviveAChangingStreamToken() {
         fun portal(token: String) = SavedPortal(
             "http://a.tv/c", "00:1A:79:00:00:01",

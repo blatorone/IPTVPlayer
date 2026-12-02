@@ -68,13 +68,33 @@ private fun flagCountries(text: String): Set<String> = buildSet {
     }
 }
 
+// Country names that are also common words in channel or category names ("Love Island", "Chile con carne").
+private val ambiguousCountryWords = setOf("ISLAND", "CHILE", "JORDAN", "GEORGIA", "JERSEY", "GUERNSEY", "TURKEY", "CHINA", "NIGER", "MALTA", "SAMOA", "KUBA")
+private val countryWord = Regex("\\p{L}+")
+
+/**
+ * A country written out anywhere in a label ("Germany VIP", "24/7 Germany", "GERMANY HEVC"); also names of
+ * two or three words ("United Kingdom"). Only when exactly one country is named; short or ambiguous words do not count.
+ */
+private fun countryWords(label: String): String? {
+    val words = countryWord.findAll(normalizeCountryText(label)).map { it.value }.toList()
+    val found = HashSet<String>()
+    for (start in words.indices) for (size in 1..3) {
+        if (start + size > words.size) break
+        val phrase = words.subList(start, start + size).joinToString(" ")
+        if (phrase.length < 5 || phrase in ambiguousCountryWords) continue
+        (countryNames[phrase] ?: countryNames[withoutAccents(phrase)])?.let(found::add)
+    }
+    return found.singleOrNull()
+}
+
 // Country detection depends only on the text; category labels repeat for thousands of channels.
 private val countryCache = HashMap<String, String>()
 
-fun categoryCountry(name: String, explicit: String? = null): String {
-    val key = if (explicit == null) name else name + '\u0000' + explicit
+fun categoryCountry(name: String, explicit: String? = null, nameWords: Boolean = true): String {
+    val key = (if (explicit == null) name else name + '\u0000' + explicit) + if (nameWords) "" else "\u0001"
     synchronizedBlock(countryCache) { countryCache[key] }?.let { return it }
-    val country = detectCategoryCountry(name, explicit)
+    val country = detectCategoryCountry(name, explicit, nameWords)
     synchronizedBlock(countryCache) {
         if (countryCache.size > 50_000) countryCache.clear()
         countryCache[key] = country
@@ -82,11 +102,12 @@ fun categoryCountry(name: String, explicit: String? = null): String {
     return country
 }
 
-private fun detectCategoryCountry(name: String, explicit: String?): String {
+private fun detectCategoryCountry(name: String, explicit: String?, nameWords: Boolean): String {
     val field = explicit.orEmpty()
     countryToken(field, explicit = true)?.let { return it }
     val explicitMarkers = markedCountries(field)
     if (explicitMarkers.isNotEmpty()) return explicitMarkers.singleOrNull() ?: UNKNOWN_COUNTRY
+    if (field.isNotBlank()) countryWords(field)?.let { return it }
 
     val label = normalizeCompatibility(name).replace(formatCharacters, "").trim()
     countryToken(label)?.let { return it }
@@ -94,7 +115,9 @@ private fun detectCategoryCountry(name: String, explicit: String?): String {
     if (marked.isNotEmpty()) return marked.singleOrNull() ?: UNKNOWN_COUNTRY
     val bare = listOfNotNull(barePrefix.find(label), bareSuffix.find(label))
         .mapNotNull { countryToken(it.groupValues[1]) }.toSet()
-    return bare.singleOrNull() ?: UNKNOWN_COUNTRY
+    bare.singleOrNull()?.let { return it }
+    if (bare.isEmpty() && nameWords) countryWords(label)?.let { return it }
+    return UNKNOWN_COUNTRY
 }
 
 private fun markedCountries(label: String): Set<String> = buildSet {

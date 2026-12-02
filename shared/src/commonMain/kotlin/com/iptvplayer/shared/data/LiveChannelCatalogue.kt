@@ -133,6 +133,8 @@ private val separatorSegments = Regex("\\s*[|¦┃│]\\s*")
 private val leftMarker = Regex("^\\s*(?:[\\[({<【]([^\\])}>】]+)[\\])}>】]|[|¦┃│]\\s*([^|¦┃│]+?)\\s*[|¦┃│])\\s*")
 private val rightMarker = Regex("\\s*[\\[({<【]([^\\])}>】]+)[\\])}>】]\\s*$")
 private val leadingCode = Regex("^([A-Za-z]{2,3})(?:\\s*[-_:·/]+\\s*|\\s+)(?=\\S)")
+// A country code after the name ("ProSieben DE", "ProSieben - DE"); upper case or after a separator mark.
+private val trailingCode = Regex("(?:\\s*[-_:·/]+\\s*|\\s+)([A-Za-z]{2,3})$")
 // A country written out before the name ("Germany: ProSieben", "DEUTSCHLAND - ZDF"); needs a separator mark.
 private val leadingCountryWord = Regex("^(\\p{L}{4,}(?: \\p{L}{2,})?)\\s*[-_:·/]+\\s*(?=\\S)")
 /**
@@ -198,7 +200,7 @@ fun describeChannel(channel: StalkerChannel, providerCategory: String?): Channel
 private const val DESCRIPTION_FILE_FORMAT = "channel-descriptions 1"
 
 /** Raise when parseChannelDescription changes its results: saved descriptions are then rebuilt. */
-const val CHANNEL_DESCRIPTION_RULES = "4"
+const val CHANNEL_DESCRIPTION_RULES = "5"
 
 /** Whether descriptions were added since the last export. */
 fun channelDescriptionsChanged(): Boolean = descriptionCacheDirty
@@ -248,13 +250,14 @@ fun clearChannelDescriptions() {
 
 private fun parseChannelDescription(channel: StalkerChannel, providerCategory: String?): ChannelDescription {
     val providerLabel = providerCategory.orEmpty()
-    val countryInName = categoryCountry(channel.name)
+    val countryInName = categoryCountry(channel.name, nameWords = false)
     val country = if (countryInName == UNKNOWN_COUNTRY) categoryCountry(providerLabel) else countryInName
     val fullName = normalizeCompatibility(channel.name)
     val normalizedProvider = normalizeCompatibility(providerLabel).trim()
     val input = if (normalizedProvider.isNotBlank() &&
         fullName.startsWith(normalizedProvider, ignoreCase = true) &&
-        fullName.getOrNull(normalizedProvider.length)?.let { it.isWhitespace() || it in trimSeparators } == true
+        fullName.getOrNull(normalizedProvider.length)?.let { it.isWhitespace() || it in trimSeparators } == true &&
+        providerPrefixIsLabel(normalizedProvider, fullName.drop(normalizedProvider.length))
     ) fullName.drop(normalizedProvider.length).trimStart() else fullName
     val qualities = linkedSetOf<String>()
     val pieces = separatorSegments.split(input).map { it.trim() }.filter { it.isNotEmpty() }
@@ -269,6 +272,11 @@ private fun parseChannelDescription(channel: StalkerChannel, providerCategory: S
             isCountryMarker(it.groupValues[1].ifBlank { it.groupValues[2] }, country)
         }
         val right = rightMarker.find(trimmed)?.takeIf { isCountryMarker(it.groupValues[1], country) }
+        val tail = trailingCode.find(trimmed)?.takeIf {
+            val marker = it.groupValues[1]
+            it.range.first > 0 && (marker == marker.uppercase() || it.value.any { character -> character in "-_:·/" }) &&
+                isCountryMarker(marker, country)
+        }
         val code = leadingCode.find(trimmed)?.takeIf {
             val marker = it.groupValues[1]
             (marker == marker.uppercase() || it.value.any { character ->
@@ -284,6 +292,7 @@ private fun parseChannelDescription(channel: StalkerChannel, providerCategory: S
             right != null -> trimmed.take(right.range.first)
             flag != null -> trimmed.drop(flag.length)
             code != null -> trimmed.drop(code.range.last + 1)
+            tail != null -> trimmed.take(tail.range.first)
             word != null -> trimmed.drop(word.range.last + 1)
             suffix != null -> {
                 qualities.add(qualityName(suffix.groupValues[1]))
@@ -307,8 +316,22 @@ private fun parseChannelDescription(channel: StalkerChannel, providerCategory: S
     return ChannelDescription(name, country, category, qualities.toList())
 }
 
+/**
+ * Whether the portal category [provider] at the start of a channel name is a group label to drop
+ * ("DE | Unterhaltung ProSieben", "Unterhaltung: ProSieben") and not the start of the name itself
+ * ("DAZN 1" in "DAZN", "Sport 1" in "Sport", "Sky Cinema" in "Sky"). Dropping those left only "1",
+ * and every "1" channel of a country was merged into one.
+ */
+private fun providerPrefixIsLabel(provider: String, rest: String): Boolean {
+    val name = rest.trimStart { it.isWhitespace() || it in trimSeparators }
+    if (name.isEmpty() || name.first().isDigit() || name.first() == '+') return false
+    val separated = rest.trimStart().firstOrNull()?.let { it in trimSeparators && !it.isWhitespace() } == true
+    val structured = provider.any { !it.isLetter() && !it.isWhitespace() }
+    return separated || structured
+}
+
 private fun isCountryMarker(value: String, country: String): Boolean =
-    country != UNKNOWN_COUNTRY && categoryCountry(value) == country
+    country != UNKNOWN_COUNTRY && categoryCountry(value, nameWords = false) == country
 
 private fun qualityName(value: String): String {
     val token = value.uppercase().filter { it.isLetterOrDigit() || it == '+' }

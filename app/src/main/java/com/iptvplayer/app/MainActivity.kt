@@ -2406,7 +2406,7 @@ private fun PlayerHome(
         value = withContext(Dispatchers.Default) {
             sourcesForBrowsing.flatMap { source ->
                 source.channels.map { channel ->
-                    categoryCountry(channel.name, channel.genreName ?: source.genres[channel.genreId])
+                    categoryCountry(channel.name, channel.genreName ?: source.genres[channel.genreId], nameWords = false)
                 }
             }.toSet()
         }

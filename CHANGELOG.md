@@ -3,6 +3,8 @@
 ## 2.0.8
 
 - Live-TV: Sender mit unterschiedlicher Schreibweise werden zusammengeführt – Leerzeichen, Punkte und Bindestriche zählen nicht mehr („Sat.1“ = „SAT 1 HD“, „n-tv“ = „ntv“, „Sport 1“ = „Sport1“), Zahlwörter werden zu Ziffern („Kabel eins“ = „Kabel 1“, „RTL II“ = „RTL 2“), „&“/„und“/„and“ und ein „Fernsehen“ am Ende werden ignoriert. Dazu bekannte Namen: ProSieben = Pro7, Das Erste = ARD, Nickelodeon = Nick, National Geographic = Nat Geo, Eurosport = Eurosport 1.
+- Live-TV: Sender, deren Name mit der Portal-Kategorie beginnt („DAZN 1“ in „DAZN“, „Sport 1“ in „Sport“), wurden auf „1“ gekürzt und alle zu einem Sender zusammengelegt (DAZN 1, Sport 1, Sky Premium Horror 1 …, unter „Sport“). Der Name bleibt jetzt ganz; DAZN kommt wieder unter „DAZN“.
+- Länder werden in Kategorien auch erkannt, wenn der Ländername irgendwo steht („Germany VIP“, „Germany HEVC“, „24/7 Germany“, „Deutschland Sport“), und im Sendernamen auch mit Kürzel hinten („ProSieben DE“, „ProSieben - DE“) – solche Sender werden mit den gleichen der anderen Quellen zusammengeführt.
 - DAZN: „DAZN 1 Bar“ gehört zu DAZN 1 (ebenso 2 usw.); „DAZN 1 Event“ und „DAZN Event 1“ sind ein eigener Sender.
 - Ein Sender eines neuen Portals ohne Länderkennung wird dem gleichen Sender der anderen Quellen zugeordnet, auch bei anderer Schreibweise.
 - Eigene Sender und Zuordnungen aus „Zusammengeführte Quellen“ gingen nach einem Neustart verloren, wenn ein Portal seine Sender-Links bei jedem Laden ändert. Sie werden jetzt über die feste Sendernummer der Quelle gespeichert; bisherige Einstellungen werden übernommen.

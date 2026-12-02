@@ -3,6 +3,8 @@ package com.iptvplayer.shared
 import com.iptvplayer.shared.data.LiveCategory
 import com.iptvplayer.shared.data.StalkerChannel
 import com.iptvplayer.shared.data.describeChannel
+import com.iptvplayer.shared.data.categoryCountry
+import com.iptvplayer.shared.data.UNKNOWN_COUNTRY
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -24,6 +26,47 @@ class LiveCategoriesTest {
             "DE: ProSieben" to LiveCategory.GENERAL, "DE: ZDF" to LiveCategory.GENERAL, "TR: FOX" to LiveCategory.GENERAL
         )
         for ((name, category) in expected) assertEquals(category, of(name).category, name)
+    }
+
+    @Test
+    fun portalCategoryInTheNameStays() {
+        // The portal category is also the start of the channel name: the name must stay whole,
+        // else "DAZN 1" and "Sport 1" both became "1" and were merged.
+        assertEquals("DAZN 1 Bar", of("DE: DAZN 1 Bar", "DAZN").name)
+        assertEquals("DAZN 1", of("DAZN 1", "DAZN").name)
+        assertEquals("Sport 1", of("Sport 1", "Sport").name)
+        assertEquals("Sky Cinema Action", of("Sky Cinema Action", "Sky").name)
+        assertEquals("DAZN Event 1", of("DAZN Event 1", "DAZN").name)
+        // A real group label before the name is still removed.
+        assertEquals("ProSieben", of("DE | Unterhaltung ProSieben", "DE | Unterhaltung").name)
+        assertEquals("ProSieben", of("Unterhaltung: ProSieben", "Unterhaltung").name)
+    }
+
+    @Test
+    fun countryNameAnywhereInTheCategory() {
+        for (label in listOf("Germany VIP", "Germany HEVC", "24/7 Germany", "GERMANY 4K", "germany", "Deutschland Sport", "VIP Almanya")) {
+            assertEquals("DE", categoryCountry(label), label)
+        }
+        assertEquals("TR", categoryCountry("Turkiye Ulusal"))
+        assertEquals("GB", categoryCountry("United Kingdom Sports"))
+        // Two countries or a word that only looks like one: not decided.
+        assertEquals(UNKNOWN_COUNTRY, categoryCountry("Germany Austria"))
+        assertEquals(UNKNOWN_COUNTRY, categoryCountry("Love Island"))
+        // A channel in such a category gets its country.
+        assertEquals("DE", of("ProSieben", "Germany VIP").country)
+        assertEquals("ProSieben", of("ProSieben HEVC", "Germany HEVC").name)
+    }
+
+    @Test
+    fun countryCodeBeforeOrAfterTheName() {
+        for (name in listOf("ProSieben DE", "DE ProSieben", "ProSieben - DE", "ProSieben HD DE", "DE: ProSieben", "ProSieben (DE)", "ProSieben | DE")) {
+            val description = of(name)
+            assertEquals("ProSieben", description.name, name)
+            assertEquals("DE", description.country, name)
+        }
+        // Words that are no country stay.
+        assertEquals("RTL UP", of("RTL UP", "DE | Unterhaltung").name)
+        assertEquals("ProSieben", of("ProSieben DE", "Germany VIP").name)
     }
 
     @Test

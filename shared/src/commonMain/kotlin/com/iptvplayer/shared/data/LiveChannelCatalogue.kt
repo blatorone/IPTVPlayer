@@ -52,6 +52,56 @@ data class ChannelDescription(
 ) {
     // Read several times per channel while grouping and in the guide; computed once.
     val normalizedName: String by lazy(LazyThreadSafetyMode.PUBLICATION) { normalizedLabel(name) }
+    /** The name for merging: spelling variants of one station ("ProSieben", "Pro7", "PRO 7") give the same key. */
+    val stationKey: String by lazy(LazyThreadSafetyMode.PUBLICATION) { stationKey(normalizedName) }
+}
+
+private val stationKeyDrop = Regex("[^\\p{L}\\p{N}+]")
+/** Well-known stations written in several ways; matched against the start of the squeezed name. */
+private val stationAliases = listOf(
+    Regex("^prosieben") to "pro7",
+    Regex("^kabeleins") to "kabel1",
+    Regex("^rtl(?:ii|zwei)(?=$|[+\\d])") to "rtl2",
+    Regex("^(?:ard)?daserste$") to "ard",
+    Regex("^sateins") to "sat1",
+    Regex("^rtlnitro") to "nitro",
+    Regex("^nickelodeon") to "nick",
+    Regex("^nationalgeographic") to "natgeo",
+    Regex("^eurosport$") to "eurosport1",
+    // "DAZN 1 Bar" (the feed for bars) is DAZN 1; "DAZN 1 Event" and "DAZN Event 1" are an event channel of their own.
+    Regex("^dazn(?:(\\d+)bar|bar(\\d+))$") to "dazn",
+    Regex("^dazn(?:(\\d+)event|event(\\d+))$") to "daznevent"
+)
+private val stationWord = Regex("[\\p{L}\\p{N}]+")
+/** Single words written in several ways: number words, roman numbers, "und"/"and", a trailing "Fernsehen". */
+private val stationWords = mapOf(
+    "eins" to "1", "one" to "1", "zwei" to "2", "two" to "2", "ii" to "2", "drei" to "3", "iii" to "3",
+    "und" to "", "and" to ""
+)
+
+private val trailingFernsehen = Regex("(?<=[\\p{L}\\p{N}])[^\\p{L}\\p{N}+]+fernsehen$")
+
+private fun unifyStationWords(normalized: String): String {
+    val first = stationWord.find(normalized) ?: return normalized
+    // The first word stays ("One", "Drei" can be a name of their own).
+    return normalized.replace(stationWord) { word ->
+        if (word.range.first == first.range.first) word.value else stationWords[word.value] ?: word.value
+    }.replace(trailingFernsehen, "")
+}
+
+/**
+ * [normalized] (a normalized channel name) without spaces and punctuation, with known spellings of a
+ * station unified, so "Sat.1", "SAT 1" and "Sat1" or "ProSieben" and "Pro7" are one channel.
+ */
+fun stationKey(normalized: String): String {
+    val squeezed = unifyStationWords(normalized).replace(stationKeyDrop, "")
+    if (squeezed.isEmpty()) return normalized
+    for ((pattern, replacement) in stationAliases) {
+        val match = pattern.find(squeezed) ?: continue
+        // Numbers caught by the pattern follow the replacement ("DAZN 1 Bar" -> "dazn" + "1").
+        return replacement + match.groupValues.drop(1).joinToString("") + squeezed.substring(match.range.last + 1)
+    }
+    return squeezed
 }
 
 data class LiveStreamVariant(
@@ -273,7 +323,7 @@ private fun qualityName(value: String): String {
 }
 
 private fun comparisonName(description: ChannelDescription): String? =
-    description.normalizedName.takeIf { it.isNotEmpty() && description.country != UNKNOWN_COUNTRY }
+    description.stationKey.takeIf { it.isNotEmpty() && description.country != UNKNOWN_COUNTRY }
         ?.let { "station:${description.country}:$it" }
 
 fun buildLiveChannelGroups(
@@ -296,11 +346,11 @@ fun buildLiveChannelGroups(
         .map { LiveChannelGroup(listOf(it)) }
         .toList()
     val known = variants.filter { it.description.country != UNKNOWN_COUNTRY }
-        .groupBy({ it.description.normalizedName }, { it.description.country })
+        .groupBy({ it.description.stationKey }, { it.description.country })
         .mapValues { (_, countries) -> countries.distinct().singleOrNull() }
     val normalized = variants.map { item ->
         val description = item.description
-        val inferred = if (description.country == UNKNOWN_COUNTRY) known[description.normalizedName] else null
+        val inferred = if (description.country == UNKNOWN_COUNTRY) known[description.stationKey] else null
         if (inferred == null) item else item.copy(description = description.copy(country = inferred))
     }
     val selected = if (countries.isEmpty()) normalized else
@@ -321,7 +371,7 @@ fun buildLiveChannelGroups(
         val name = comparisonName(description)
         val epg = channelIdentity(item.item.value)?.let {
             val edition = editionSuffix.find(description.normalizedName)?.value.orEmpty()
-            "$it:${description.country}:${description.normalizedName}:$edition"
+            "$it:${description.country}:${description.stationKey}:$edition"
         }
         for (key in listOfNotNull(name, epg)) {
             val scoped = if (combine) key else "${item.item.source.identity}:$key"
@@ -340,7 +390,41 @@ fun buildLiveChannelGroups(
 /** One entry of a merged channel (a channel of one source), stable across reloads. */
 fun variantKey(sourceIdentity: String, command: String): String = "$sourceIdentity|$command"
 
-fun variantKey(variant: LiveStreamVariant): String = variantKey(variant.item.source.identity, variant.item.value.command)
+/**
+ * The key of an entry: by the channel id of its source, else by its stream command. Some portals put a
+ * fresh token into the command at every load, so a key by command was lost after a restart.
+ */
+fun variantKey(variant: LiveStreamVariant): String {
+    val channel = variant.item.value
+    val id = channel.id?.takeIf { it.isNotBlank() } ?: return legacyVariantKey(variant)
+    return "${variant.item.source.identity}|#$id"
+}
+
+/** The key entries had up to 2.0.7 (by stream command). */
+fun legacyVariantKey(variant: LiveStreamVariant): String = variantKey(variant.item.source.identity, variant.item.value.command)
+
+/**
+ * The stored entry edits ([homes], [names]) with keys of the old form (by command) turned into the current
+ * ones for the entries in [groups]; null when nothing changes.
+ */
+fun migrateVariantKeys(
+    groups: List<LiveChannelGroup>, homes: Map<String, String>, names: Map<String, String>
+): Pair<Map<String, String>, Map<String, String>>? {
+    if (homes.isEmpty() && names.isEmpty()) return null
+    val targets = homes.values.toHashSet()
+    val renamed = HashMap<String, String>()
+    for (group in groups) for (variant in group.variants) {
+        val old = legacyVariantKey(variant)
+        if (old in homes || old in names || old in targets) {
+            val new = variantKey(variant)
+            if (new != old) renamed[old] = new
+        }
+    }
+    if (renamed.isEmpty()) return null
+    val newHomes = homes.entries.associate { (key, value) -> (renamed[key] ?: key) to (renamed[value] ?: value) }
+    val newNames = names.entries.associate { (key, value) -> (renamed[key] ?: key) to value }
+    return newHomes to newNames
+}
 
 /**
  * Entries put into another channel by hand ("Zusammengeführte Quellen"): entry key -> key of an entry of

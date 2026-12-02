@@ -44,8 +44,21 @@ fun displayVodTitle(title: PortalTitle): String {
 
 private const val trailingSeparators = "-–—:|·,/"
 
+private val titleAnd = Regex("(?<=\\s)(?:&|and|und)(?=\\s)")
+private val titleDrop = Regex("[^\\p{L}\\p{N}]")
+
+/**
+ * A normalized title for comparing across portals: "&"/"and"/"und" and all spaces and punctuation left
+ * out, so "Spider-Man: No Way Home" and "Spider Man - No Way Home" are one title. The year and IDs
+ * still have to agree.
+ */
+internal fun titleKey(normalized: String): String =
+    normalized.replace(titleAnd, " ").replace(titleDrop, "").ifEmpty { normalized }
+
 private data class TitleFingerprint(
-    val name: String, val year: Int?, val imdb: String?, val tmdb: Long?, val country: String
+    val name: String, val year: Int?, val imdb: String?, val tmdb: Long?, val country: String,
+    /** [name] for matching across portals (see titleKey); [name] itself stays the stored identity. */
+    val key: String = titleKey(name)
 )
 
 private fun fingerprint(title: PortalTitle): TitleFingerprint {
@@ -70,7 +83,7 @@ private fun TitleFingerprint.hasConflictingId(other: TitleFingerprint): Boolean 
 private fun TitleFingerprint.matches(other: TitleFingerprint, unambiguous: Boolean): Boolean {
     if (hasConflictingId(other)) return false
     if ((imdb != null && imdb == other.imdb) || (tmdb != null && tmdb == other.tmdb)) return true
-    if (name.isBlank() || name != other.name) return false
+    if (key.isBlank() || key != other.key) return false
     if (year != null && other.year != null) return year == other.year
     return unambiguous && (country == UNKNOWN_COUNTRY || other.country == UNKNOWN_COUNTRY || country == other.country)
 }
@@ -79,7 +92,7 @@ fun mergeCatalogueTitles(
     items: List<SourceItem<PortalTitle>>, requireVerifiedIdentity: Boolean = false
 ): List<List<SourceItem<PortalTitle>>> {
     val metadata = items.map { fingerprint(it.value) }
-    val unambiguousNames = metadata.groupBy { it.name }.filterValues { titles ->
+    val unambiguousNames = metadata.groupBy { it.key }.filterValues { titles ->
         titles.mapNotNull { it.year }.distinct().size <= 1 &&
             titles.mapNotNull { it.imdb }.distinct().size <= 1 &&
             titles.mapNotNull { it.tmdb }.distinct().size <= 1
@@ -87,13 +100,13 @@ fun mergeCatalogueTitles(
     val groups = mutableListOf<MutableList<Int>>()
     val lookup = mutableMapOf<String, MutableSet<Int>>()
     fun keys(info: TitleFingerprint): List<String> = listOfNotNull(
-        "name:${info.name}", info.imdb?.let { "imdb:$it" }, info.tmdb?.let { "tmdb:$it" }
+        "name:${info.key}", info.imdb?.let { "imdb:$it" }, info.tmdb?.let { "tmdb:$it" }
     )
     for ((index, info) in metadata.withIndex()) {
         val keys = keys(info)
         val contenders = keys.flatMap { lookup[it].orEmpty() }.distinct().filter { group ->
             val entries = groups[group]
-            val unambiguous = info.name in unambiguousNames
+            val unambiguous = info.key in unambiguousNames
             entries.none { info.hasConflictingId(metadata[it]) } &&
                 entries.any { old ->
                     val previous = metadata[old]
@@ -110,7 +123,7 @@ fun mergeCatalogueTitles(
 }
 
 private fun matchKeys(info: TitleFingerprint): List<String> = listOfNotNull(
-    info.name.takeIf { it.isNotBlank() }?.let { "name:$it" },
+    info.key.takeIf { it.isNotBlank() }?.let { "name:$it" },
     info.imdb?.let { "imdb:$it" },
     info.tmdb?.let { "tmdb:$it" }
 )

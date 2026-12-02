@@ -61,6 +61,15 @@ object ChannelEdits {
         variantHomes = if (target == null) variantHomes - entry else variantHomes + (entry to target)
         prefs?.edit { putString("variant_homes", JSONObject(variantHomes).toString()) }
     }
+    /** Replaces the entry edits at once (keys moved to a new form, see migrateVariantKeys). */
+    fun replaceVariantEdits(homes: Map<String, String>, names: Map<String, String>) {
+        variantHomes = homes
+        variantNames = names
+        prefs?.edit {
+            putString("variant_homes", JSONObject(homes).toString())
+            putString("variant_names", JSONObject(names).toString())
+        }
+    }
     /** The favourites (Live-TV): copies of channels, which stay in their own categories too. */
     var favorites by mutableStateOf<List<String>>(emptyList())
         private set

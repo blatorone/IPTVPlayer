@@ -1,5 +1,13 @@
 # Änderungen
 
+## 2.0.8
+
+- Live-TV: Sender mit unterschiedlicher Schreibweise werden zusammengeführt – Leerzeichen, Punkte und Bindestriche zählen nicht mehr („Sat.1“ = „SAT 1 HD“, „n-tv“ = „ntv“, „Sport 1“ = „Sport1“), Zahlwörter werden zu Ziffern („Kabel eins“ = „Kabel 1“, „RTL II“ = „RTL 2“), „&“/„und“/„and“ und ein „Fernsehen“ am Ende werden ignoriert. Dazu bekannte Namen: ProSieben = Pro7, Das Erste = ARD, Nickelodeon = Nick, National Geographic = Nat Geo, Eurosport = Eurosport 1.
+- DAZN: „DAZN 1 Bar“ gehört zu DAZN 1 (ebenso 2 usw.); „DAZN 1 Event“ und „DAZN Event 1“ sind ein eigener Sender.
+- Ein Sender eines neuen Portals ohne Länderkennung wird dem gleichen Sender der anderen Quellen zugeordnet, auch bei anderer Schreibweise.
+- Eigene Sender und Zuordnungen aus „Zusammengeführte Quellen“ gingen nach einem Neustart verloren, wenn ein Portal seine Sender-Links bei jedem Laden ändert. Sie werden jetzt über die feste Sendernummer der Quelle gespeichert; bisherige Einstellungen werden übernommen.
+- Filme und Serien: Gleiche Titel in anderer Schreibweise werden zusammengeführt („Spider-Man: No Way Home“ = „Spider Man - No Way Home“, „Fast & Furious“ = „Fast and Furious“); das Jahr muss weiterhin passen.
+
 ## 2.0.7
 
 - Neue Kategorie „Krimi“ bei Live-TV (Sky Krimi, Sky Crime, 13th Street, RTL Crime, Crime + Investigation, „Polisiye“ …).

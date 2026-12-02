@@ -26,6 +26,21 @@ import com.iptvplayer.shared.ui.SettingsDialog
 /** One source entry of a merged channel: what is shown, its key, and whether it was matched by hand. */
 internal class MergedEntry(val label: String, val key: String, val manual: Boolean, val name: String = label)
 
+/**
+ * The entries put into other channels by hand applied to [groups]. Edits stored with the old key form
+ * (by stream command, lost when a portal changes its token) are moved to the current keys and saved.
+ */
+internal suspend fun applyStoredVariantHomes(
+    groups: List<com.iptvplayer.shared.data.LiveChannelGroup>, homes: Map<String, String>, names: Map<String, String>
+): List<com.iptvplayer.shared.data.LiveChannelGroup> {
+    val migrated = com.iptvplayer.shared.data.migrateVariantKeys(groups, homes, names)
+        ?: return com.iptvplayer.shared.data.applyVariantHomes(groups, homes)
+    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+        ChannelEdits.replaceVariantEdits(migrated.first, migrated.second)
+    }
+    return com.iptvplayer.shared.data.applyVariantHomes(groups, migrated.first)
+}
+
 /** Marks an entry split off as a channel of its own into a chosen category (no entry key starts so). */
 internal const val OWN_IN_CATEGORY = "category:"
 

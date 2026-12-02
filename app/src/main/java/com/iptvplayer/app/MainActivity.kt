@@ -2190,9 +2190,7 @@ private fun PlayerHome(
             val descriptionVersion = CHANNEL_DESCRIPTION_RULES
             val groups = withContext(Dispatchers.Default) {
                 loadChannelDescriptions(descriptionFile, descriptionVersion)
-                com.iptvplayer.shared.data.applyVariantHomes(
-                    buildLiveChannelGroups(sourcesForBrowsing, combine, mergePortalChannels, countries), variantHomes
-                )
+                applyStoredVariantHomes(buildLiveChannelGroups(sourcesForBrowsing, combine, mergePortalChannels, countries), variantHomes, variantNames)
             }
             // Newly parsed channel names are kept for the next start.
             if (sourcesForBrowsing.isNotEmpty()) launch(Dispatchers.IO) {

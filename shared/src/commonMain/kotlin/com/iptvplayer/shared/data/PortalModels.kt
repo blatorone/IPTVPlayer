@@ -25,6 +25,8 @@ data class PortalProgramme(
 class PortalRequestException(val status: Int) : IllegalStateException()
 class PortalAuthenticationException : IllegalStateException()
 class PortalHandshakeException : IllegalStateException()
+/** The server did not answer at all (no connection or nothing within the timeout). */
+class PortalUnreachableException(cause: Throwable? = null) : IllegalStateException(cause)
 class InvalidPortalAddressException : IllegalArgumentException()
 class PortalChannelListException : IllegalStateException()
 class ChannelImport(val channels: List<StalkerChannel>, val partial: Boolean = false)

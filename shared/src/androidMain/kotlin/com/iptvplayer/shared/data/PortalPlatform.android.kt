@@ -47,7 +47,7 @@ private fun portalConnection(url: String, mac: String, token: String?): HttpURLC
 actual suspend fun portalHttpRequest(url: String, mac: String, token: String?): PortalHttpAnswer {
     val connection = portalConnection(url, mac, token)
     try {
-        val status = connection.responseCode
+        val status = answerStatus(connection)
         if (status != 200) return PortalHttpAnswer(status, connection.getHeaderField("Location"), null)
         val body = connection.inputStream.use { input ->
             val buffer = ByteArray(8192)
@@ -69,7 +69,7 @@ actual suspend fun portalHttpRequest(url: String, mac: String, token: String?): 
 actual suspend fun portalChannelStream(url: String, mac: String, token: String, onRow: suspend (JSONObject) -> Unit) {
     val connection = portalConnection(url, mac, token)
     try {
-        val status = connection.responseCode
+        val status = answerStatus(connection)
         if (status != 200) throw PortalRequestException(status)
         JsonReader(LimitedCatalogueStream(connection.inputStream).reader(Charsets.UTF_8)).use {
             readChannelContainer(it, onRow, depth = 0)
@@ -219,4 +219,15 @@ actual suspend fun sourceText(url: String): String = kotlinx.coroutines.withCont
         }
     }
     throw PortalRequestException(310)
+}
+
+/**
+ * The status of a portal answer. No answer at all (no connection, the name not found, nothing within the
+ * timeout) means the server is not reachable: the caller then gives up on the source at once instead of
+ * trying other addresses and loading ways, each with its own timeout.
+ */
+private fun answerStatus(connection: HttpURLConnection): Int = try {
+    connection.responseCode
+} catch (error: java.io.IOException) {
+    throw PortalUnreachableException(error)
 }

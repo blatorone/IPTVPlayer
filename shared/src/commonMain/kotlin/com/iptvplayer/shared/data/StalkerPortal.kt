@@ -286,7 +286,7 @@ class StalkerPortal(address: String, macAddress: String) {
         val allChannels = try {
             streamChannels(token, onProgress)
         } catch (error: Exception) {
-            if (error is PortalRequestException && error.status in listOf(401, 403)) throw error
+            if (error is PortalRequestException && error.status in listOf(401, 403) || error is PortalUnreachableException) throw error
             emptyList()
         }
         if (allChannels.isNotEmpty()) return@withContext ChannelImport(allChannels)
@@ -299,6 +299,9 @@ class StalkerPortal(address: String, macAddress: String) {
             } catch (error: PortalRequestException) {
                 if (error.status in listOf(401, 403)) throw error
                 null
+            } catch (error: PortalUnreachableException) {
+                // The server stopped answering: the other loading ways would only wait again.
+                throw error
             } catch (_: Exception) {
                 coroutineContext.ensureActive()
                 null
@@ -590,7 +593,7 @@ class StalkerPortal(address: String, macAddress: String) {
                 endpoint = candidate
                 return token
             } catch (error: Exception) {
-                if (error is PortalAuthenticationException) throw error
+                if (error is PortalAuthenticationException || error is PortalUnreachableException) throw error
                 if (lastFailure is PortalHandshakeException && error is PortalRequestException &&
                     error.status == 404
                 ) continue

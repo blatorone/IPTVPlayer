@@ -78,6 +78,10 @@ private val stationWords = mapOf(
     "eins" to "1", "one" to "1", "zwei" to "2", "two" to "2", "ii" to "2", "drei" to "3", "iii" to "3",
     "und" to "", "and" to ""
 )
+/** Quality marks anywhere after the first word ("ProSieben FHD DE Backup" left of the name parsing). */
+private val stationQualityWord = Regex(
+    "fhd|hd|sd|uhd|qhd|fullhd|hq|lq|raw|hevc|hdr|hdr10|av1|[hx]26[45]|[248]k|(?:2160|1440|1080|720|576|480)[pi]|(?:25|30|50|60)fps"
+)
 
 private val trailingFernsehen = Regex("(?<=[\\p{L}\\p{N}])[^\\p{L}\\p{N}+]+fernsehen$")
 
@@ -85,7 +89,11 @@ private fun unifyStationWords(normalized: String): String {
     val first = stationWord.find(normalized) ?: return normalized
     // The first word stays ("One", "Drei" can be a name of their own).
     return normalized.replace(stationWord) { word ->
-        if (word.range.first == first.range.first) word.value else stationWords[word.value] ?: word.value
+        when {
+            word.range.first == first.range.first -> word.value
+            stationQualityWord.matches(word.value) -> ""
+            else -> stationWords[word.value] ?: word.value
+        }
     }.replace(trailingFernsehen, "")
 }
 
@@ -152,8 +160,9 @@ private fun leadingFlag(text: String): String? {
     return text.substring(0, index)
 }
 private val qualityOptions =
-    "FULL[ ._-]*HD\\+?|ULTRA[ ._-]*HD\\+?|FHD\\+?|HD[ ._-]*PLUS|UHD\\+?|" +
-        "(?:(?:REAL|TRUE)[ ._-]+)?[48][ ._-]*K\\+?|(?:2160|1080|720|576|480)[PI](?:[256][0450])?|" +
+    // "Ultra" is no quality mark: a channel with "Ultra" in its name stays a channel of its own.
+    "FULL[ ._-]*HD\\+?|FHD\\+?|QHD\\+?|HD[ ._-]*PLUS|UHD\\+?|HQ|LQ|(?:25|30|50|60)[ ._-]*FPS|" +
+        "(?:(?:REAL|TRUE)[ ._-]+)?[248][ ._-]*K\\+?|(?:2160|1440|1080|720|576|480)[PI](?:[256][0450])?|" +
         "RAW\\+?|HD\\+?|SD\\+?|HEVC|[HX][ ._-]*26[45]|AV1|HDR(?:10\\+?)?|DOLBY[ ._-]*VISION"
 private val qualitySuffix = Regex(
     "(?:^|[\\s|_:·/-]+|[\\[(])([\\[(]?\\s*(?:$qualityOptions)\\s*[\\])]?)\\s*$",
@@ -200,7 +209,7 @@ fun describeChannel(channel: StalkerChannel, providerCategory: String?): Channel
 private const val DESCRIPTION_FILE_FORMAT = "channel-descriptions 1"
 
 /** Raise when parseChannelDescription changes its results: saved descriptions are then rebuilt. */
-const val CHANNEL_DESCRIPTION_RULES = "5"
+const val CHANNEL_DESCRIPTION_RULES = "6"
 
 /** Whether descriptions were added since the last export. */
 fun channelDescriptionsChanged(): Boolean = descriptionCacheDirty

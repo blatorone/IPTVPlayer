@@ -94,6 +94,30 @@ class VariantHomesTest {
     }
 
     @Test
+    fun qualityMarksAreMergedButUltraStaysApart() {
+        val groups = buildLiveChannelGroups(
+            listOf(
+                source("http://a.tv/c", "DE: ProSieben", "DE: Sky Sport Ultra HD", "DE: Sat.1 HD"),
+                source(
+                    "http://b.tv/c", "DE: ProSieben FHD", "DE: Pro7 2K", "DE: ProSieben ᶠᴴᴰ", "DE: ProSieben QHD 50fps",
+                    "DE: ProSieben FHD DE", "DE: Pro7 Ultra HD", "DE: Sky Sport", "DE: Sat.1 SD", "DE: Sat.1 1080p HEVC"
+                )
+            ),
+            combine = true
+        )
+        assertEquals(
+            listOf(
+                listOf("DE: Pro7 Ultra HD"),
+                listOf("DE: ProSieben", "DE: ProSieben FHD", "DE: Pro7 2K", "DE: ProSieben ᶠᴴᴰ", "DE: ProSieben QHD 50fps", "DE: ProSieben FHD DE"),
+                listOf("DE: Sat.1 HD", "DE: Sat.1 SD", "DE: Sat.1 1080p HEVC"),
+                listOf("DE: Sky Sport"),
+                listOf("DE: Sky Sport Ultra HD")
+            ),
+            names(groups)
+        )
+    }
+
+    @Test
     fun channelsNamedLikeTheirPortalCategoryStayApart() {
         fun channel(name: String, category: String, index: Int) = StalkerChannel(name, "cmd-$index", null, category)
         val portal = SavedPortal(
